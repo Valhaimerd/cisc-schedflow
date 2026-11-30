@@ -31,6 +31,12 @@ The full migration chain passed on empty PostgreSQL 17 and a legacy-shaped upgra
 
 The release rehearsal used the verified local registrar session to approve a class timetable and its dated assessment. Moving an off-site block in Schedule Builder saved a new revision immediately. Guests saw the previous timetable until the registrar approved the correction. Stale approval, an invalid teaching source, and an injected database write failure all preserved the prior release.
 
+## Supabase development pilot
+
+The development project has the four additive Stage 1 migrations. Laravel connected over verified TLS and loaded AY 2026–2027 First semester with the repository's August through December planning window and 12 default BSIT sections. Six existing faculty accounts are linked to fictional names in the pilot roster. Their sample assignments use the same editor as other terms. The migration verification counted all 33 legacy bookings and found the scheduling schema inaccessible to browser database roles.
+
+For the local rehearsal, the Docker workspace at `http://127.0.0.1:8116` talks to the development project. Use the real registrar sign-in there, then review and approve the sample class and assessment revision. Treat the planning dates and roster as development data. Apply the separately reviewed legacy retirement migrations as a cutover step.
+
 ## Rollout work
 
 - Collect the approved pilot calendar and active roster in a private seed manifest. Record actual sections and optional headcounts in Class Builder, and confirm the external venue labels and commitments for that term.
