@@ -37,9 +37,11 @@ The release rehearsal used the verified local registrar session to approve a cla
 
 The development project has the four additive Stage 1 migrations. Laravel connected over verified TLS and loaded AY 2026–2027 First semester with the repository's August through December planning window and 12 default BSIT sections. Six existing faculty accounts are linked to fictional names in the pilot roster. Their sample assignments use the same editor as other terms. The migration verification counted all 33 legacy bookings and found the scheduling schema inaccessible to browser database roles.
 
-For the local rehearsal, the Docker workspace at `http://127.0.0.1:8116` talks to the development project. Use the real registrar sign-in there, then review and approve the sample class and assessment revision. Treat the planning dates and roster as development data. Apply the separately reviewed legacy retirement migrations as a cutover step.
+The official Compose app at `http://127.0.0.1:8080` uses the development project. Its credentials are in the ignored `.env.docker` file. The machine-local `compose.override.yaml` mounts the Supabase CA read-only. Use `docker compose up --build --detach --wait app` from the repository root to rebuild it. The registrar rehearsal used the separate Docker workspace at `http://127.0.0.1:8116`.
+
+The registrar approved revision 3 with a sample IT 95 class and quiz for BSIT 3A in CISC Room 3. A class placement edit saved to the draft immediately. The intended Monday 10:00 AM–1:00 PM time was saved and read back through the registrar command endpoint as revision 6. A signed-out guest on port 8080 still saw Monday 9:00 AM–noon until the registrar approved revision 6. After approval, the guest saw the corrected class and the quiz on December 2, 2026, from 10:00–11:00 AM. Supabase retained both release snapshots and all 33 legacy bookings.
 
 ## Rollout work
 
 - Collect the approved pilot calendar and active roster in a private seed manifest. Record actual sections and optional headcounts in Class Builder, and confirm the external venue labels and commitments for that term.
-- Confirm the hosted target is suitable for a rehearsal. Apply reviewed migrations there, verify the real registrar login, and rehearse approval of a class and its assessment. Track the approved term, revision, and result without committing school records or credentials.
+- Confirm the production target and verify the legacy backup before applying the reviewed cutover migrations. Track the approved term, revision, and result without committing school records or credentials.
