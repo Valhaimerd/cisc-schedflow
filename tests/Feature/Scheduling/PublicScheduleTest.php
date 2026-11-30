@@ -13,7 +13,7 @@ class PublicScheduleTest extends TestCase
         $this->travelTo(now('Asia/Manila')->setDate(2026, 11, 30));
         DB::statement("attach database ':memory:' as scheduling");
         DB::statement('create table scheduling.terms (id text, academic_year_start integer, semester integer, starts_on text, ends_on text, early_close_on text, finalized_at text, calendar_confirmed integer)');
-        DB::statement('create table scheduling.releases (id text, term_id text, entries text, published_at text)');
+        DB::statement('create table scheduling.releases (id text, term_id text, entries text, working_revision integer)');
         $term = 'a6731091-5853-44f0-95dc-ad570dae3eb1';
         $future = 'a6731091-5853-44f0-95dc-ad570dae3eb2';
         DB::table('scheduling.terms')->insert([
@@ -21,7 +21,7 @@ class PublicScheduleTest extends TestCase
             ['id' => $future, 'academic_year_start' => 2027, 'semester' => 1, 'starts_on' => '2027-08-01', 'ends_on' => '2027-12-31', 'early_close_on' => '2027-12-01', 'calendar_confirmed' => 0],
         ]);
         $this->getJson("/schedules/terms/$term/weekly")->assertOk()->assertJsonPath('entries', []);
-        DB::table('scheduling.releases')->insert(['id' => 'release-1', 'term_id' => $term, 'published_at' => '2026-11-30', 'entries' => json_encode([[
+        DB::table('scheduling.releases')->insert(['id' => 'release-1', 'term_id' => $term, 'working_revision' => 1, 'entries' => json_encode([[
             'id' => 'pe', 'mode' => 'schedule', 'subject' => 'Physical Education', 'roomId' => 'tennis-yard',
             'roomLabel' => 'Tennis Yard', 'section' => 'BSIT 1A', 'day' => 2, 'start' => 15, 'end' => 16,
             'instructor' => 'Private Instructor', 'students' => 34, 'cardId' => 'draft-id',

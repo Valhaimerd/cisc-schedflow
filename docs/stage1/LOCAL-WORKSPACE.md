@@ -15,16 +15,23 @@ The private `scheduling` schema holds terms, calendar exceptions, faculty roster
 
 The server uses the existing curriculum and section defaults exported from the checked-in catalog with `node scripts/export-schedule-catalog.mjs`. The same defaults apply in each term. Section adjustments and headcounts belong to the selected term. Subject definition changes take effect from the edited term forward. Working cards, placements, and faculty assignments start empty in a newly provisioned term.
 
-The public endpoints are `GET /schedules/terms` and `GET /schedules/terms/{term}/weekly`. Weekly Schedule reads the latest published snapshot for the term. The optional assessment `week` starts on a Monday. Public rows carry subject or event, section, venue, and meeting time. An unreleased term has an empty timetable. During local tests a synthetic release can exercise this path.
+The public endpoints are `GET /schedules/terms` and `GET /schedules/terms/{term}/weekly`. Weekly Schedule reads the snapshot with the latest approved working revision for the term. The optional assessment `week` starts on a Monday. Public rows carry subject or event, section, venue, and meeting time. An unreleased term has an empty timetable.
 
-The protected editor endpoints are `GET /schedules/terms/{term}/editor` and `POST /schedules/terms/{term}/commands`. Commands include the expected revision. Reserved Schedule derives available subjects and sections from fully placed class cards with an active instructor in the selected term. The same term's class and assessment placements share conflict validation. A dated class suspension affects that occurrence.
+The protected editor endpoints are `GET /schedules/terms/{term}/editor` and `POST /schedules/terms/{term}/commands`. Schedule Builder sends each place, move, swap, or unplace to the command endpoint immediately. The successful response carries the saved data and its revision. Reserved Schedule derives available subjects and sections from fully placed class cards with an active instructor in the selected term. The same term's class and assessment placements share conflict validation. A dated class suspension affects that occurrence.
+
+## Registrar review and approval
+
+1. Sign in as `registrar1@cisc.schedflow` and use the term UUID from `GET /schedules/terms`. Call `GET /schedules/terms/{term}/release` in the same authenticated session to review the exact `revision`, its candidate `entries`, the `unplacedCards` count, and any `blockers`.
+2. Approve that revision with `POST /schedules/terms/{term}/release`, the same session and Laravel CSRF token, and JSON such as `{"expectedRevision":12}`. Send `Accept: application/json`. The first approval returns `201` and the release ID. Repeating approval of the same current revision returns `200` and the same ID. A newer saved revision requires a fresh review (`409`). Resolve validation blockers shown in the review before trying again (`422`).
+3. Check the public class and assessment views. The approved snapshot records the authenticated registrar's ID and approval time. Later editor autosaves are private until the registrar approves a new revision. **Finalize** closes editing, and the registrar can still approve a frozen revision. For the pilot, confirm whether CISC requires a proctor for every released assessment. The current release check validates any assigned internal proctor and allows an unassigned proctor.
 
 ## Local verification
 
 The full migration chain passed on empty PostgreSQL 17 and a legacy-shaped upgrade database. An isolated browser run with PostgreSQL, a local Auth stub, and synthetic data verified the next-year term picker, saved Class Builder section settings, internal and off-site class placement, and assessment creation and dated placement. It also verified the external lock, a stale revision rejection, invalid assessment pairing, a dated conflict and suspension, and the published timetable on a phone. The hosted account and database are outside this verification.
 
+The release rehearsal used the verified local registrar session to approve a class timetable and its dated assessment. Moving an off-site block in Schedule Builder saved a new revision immediately. Guests saw the previous timetable until the registrar approved the correction. Stale approval, an invalid teaching source, and an injected database write failure all preserved the prior release.
+
 ## Rollout work
 
-- Confirm the campus calendar, active faculty, sections, and external data for the first operational term.
-- Confirm who can approve publication and how they do it. The current release reader has no publication action. The existing **Finalize** control closes editing.
-- Keep hosted migration application, Auth verification, and publication rehearsal as separate deployment steps after the target environment and school data are confirmed.
+- Collect the approved pilot calendar and active roster in a private seed manifest. Record actual sections and optional headcounts in Class Builder, and confirm the external venue labels and commitments for that term.
+- Confirm the hosted target is suitable for a rehearsal. Apply reviewed migrations there, verify the real registrar login, and rehearse approval of a class and its assessment. Track the approved term, revision, and result without committing school records or credentials.

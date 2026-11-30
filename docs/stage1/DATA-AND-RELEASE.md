@@ -63,7 +63,7 @@ The current map-baseline migration preserves historical booking data and revokes
 
 ## Publication
 
-The release service validates the exact reviewed revision and the authorized actor. The school still needs to confirm the approved release trigger and approval record. Treat that as a policy choice before wiring an entry point. The existing screens use their established controls. **Finalize** closes editing.
+The release service validates the exact reviewed revision and the verified `registrar1@cisc.schedflow` session. The authenticated release endpoint records the registrar ID and approval time. **Finalize** closes editing. [Release contract](LOCAL-WORKSPACE.md#registrar-review-and-approval)
 
 - Release one coherent term revision. It may contain a Class Schedule with zero assessments early in the pilot. Later releases use the same command for both modes. Review every changed timetable in the candidate. Use one transaction and advance the public pointer only after the full projection is ready. Releasing the same reviewed revision twice returns the existing release.
 - Review reports counts for fully placed items, excluded unplaced drafts and private occupancy, and blockers. A partially placed teaching package, a stale placed assessment, a resource clash, or a publishable booking missing its public schedule fields blocks the candidate. An unplaced draft stays private. A verified occupancy record can block slots even when its details are private. Publish a dated assessment only when its teaching pair qualifies in the release candidate. Apply the school’s confirmed proctor requirement at this boundary.

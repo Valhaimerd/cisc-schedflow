@@ -18,7 +18,7 @@ class EditorScheduleController
 
     public function show(Request $request, string $term, AcademicHorizon $horizon): JsonResponse
     {
-        $this->authorizeRegistrar($request);
+        RegistrarSessionController::requireRegistrar($request);
         $row = $horizon->find($term);
 
         return response()->json($this->snapshot($row, $this->state($row)));
@@ -26,7 +26,7 @@ class EditorScheduleController
 
     public function command(Request $request, string $term, AcademicHorizon $horizon, TermWrites $writes): JsonResponse
     {
-        $this->authorizeRegistrar($request);
+        $registrarId = RegistrarSessionController::requireRegistrar($request);
         $horizon->find($term);
         $input = $request->validate([
             'expectedRevision' => 'required|integer|min:0',
@@ -34,7 +34,7 @@ class EditorScheduleController
             'input' => 'present|array',
         ]);
 
-        return response()->json($writes->run($term, (int) $input['expectedRevision'], function (object $row) use ($input, $request) {
+        return response()->json($writes->run($term, (int) $input['expectedRevision'], function (object $row) use ($input, $registrarId) {
             $state = $this->state($row);
             $payload = $input['input'];
             switch ($input['action']) {
@@ -66,17 +66,11 @@ class EditorScheduleController
 
             DB::table('scheduling.drafts')->updateOrInsert(['term_id' => $row->id], [
                 'state' => json_encode($state, JSON_THROW_ON_ERROR), 'updated_at' => now(),
-                'updated_by' => $request->session()->get('schedule_registrar.id'),
+                'updated_by' => $registrarId,
             ]);
 
             return $this->snapshot($row, $state);
         }));
-    }
-
-    private function authorizeRegistrar(Request $request): void
-    {
-        abort_unless(config('scheduling.enabled'), 404);
-        abort_unless(RegistrarSessionController::authorized($request), 401, 'Sign in with the registrar account.');
     }
 
     private function state(object $row): array

@@ -4,6 +4,7 @@ use App\Http\Controllers\ExploreController;
 use App\Http\Controllers\Scheduling\EditorScheduleController;
 use App\Http\Controllers\Scheduling\PublicScheduleController;
 use App\Http\Controllers\Scheduling\RegistrarSessionController;
+use App\Http\Controllers\Scheduling\ScheduleReleaseController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -18,3 +19,5 @@ Route::post('/schedules/session', [RegistrarSessionController::class, 'store'])-
 Route::delete('/schedules/session', [RegistrarSessionController::class, 'destroy']);
 Route::get('/schedules/terms/{term}/editor', [EditorScheduleController::class, 'show']);
 Route::post('/schedules/terms/{term}/commands', [EditorScheduleController::class, 'command']);
+Route::get('/schedules/terms/{term}/release', [ScheduleReleaseController::class, 'review']);
+Route::post('/schedules/terms/{term}/release', [ScheduleReleaseController::class, 'publish']);

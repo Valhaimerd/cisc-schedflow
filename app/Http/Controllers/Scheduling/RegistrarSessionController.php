@@ -20,6 +20,14 @@ class RegistrarSessionController
             && ($actor['expires'] ?? 0) > now()->timestamp;
     }
 
+    public static function requireRegistrar(Request $request): string
+    {
+        abort_unless(config('scheduling.enabled'), 404);
+        abort_unless(self::authorized($request), 401, 'Sign in with the registrar account.');
+
+        return $request->session()->get('schedule_registrar.id');
+    }
+
     public function store(Request $request): JsonResponse
     {
         abort_unless(config('scheduling.enabled'), 404);

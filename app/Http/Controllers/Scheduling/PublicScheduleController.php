@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Scheduling;
 
 use App\Scheduling\AcademicHorizon;
+use App\Scheduling\PublishTerm;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 class PublicScheduleController
@@ -38,7 +38,7 @@ class PublicScheduleController
         abort_if($week && ($mode !== 'exam' || ! $week->isMonday()), 422, 'Choose an assessment week starting on Monday.');
 
         $release = DB::table('scheduling.releases')->where('term_id', $term)
-            ->orderByDesc('published_at')->orderByDesc('id')->first();
+            ->orderByDesc('working_revision')->first();
         $rows = $release ? json_decode($release->entries, true, flags: JSON_THROW_ON_ERROR) : [];
         $entries = [];
 
@@ -50,11 +50,7 @@ class PublicScheduleController
                 continue;
             }
 
-            $public = Arr::only($row, ['id', 'mode', 'roomId', 'roomLabel', 'subject', 'label', 'section', 'day', 'start', 'end', 'date', 'assessmentType']);
-            if (! empty($row['lab']['baseSection'])) {
-                $public['lab'] = ['baseSection' => $row['lab']['baseSection']];
-            }
-            $entries[] = $public;
+            $entries[] = PublishTerm::publicMeeting($row);
         }
 
         return response()->json(['termId' => $term, 'releaseId' => $release?->id, 'entries' => $entries]);
