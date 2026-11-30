@@ -120,18 +120,19 @@
   display: flex;
   min-height: 0;
   flex-direction: column;
+  container-type: size;
 }
 
 .class-section-group + .class-section-group { border-top: 1px solid var(--line); }
 .class-section-group h4 { flex: none; padding: 8px 12px 0; font-size: 13px; }
 .class-section-scroll { padding-block: 5px 8px; }
-.class-year-list { display: grid; gap: 4px; }
+.class-year-list { position: relative; display: grid; gap: 6px; }
 .class-scope-options + .class-year-list { margin-top: 6px; }
 
 .class-year {
   min-width: 0;
   margin: 0;
-  padding: 0 6px;
+  padding: 4px 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: #f7f9f5;
@@ -139,16 +140,16 @@
 
 .class-year-row {
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) auto;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 5px;
-  min-height: 40px;
+  gap: 8px;
+  min-height: 54px;
 }
 
-.class-year-label { padding-left: 2px; font-size: 12px; font-weight: 800; }
+.class-year-label { padding-left: 2px; font-size: 14px; font-weight: 800; }
 .class-year-actions { display: flex; gap: 4px; }
-.class-builder-dialog .class-year-actions button { width: 32px; min-height: 32px; padding: 0; font-size: 16px; }
-.class-other-program-controls { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; margin-bottom: 6px; }
+.class-builder-dialog .class-year-actions button { width: 36px; min-height: 36px; padding: 0; font-size: 17px; }
+.class-other-program-controls { display: flex; flex: none; flex-wrap: wrap; align-items: flex-start; gap: 6px; padding: 6px 12px 0; }
 .class-other-program-controls .class-program-picker { flex: 1 1 120px; }
 
 .class-program-dialog {
@@ -163,15 +164,28 @@
 
 .class-program-form { display: grid; gap: 12px; }
 .class-program-form h2 { margin: 0; font-size: 18px; }
-.class-lab-check { display: flex; align-items: center; gap: 7px; justify-self: start; }
-
 .class-headcounts {
+  position: relative;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 68px;
-  gap: 5px;
-  padding: 3px 4px;
+  grid-auto-columns: max-content;
+  gap: 6px;
+  padding: 3px;
   overflow-x: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .class-list-move,
+  .class-list-enter-active,
+  .class-list-leave-active {
+    transition: opacity 160ms ease, translate 160ms ease, transform 160ms cubic-bezier(.2, .65, .3, 1);
+  }
+
+  .class-list-enter-from { opacity: 0; translate: 0 7px; }
+  .class-list-leave-to { opacity: 0; translate: 0 -5px; }
+  .class-list-leave-active { position: absolute; pointer-events: none; }
+  .class-year-actions button { transition: scale 120ms ease, background-color 140ms ease; }
+  .class-year-actions button:enabled:active { scale: .9; }
 }
 
 .class-setup-field,
@@ -183,26 +197,38 @@
   font-size: 12px;
 }
 
-.class-headcounts label { position: relative; }
+.class-headcounts label {
+  min-width: 7.25rem;
+  gap: 2px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+}
+
 .class-headcounts label span {
-  position: absolute;
-  inset: 3px 7px auto;
-  overflow: hidden;
-  font-size: 10px;
-  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 700;
   white-space: nowrap;
 }
 .class-headcounts label:has(input:disabled) { opacity: .65; }
+.class-headcounts label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
 .class-builder-dialog .class-headcounts input {
-  width: 100%;
-  min-height: 40px;
-  padding: 15px 6px 2px;
+  width: 0;
+  min-width: 100%;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  font-size: 14px;
   line-height: 1.25;
 }
 .class-setup-field input { width: 100%; }
 .class-setup-field small { color: #52665a; }
 .class-setup-field input:read-only { background: #f4f6f2; }
 .class-setup-field select { width: 100%; text-overflow: ellipsis; }
+
+.class-subject-form { flex: none; padding: 12px; }
 
 .class-subject-form fieldset {
   display: grid;
@@ -213,7 +239,34 @@
   border: 0;
 }
 
-.class-subject-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.class-subject-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(4rem, 0.5fr);
+  gap: 8px;
+}
+
+.class-subject-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.class-lab-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+}
+
+.class-lab-check input { margin: 0; accent-color: var(--ink); }
+.class-lab-check:has(input:disabled) { background: #f4f6f2; }
+.class-subject-tools .class-subject-actions { margin-inline-start: auto; }
 .class-subject-duration { font-size: 13px; font-weight: 800; }
 .class-scope-options { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -233,21 +286,16 @@
 .class-subject-actions { display: flex; justify-content: end; gap: 6px; }
 .class-setup-error { color: #923e32; font-size: 12px; }
 
-.class-subject-pane {
-  display: grid;
-  grid-template-rows: auto repeat(2, minmax(0, 1fr));
-}
-
 .class-setup-pane button.class-subject-delete { color: #923e32; }
 
 .class-subject-library {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-height: 0;
-  border-top: 1px solid var(--line);
 }
 
-.class-subject-search { flex: none; padding: 10px 12px 6px; }
+.class-subject-search { flex: none; padding: 0 12px 6px; }
 .class-subject-results {
   display: grid;
   align-content: start;
@@ -272,7 +320,7 @@
 }
 
 .class-subject-row strong { font-size: 14px; }
-.class-setup-pane .class-subject-row[data-owner=external] { border-color: var(--source-blue-line); background: var(--source-blue-surface); color: var(--source-blue-ink); }
+.class-setup-pane button.class-subject-row[data-owner=external] { border-color: var(--source-blue-line); background: var(--source-blue-surface); color: var(--source-blue-ink); }
 .class-subject-row[data-owner=external] .class-subject-meta { color: var(--source-blue-text); }
 .class-setup-pane .class-subject-row[data-owner=cisc] { background: #f4f7f1; }
 .class-setup-pane .class-subject-row:hover { border-color: currentColor; }
@@ -282,7 +330,8 @@
 @media (pointer: coarse) {
   :is(.class-setup-pane, .class-program-form) :is(button, select, input:not([type=checkbox])) { min-height: 44px; }
   :is(.class-setup-pane, .class-program-form) :is(input, select) { font-size: 16px; }
-  .class-builder-dialog :is(.class-year-actions button, .class-headcounts input) { min-height: 44px; }
+  .class-builder-dialog .class-year-actions button { min-height: 44px; }
+  .class-builder-dialog .class-headcounts input { min-height: 32px; font-size: 16px; }
   .class-builder-dialog .class-year-actions button { width: 44px; }
-  .class-scope-options label { min-height: 44px; }
+  .class-scope-options label, .class-lab-check { min-height: 44px; }
 }

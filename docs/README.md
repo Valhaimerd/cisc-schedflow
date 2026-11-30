@@ -18,6 +18,7 @@ Start with the [system plan](PRODUCT.md) for the purpose, users, scheduling work
 ## Current workspace
 
 - [Architecture](ARCHITECTURE.md) covers routes, room data, and Supabase.
+- [Workspace responsiveness plan](superpowers/plans/2026-11-30-workspace-responsiveness.md) proposes shared term loading, panel feedback and validation, and restrained motion.
 - [Workspace UI notes](WORKSPACE-UI.md) records the map, schedule overlays, and editor preview decisions.
 - [Floor plan references](../public/floor-plans/README.md) document both floors and room IDs.
 - [Map-only cleanup plan](superpowers/plans/2026-11-27-map-only-workspace.md) records the earlier source and database cleanup.

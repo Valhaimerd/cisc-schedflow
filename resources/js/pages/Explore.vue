@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, usePage } from "@inertiajs/vue3";
-import { computed, nextTick, onMounted, onUnmounted, provide, shallowRef, useId, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, provide, shallowReactive, shallowRef, useId, useTemplateRef, watch } from "vue";
 import { rooms } from "../../../lib/rooms";
 import CardBuilderPanels from "../explore/CardBuilderPanels.vue";
 import ClassBuilderDialog from "../explore/ClassBuilderDialog.vue";
@@ -10,10 +10,15 @@ import RoomScheduleEditor from "../explore/RoomScheduleEditor.vue";
 import ScheduleEditorDialog from "../explore/ScheduleEditorDialog.vue";
 import ScheduleOverlays from "../explore/ScheduleOverlays.vue";
 import TermLockControl from "../explore/TermLockControl.vue";
+import TermPublishControl from "../explore/TermPublishControl.vue";
 import WorkspaceInfo from "../explore/WorkspaceInfo.vue";
 import WorkspaceNavIcon from "../explore/WorkspaceNavIcon.vue";
-import { academicTermAt, academicYearLabel, campusMonth, isDateInTerm, nearbyTerms, semesterLabels, termCutoffLabel, termEndMonth, termOrder } from "../explore/academic-terms";
-import { assessmentCatalogFor, assessmentPairIssue } from "../explore/assessment-catalog";
+import { revealWorkspaceContent } from "../explore/workspace-motion";
+import { smoothWorkspaceScroll } from "../explore/workspace-scroll";
+import WorkspacePanelStatus from "../explore/WorkspacePanelStatus.vue";
+import { academicTermAt, academicYearLabel, campusMonth, nearbyTerms, semesterLabels, termCutoffLabel, termDateBounds, termEndMonth, termOrder } from "../explore/academic-terms";
+import { assessmentCatalogFor, assessmentPairIssue, assessmentSourceLossIssue } from "../explore/assessment-catalog";
+import { suggestedExamDate, weekOverlapsTerm } from "../explore/assessment-weeks";
 import type { AssessmentRequest } from "../explore/assessment-requests";
 import { findDuplicateCardIds, hasMatchingCard, requiredLabPlacementIssues } from "../explore/card-placement";
 import type { CatalogSubject } from "../explore/card-builder-catalog";
@@ -26,20 +31,23 @@ import ExternalScheduleEditor from "../explore/class-schedule/ExternalScheduleEd
 import { buildPrototypeClassSchedule } from "../explore/class-schedule/prototype-classes";
 import { assessmentExternalVenue } from "../explore/exam-card-rules";
 import { classCardProblem, isMappedRoom } from "../explore/class-schedule/external-resources";
-import { describePlacementConflicts, sameResource, scheduleConflicts, updateExternalPlacements, type ClassSuspension } from "../explore/class-schedule/external-schedule";
+import { describePlacementConflicts, sameResource, scheduleConflicts, updateExternalPlacements } from "../explore/class-schedule/external-schedule";
 import { prototypeTermData } from "../explore/prototype-term-data";
 import { buildPrototypeAssessments } from "../explore/prototype-assessments";
 import { isExternalSourceBooking, isExternalSourceCard } from "../explore/schedule-sources";
 import { placementShapeIssue } from "../explore/schedule-placement";
 import { scheduleRequest, WorkspaceError, type EditorTerm, type LiveTerm, type LiveTerms } from "../explore/schedule-workspace-api";
+import { useWorkspaceSchedules } from "../explore/use-workspace-schedules";
 import { facultyDirectory } from "../explore/schedule-directory";
 import {
-  assessmentDate, belongsToBuiltCard, dayOfWeek, mondayOf,
-  type CardSaveResult, type PreviewCard, type PreviewEntry, type ScheduledEntry, type TimetableMode,
+  assessmentDate, belongsToBuiltCard, mondayOf,
+  type CardSaveResult, type PreviewCard, type ScheduledEntry, type TimetableMode,
 } from "../explore/preview-schedule";
 
 defineOptions({ name: "BuildingExplorer" });
 const props = defineProps<{ liveScheduling?: boolean }>();
+const workspace = useTemplateRef<HTMLElement>("workspace");
+let releaseScroll: (() => void) | undefined;
 
 const floors = [
   { label: "Ground floor", mark: "G", image: "/floor-plans/ground-floor.png" },
@@ -49,6 +57,15 @@ const floorLabels = floors.map(({ label }) => label);
 const fitView = { x: -70, y: -30, width: 1676, height: 1117 };
 const sampleTermOrder = termOrder(prototypeTermData.term);
 type TermSchedule = { cards: PreviewCard[]; entries: ScheduledEntry[] };
+type BuilderChange =
+  | { action: "schedule"; input: TermSchedule }
+  | { action: "lock" | "external-lock"; input: { locked: boolean } };
+type BuilderState = Pick<EditorTerm, "cards" | "entries" | "suspensions" | "locked" | "externalLocked">;
+type BuilderDraft = BuilderState & {
+  base: EditorTerm;
+  changes: BuilderChange[];
+  mergeNextMove: boolean;
+};
 const emptySchedule: TermSchedule = { cards: [], entries: [] };
 const sampleClasses = buildPrototypeClassSchedule(prototypeTermData.term);
 const sampleClassCatalog = classCatalogFor(prototypeTermData.term, defaultClassSetup(true), classSubjectDefinitions, "schedule");
@@ -81,23 +98,29 @@ const editorPanelToggles = {
 };
 const calendarMonth = shallowRef(campusMonth());
 const liveCalendar = shallowRef<LiveTerms>();
-const liveDraft = shallowRef<EditorTerm>();
 const registrar = shallowRef(false);
+const sessionChanging = shallowRef(false);
+const calendarLoading = shallowRef(props.liveScheduling);
+const calendarIssue = shallowRef("");
+const sessionIssue = shallowRef("");
 const canSwitchMode = computed(() => editorAvailable.value && (!props.liveScheduling || registrar.value));
 const csrf = shallowRef(String(usePage().props.csrfToken ?? ""));
 const saving = shallowRef(false);
 const editorIssue = shallowRef("");
-const publishedEntries = shallowRef<PreviewEntry[]>([]);
-const publishedIssue = shallowRef("");
+const publicationStatus = shallowRef("");
+const schedules = useWorkspaceSchedules(expireSession, () => void refreshLiveCalendar());
+let calendarRequest: AbortController | undefined;
 const currentTerm = computed(() => liveCalendar.value?.current ?? academicTermAt(calendarMonth.value));
 const selectedTerm = shallowRef(currentTerm.value);
-const editorSession = shallowRef<{ roomId: string; scope: "room" | "external"; trigger: HTMLElement } | null>(null);
+const editorSession = shallowRef<{ roomId: string; scope: "room" | "external"; trigger: HTMLElement; termId?: string } | null>(null);
+const builderDrafts = shallowReactive(new Map<string, BuilderDraft>());
+const builderIssue = shallowRef("");
+const builderStale = shallowRef(false);
 const classBuilderOpen = shallowRef(false);
 const classBuilderAvailable = computed(() => editorMode.value && timetableMode.value === "schedule");
 const classBuilderToggle = useTemplateRef<HTMLButtonElement>("classBuilderToggle");
 const classSetups = shallowRef<Record<number, ClassSetup>>({});
 const subjectRevisions = shallowRef<SubjectRevision[]>([]);
-const suspensionsByTerm = shallowRef<Record<number, ClassSuspension[]>>({});
 const roomEditor = useTemplateRef<InstanceType<typeof RoomScheduleEditor>>("roomEditor");
 const externalEditor = useTemplateRef<InstanceType<typeof ExternalScheduleEditor>>("externalEditor");
 const examWeeksByTerm = shallowRef<Record<number, string>>({});
@@ -125,12 +148,33 @@ const availableTerms = computed(() => (props.liveScheduling ? liveCalendar.value
 const availableYears = computed(() => [...new Set(availableTerms.value.map(({ year }) => year))]);
 const termsForYear = computed(() => availableTerms.value.filter(({ year }) => year === selectedTerm.value.year));
 const liveTerm = computed<LiveTerm | undefined>(() => liveCalendar.value?.terms.find((term) => termOrder(term) === selectedTermOrder.value));
-const currentDraft = computed(() => liveDraft.value?.term.id === liveTerm.value?.id ? liveDraft.value : undefined);
+const examDateBounds = computed(() => liveTerm.value ?? termDateBounds(selectedTerm.value));
+const suggestedExamWeek = computed(() => mondayOf(suggestedExamDate(selectedTerm.value, examDateBounds.value)));
+const editorRead = computed(() => schedules.editor.state(liveTerm.value?.id));
+const publicRead = computed(() => schedules.published.state(liveTerm.value?.id));
+const activeRead = computed(() => editorMode.value ? editorRead.value : publicRead.value);
+const currentDraft = computed(() => registrar.value ? editorRead.value.data : undefined);
+const termControlsBlocked = computed(() => props.liveScheduling && !liveCalendar.value);
+const scheduleControlsBlocked = computed(() => props.liveScheduling && (!liveCalendar.value || (!!liveTerm.value && !activeRead.value.data)));
+const activeReadPending = computed(() => scheduleControlsBlocked.value && !calendarIssue.value && activeRead.value.state !== "error");
+const editorControlsBlocked = computed(() => props.liveScheduling && !currentDraft.value);
+const editorPending = computed(() => editorControlsBlocked.value && !calendarIssue.value && editorRead.value.state !== "error");
+const readIssue = computed(() => calendarIssue.value || (activeRead.value.state === "error" ? activeRead.value.message : ""));
+const navigationLoading = computed(() => {
+  if (sessionChanging.value) return "Checking account access…";
+  if (termControlsBlocked.value && calendarLoading.value) return "Loading academic terms…";
+  return activeReadPending.value ? (editorMode.value ? "Preparing editor…" : "Loading timetable…") : "";
+});
+const releaseId = computed(() => liveTerm.value ? schedules.releases.get(liveTerm.value.id) : undefined);
+const activeBuilderDraft = computed(() => {
+  const termId = editorSession.value?.termId;
+  return termId ? builderDrafts.get(termId) : undefined;
+});
 const termLabel = computed(() => {
   const { year, semester } = selectedTerm.value;
   return `${semesterLabels[semester]} · ${academicYearLabel(year)}`;
 });
-const termSchedule = computed(() => props.liveScheduling ? currentDraft.value ?? emptySchedule
+const termSchedule = computed(() => props.liveScheduling ? activeBuilderDraft.value ?? currentDraft.value ?? emptySchedule
   : schedulesByTerm.value[selectedTermOrder.value] ?? (isSampleTerm.value ? sampleSchedule : emptySchedule));
 const editorCards = computed(() => termSchedule.value.cards);
 const editorEntries = computed(() => termSchedule.value.entries);
@@ -143,7 +187,8 @@ const classCatalog = computed(() => currentDraft.value?.catalog ?? classCatalogF
 const classBuilderSubjects = computed(() => classCatalog.value.references.filter(({ custom, external }) => custom || external));
 provide(facultyDirectory, computed(() => props.liveScheduling ? currentDraft.value?.catalog.faculty ?? [] : undefined));
 const facultyNames = computed(() => classCatalog.value.faculty?.map(({ name }) => name));
-const conflictContext = computed(() => ({ term: selectedTermOrder.value, suspensions: currentDraft.value?.suspensions ?? suspensionsByTerm.value[selectedTermOrder.value] ?? [],
+const conflictContext = computed(() => ({ term: selectedTermOrder.value, suspensions: activeBuilderDraft.value?.suspensions
+  ?? currentDraft.value?.suspensions ?? [],
   calendar: currentDraft.value?.term, nonTeachingDates: currentDraft.value?.nonTeachingDates }));
 const duplicateCardIds = computed(() => findDuplicateCardIds(editorCards.value, editorEntries.value));
 const eligibleCards = computed(() => editorCards.value.filter(({ id }) => !duplicateCardIds.value.has(id)));
@@ -154,8 +199,8 @@ const termClosed = computed(() => props.liveScheduling ? currentDraft.value?.ter
   : calendarMonth.value > closingMonth.value || earlyClosures.value.has(selectedTermOrder.value));
 const canLockEarly = computed(() => editorMode.value && !termClosed.value && (props.liveScheduling
   ? Boolean(currentDraft.value?.term.canFinalize) : calendarMonth.value === closingMonth.value));
-const scheduleLocked = computed(() => termClosed.value || (currentDraft.value?.locked ?? locksByTerm.value[selectedTermOrder.value] ?? false));
-const externalSourcesLocked = computed(() => currentDraft.value?.externalLocked ?? externalSourceLocksByTerm.value[selectedTermOrder.value] ?? false);
+const scheduleLocked = computed(() => termClosed.value || (activeBuilderDraft.value?.locked ?? currentDraft.value?.locked ?? locksByTerm.value[selectedTermOrder.value] ?? false));
+const externalSourcesLocked = computed(() => activeBuilderDraft.value?.externalLocked ?? currentDraft.value?.externalLocked ?? externalSourceLocksByTerm.value[selectedTermOrder.value] ?? false);
 const externalSourceCardIds = computed(() => {
   const ids = new Set<string>();
   for (const card of editorCards.value) if (isExternalSourceCard(card, facultyNames.value)) ids.add(card.id);
@@ -169,9 +214,9 @@ const lockedCardIds = computed(() => new Set([
 const examWeek = computed({
   get() {
     const chosenWeek = examWeeksByTerm.value[selectedTermOrder.value];
-    if (chosenWeek) return chosenWeek;
+    if (chosenWeek && weekOverlapsTerm(chosenWeek, examDateBounds.value)) return chosenWeek;
     const latestExam = editorEntries.value.filter(({ mode }) => mode === "exam").map(assessmentDate).sort().at(-1);
-    return latestExam ? mondayOf(latestExam) : "";
+    return latestExam ? mondayOf(latestExam) : suggestedExamWeek.value;
   },
   set(week: string) {
     examWeeksByTerm.value = { ...examWeeksByTerm.value, [selectedTermOrder.value]: week };
@@ -186,31 +231,54 @@ const viewBox = computed(() => {
 });
 
 onMounted(() => {
+  if (workspace.value) releaseScroll = smoothWorkspaceScroll(workspace.value);
   if (props.liveScheduling) void refreshLiveCalendar();
   compactScreen = window.matchMedia("(max-width: 860px), (pointer: coarse) and (max-height: 500px)");
   updateEditorAvailability();
   compactScreen.addEventListener("change", updateEditorAvailability);
-  calendarTimer = window.setInterval(refreshCalendar, 30_000);
-  window.addEventListener("focus", refreshCalendar);
+  calendarTimer = window.setInterval(() => void checkWorkspace(), 30_000);
+  window.addEventListener("focus", checkWorkspaceOnReturn);
+  document.addEventListener("visibilitychange", checkWorkspaceOnReturn);
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
 });
 
 onUnmounted(() => {
+  releaseScroll?.();
   compactScreen?.removeEventListener("change", updateEditorAvailability);
   window.clearInterval(calendarTimer);
-  window.removeEventListener("focus", refreshCalendar);
+  window.removeEventListener("focus", checkWorkspaceOnReturn);
+  document.removeEventListener("visibilitychange", checkWorkspaceOnReturn);
+  calendarRequest?.abort();
 });
 
+watch(timetableMode, () => {
+  workspace.value?.querySelectorAll<HTMLElement>(".editor-map-panel, .week-heading").forEach((panel) => {
+    revealWorkspaceContent(panel, "workspace-panel-switch", 5);
+  });
+}, { flush: "post" });
+
 watch(availableTerms, (terms) => {
-  if (!terms.some((term) => termOrder(term) === selectedTermOrder.value)) selectedTerm.value = currentTerm.value;
+  if (editorSession.value || terms.some((term) => termOrder(term) === selectedTermOrder.value)) return;
+  selectedTerm.value = terms.find((term) => termOrder(term) === termOrder(currentTerm.value)) ?? terms.at(-1) ?? currentTerm.value;
 });
 
 watch(registrar, (authorized) => {
   if (authorized) return;
-  liveDraft.value = undefined;
+  schedules.resetPrivate();
+  builderDrafts.clear();
   if (editorMode.value) setEditorMode(false);
+}, { flush: "sync" });
+
+watch(() => builderDrafts.size > 0, (pending, _, onCleanup) => {
+  if (!pending) return;
+  const warn = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = true;
+  };
+  window.addEventListener("beforeunload", warn);
+  onCleanup(() => window.removeEventListener("beforeunload", warn));
 });
 
 function refreshCalendar() {
@@ -220,54 +288,156 @@ function refreshCalendar() {
 }
 
 async function refreshLiveCalendar() {
+  calendarRequest?.abort();
+  const request = new AbortController();
+  calendarRequest = request;
+  calendarLoading.value = true;
+  calendarIssue.value = "";
   try {
-    liveCalendar.value = await scheduleRequest<LiveTerms>("terms");
-    registrar.value = liveCalendar.value.registrar;
+    const calendar = await scheduleRequest<LiveTerms>("terms", { signal: request.signal });
+    if (request.signal.aborted) return;
+    liveCalendar.value = calendar;
+    if (registrar.value && !calendar.registrar) expireSession();
+    else registrar.value = calendar.registrar;
   } catch {
-    publishedIssue.value = "The schedule is unavailable. Try again later.";
-  }
-}
-
-watch([liveTerm, timetableMode, editorMode], async ([term, mode, editing], _, onCleanup) => {
-  if (!props.liveScheduling || !term || editing) return;
-  const abort = new AbortController();
-  onCleanup(() => abort.abort());
-  publishedEntries.value = [];
-  publishedIssue.value = "Loading schedule…";
-  try {
-    const release = await scheduleRequest<{ entries: PreviewEntry[] }>(`terms/${term.id}/weekly?mode=${mode}`, { signal: abort.signal });
-    if (!abort.signal.aborted) {
-      publishedEntries.value = release.entries;
-      publishedIssue.value = "";
+    if (!request.signal.aborted) calendarIssue.value = "Couldn’t load the academic terms.";
+  } finally {
+    if (calendarRequest === request) {
+      calendarRequest = undefined;
+      calendarLoading.value = false;
     }
-  } catch {
-    if (!abort.signal.aborted) publishedIssue.value = "The schedule is unavailable. Try again later.";
-  }
-});
-
-async function loadEditor(id: string, signal?: AbortSignal) {
-  try {
-    const draft = await scheduleRequest<EditorTerm>(`terms/${id}/editor`, { signal });
-    if (!signal?.aborted && liveTerm.value?.id === id && registrar.value) liveDraft.value = draft;
-  } catch (error) {
-    if (!signal?.aborted && liveTerm.value?.id === id) editorIssue.value = failureMessage(error);
   }
 }
 
-watch([() => liveTerm.value?.id, editorMode, registrar], ([id, editing, authorized], _, onCleanup) => {
-  if (!props.liveScheduling || !id || !editing || !authorized) return;
-  const abort = new AbortController();
-  onCleanup(() => abort.abort());
+watch([() => liveTerm.value?.id, editorMode, registrar], ([id, editing, authorized], [priorId]) => {
+  if (!props.liveScheduling) return;
+  if (id !== priorId) schedules.cancelVersionCheck();
+  if (!id) return;
   editorIssue.value = "";
-  void loadEditor(id, abort.signal);
+  if (editing && authorized) void schedules.ensureEditor(id);
+  else if (!editing && termOrder(selectedTerm.value) <= termOrder(currentTerm.value)) void schedules.ensurePublished(id);
 });
+
+let workspaceCheck: { key: string; result: Promise<boolean> } | undefined;
+
+function checkWorkspaceOnReturn() {
+  void checkWorkspace();
+}
+
+function checkWorkspace(force = false): Promise<boolean> {
+  if (document.hidden && !force) return Promise.resolve(false);
+  refreshCalendar();
+  const id = liveTerm.value?.id;
+  if (!props.liveScheduling || !id || saving.value || sessionChanging.value) return Promise.resolve(false);
+  const epoch = schedules.sessionGeneration.value;
+  const key = `${id}:${epoch}`;
+  if (workspaceCheck?.key === key) return workspaceCheck.result;
+  const result = checkTermVersion(id, epoch, force).finally(() => {
+    if (workspaceCheck?.result === result) workspaceCheck = undefined;
+  });
+  workspaceCheck = { key, result };
+  return result;
+}
+
+async function checkTermVersion(id: string, epoch: number, force: boolean) {
+  const editing = editorMode.value;
+  try {
+    const pending = schedules.revalidate(id, { force });
+    if (!pending) return true;
+    const versions = await pending;
+    if (!versions || liveTerm.value?.id !== id || schedules.sessionGeneration.value !== epoch) return false;
+    if (registrar.value && !versions.registrar) {
+      expireSession();
+      void refreshLiveCalendar();
+      return false;
+    }
+    if (versions.editor && registrar.value) {
+      const loaded = schedules.editor.state(id).data;
+      if (loaded && versions.editor.revision > loaded.revision) {
+        const staged = builderDrafts.get(id);
+        if (staged && staged.base.revision < versions.editor.revision) markBuilderStale();
+        schedules.editor.invalidate(id);
+      } else if (loaded && loaded.revision === versions.editor.revision) {
+        const term = versions.editor.term;
+        if (editorRead.value.state === "error" || JSON.stringify(term) !== JSON.stringify(loaded.term)) {
+          schedules.editor.accept(id, { ...loaded, term });
+        }
+      }
+    }
+    if (editorMode.value && registrar.value) {
+      await schedules.ensureEditor(id, force && editorRead.value.state === "error");
+      return editorRead.value.state !== "error";
+    }
+    if (versions.publicAvailable) {
+      const loaded = publicRead.value.data;
+      if (loaded && loaded.releaseId === versions.releaseId && publicRead.value.state === "error") schedules.published.accept(id, loaded);
+      await schedules.ensurePublished(id, publicRead.value.state === "error");
+      return publicRead.value.state !== "error";
+    }
+    await refreshLiveCalendar();
+    return false;
+  } catch (error) {
+    if (liveTerm.value?.id !== id || schedules.sessionGeneration.value !== epoch || editorMode.value !== editing
+      || (error instanceof Error && error.name === "AbortError")) return false;
+    if (error instanceof WorkspaceError && error.status === 404 && !editing) {
+      schedules.published.drop(id);
+      void refreshLiveCalendar();
+      return false;
+    }
+    if (error instanceof WorkspaceError && error.status === 404 && editing) {
+      void refreshLiveCalendar();
+    }
+    if (error instanceof WorkspaceError && error.status === 401 && registrar.value) {
+      expireSession();
+      void refreshLiveCalendar();
+      return false;
+    }
+    const resource = editing ? schedules.editor : schedules.published;
+    resource.fail(id, resource.state(id).data ? "Couldn’t refresh. Showing the last loaded schedule." : "Couldn’t load the schedule.");
+    return false;
+  }
+}
+
+function retryWorkspace() {
+  if (calendarIssue.value || !liveCalendar.value) {
+    void refreshLiveCalendar();
+    return;
+  }
+  const id = liveTerm.value?.id;
+  if (!id) return;
+  if (activeRead.value.data) void checkWorkspace(true);
+  else if (editorMode.value && registrar.value) void schedules.ensureEditor(id, true);
+  else if (!editorMode.value) void schedules.ensurePublished(id, true);
+}
+
+watch(() => liveTerm.value?.id, () => { publicationStatus.value = ""; });
+
+function schedulePublished({ termId, revision, releaseId }: { termId: string; revision: number; releaseId: string }) {
+  schedules.cancelVersionCheck();
+  schedules.invalidatePublished(termId, releaseId);
+  editorIssue.value = "";
+  publicationStatus.value = `Published revision ${revision}.`;
+}
+
+function scheduleCleared(draft: EditorTerm) {
+  if (liveTerm.value?.id !== draft.term.id || !registrar.value) return;
+  schedules.acceptEditor(draft);
+  editorIssue.value = "";
+  publicationStatus.value = "Unpublished schedule edits cleared.";
+}
 
 function failureMessage(error: unknown) {
   if (error instanceof WorkspaceError && error.status === 401) {
-    registrar.value = false;
-    return "Your registrar session expired. Log in to continue.";
+    expireSession();
+    return sessionIssue.value;
   }
+  if (error instanceof WorkspaceError) return Object.values(error.fields).flat()[0] ?? error.message;
   return error instanceof Error ? error.message : "Unable to save the schedule.";
+}
+
+function expireSession() {
+  registrar.value = false;
+  sessionIssue.value = "Your registrar session expired. Log in to continue.";
 }
 
 async function commitLive(action: string, input: unknown): Promise<string> {
@@ -276,17 +446,28 @@ async function commitLive(action: string, input: unknown): Promise<string> {
   if (saving.value) return "Wait for the current change to save.";
   saving.value = true;
   editorIssue.value = "";
+  const epoch = schedules.sessionGeneration.value;
   try {
     const updated = await scheduleRequest<EditorTerm>(`terms/${draft.term.id}/commands`, {
       method: "POST", csrf: csrf.value, body: { action, input, expectedRevision: draft.revision },
     });
-    if (liveTerm.value?.id === draft.term.id && registrar.value) liveDraft.value = updated;
+    if (!registrar.value || schedules.sessionGeneration.value !== epoch) return "Log in to continue.";
+    schedules.acceptEditor(updated);
+    if (action === "subject" || action === "delete-subject") schedules.invalidateLaterEditors(draft.term);
     return "";
   } catch (error) {
-    const message = failureMessage(error);
+    let message = failureMessage(error);
     if (liveTerm.value?.id === draft.term.id) {
+      if (error instanceof WorkspaceError && error.status === 409) {
+        await schedules.ensureEditor(draft.term.id, true);
+        message = "The term changed. Review the latest schedule before saving again. Your draft is still here.";
+      } else if (!(error instanceof WorkspaceError) || error.status >= 500) {
+        const latest = await schedules.ensureEditor(draft.term.id, true);
+        if (!(error instanceof WorkspaceError) || !latest || latest.revision !== draft.revision) {
+          message = "The save could not be confirmed. Review the latest schedule before trying again.";
+        }
+      }
       editorIssue.value = message;
-      if (error instanceof WorkspaceError && error.status === 409) await loadEditor(draft.term.id);
     }
     return message;
   } finally {
@@ -295,10 +476,17 @@ async function commitLive(action: string, input: unknown): Promise<string> {
 }
 
 async function sessionChanged(authorized: boolean, token: string) {
+  sessionChanging.value = true;
+  sessionIssue.value = "";
+  schedules.resetPrivate();
   csrf.value = token;
   registrar.value = authorized;
-  await refreshLiveCalendar();
-  if (authorized) setEditorMode(true);
+  try {
+    await refreshLiveCalendar();
+  } finally {
+    sessionChanging.value = false;
+  }
+  if (authorized && registrar.value) setEditorMode(true);
 }
 
 function canWriteTerm() {
@@ -329,6 +517,10 @@ function saveClassSubject(term: number, subject: CatalogSubject) {
   if (issue) return issue;
   if (subject.custom && subject.labMinutes && subject.units !== 3) return "A lab requires exactly 3 units.";
   if (props.liveScheduling) return commitLive("subject", subject);
+  const previous = classBuilderSubjects.value.find(({ id }) => id === subject.id);
+  if (!subject.labComponentId && previous?.labComponentId && draftReferencesSubjects(term, [previous.labComponentId])) {
+    return "This lab is used by a card or booking in this term or a later term.";
+  }
   subjectRevisions.value = [
     ...subjectRevisions.value.filter((revision) => revision.effectiveTerm !== term || revision.subjectId !== subject.id),
     { effectiveTerm: term, subjectId: subject.id, subject },
@@ -342,18 +534,23 @@ function deleteClassSubject(term: number, id: string) {
   if (!subject?.custom || subject.parentSubjectId) return "Only custom subjects can be deleted.";
   if (props.liveScheduling) return commitLive("delete-subject", { id });
 
-  const labId = subject.labComponentId ?? id + ":lab";
-  const usesSubject = ({ subjectId, componentId }: Pick<PreviewCard, "subjectId" | "componentId">) =>
-    subjectId === id || componentId === labId;
-  const inUse = Object.entries(schedulesByTerm.value).some(([order, { cards, entries }]) => Number(order) >= term
-    && (cards.some((card) => usesSubject(card) || card.components?.subject === id) || entries.some(usesSubject)));
-  if (inUse) return "This subject is used by a card or booking in this term or a later term.";
+  if (draftReferencesSubjects(term, [id, subject.labComponentId ?? id + ":lab"])) {
+    return "This subject is used by a card or booking in this term or a later term.";
+  }
 
   subjectRevisions.value = [
     ...subjectRevisions.value.filter((revision) => revision.subjectId !== id || revision.effectiveTerm < term),
     { effectiveTerm: term, subjectId: id },
   ];
   return "";
+}
+
+function draftReferencesSubjects(term: number, subjectIds: string[]) {
+  const matches = (id?: string) => !!id && subjectIds.includes(id);
+  return Object.entries(schedulesByTerm.value).some(([order, { cards, entries }]) => Number(order) >= term
+    && (cards.some((card) => matches(card.subjectId) || matches(card.componentId) || matches(card.components?.subject)
+      || card.requiredLabComponentIds?.some(matches))
+    || entries.some((entry) => matches(entry.subjectId) || matches(entry.componentId))));
 }
 
 function lockTerm() {
@@ -375,6 +572,7 @@ function updateEditorAvailability() {
 }
 
 function setEditorPanel(side: EditorPanel, open: boolean) {
+  if (open && editorControlsBlocked.value) return;
   if (side === "left") {
     if (open || leftPanel.value === "builder") leftPanel.value = open ? "builder" : null;
     return;
@@ -384,12 +582,23 @@ function setEditorPanel(side: EditorPanel, open: boolean) {
 
 function closeEditorPanel(side: EditorPanel) {
   setEditorPanel(side, false);
-  editorPanelToggles[side].value?.focus();
+  const launcher = editorPanelToggles[side].value;
+  if (launcher?.disabled) floorControl.value?.focus({ preventScroll: true });
+  else launcher?.focus();
 }
 
 function closeWeeklyPanel() {
   leftPanel.value = null;
-  weeklyToggle.value?.focus();
+  if (weeklyToggle.value?.disabled) floorControl.value?.focus({ preventScroll: true });
+  else weeklyToggle.value?.focus();
+}
+
+function toggleWeeklyPanel() {
+  if (!scheduleControlsBlocked.value) leftPanel.value = leftPanel.value === "weekly" ? null : "weekly";
+}
+
+function openClassBuilder() {
+  if (!editorControlsBlocked.value && !saving.value) classBuilderOpen.value = true;
 }
 
 function zoom(ratio: number) {
@@ -405,6 +614,12 @@ function zoom(ratio: number) {
   };
 }
 
+function handlePickerEscape(event: KeyboardEvent) {
+  if (event.target instanceof Element && CSS.supports("selector(:open)") && event.target.closest("select:open")) {
+    event.stopPropagation();
+  }
+}
+
 function selectFloor(event: Event) {
   const index = (event.currentTarget as HTMLSelectElement).selectedIndex;
   if (index < 0 || index >= floors.length || index === floor.value) return;
@@ -413,22 +628,25 @@ function selectFloor(event: Event) {
 }
 
 function setEditorMode(enabled: boolean) {
-  if (enabled && !canSwitchMode.value) return;
+  if (enabled && (!canSwitchMode.value || sessionChanging.value || termControlsBlocked.value)) return;
   editorMode.value = enabled;
   if (!enabled) {
     classBuilderOpen.value = false;
     setEditorPanel("left", false);
     openEditorPanels.value = closedEditorPanels;
-    if (editorSession.value) void closeEditor();
+    if (editorSession.value) void dismissEditor();
   }
+  if (enabled && schedules.editor.state(liveTerm.value?.id).data) void checkWorkspace();
 }
 
 function setTimetableMode(mode: TimetableMode) {
+  if (scheduleControlsBlocked.value) return;
   timetableMode.value = mode;
   if (mode === "exam") classBuilderOpen.value = false;
 }
 
 function selectAcademicYear(event: Event) {
+  if (termControlsBlocked.value) return;
   const year = Number((event.currentTarget as HTMLSelectElement).value);
   const options = availableTerms.value.filter((term) => term.year === year);
   const term = options.find(({ semester }) => semester === selectedTerm.value.semester) ?? options[0];
@@ -436,6 +654,7 @@ function selectAcademicYear(event: Event) {
 }
 
 function selectSemester(event: Event) {
+  if (termControlsBlocked.value) return;
   const semester = Number((event.currentTarget as HTMLSelectElement).value);
   const term = termsForYear.value.find((term) => term.semester === semester);
   if (term) selectedTerm.value = term;
@@ -449,9 +668,9 @@ function selectRoom(id: string) {
 
 function openScheduleEditor(event: Event) {
   const roomId = editorRoomId.value;
-  if (!roomId || !editorMode.value) return;
+  if (!roomId || !editorMode.value || (props.liveScheduling && (!currentDraft.value || saving.value))) return;
   selected.value ??= roomId;
-  editorSession.value = { roomId, scope: "room", trigger: event.currentTarget as HTMLButtonElement };
+  editorSession.value = { roomId, scope: "room", trigger: event.currentTarget as HTMLButtonElement, termId: currentDraft.value?.term.id };
 }
 
 function selectViewingVenue(id: string | null) {
@@ -463,34 +682,106 @@ function selectViewingVenue(id: string | null) {
 async function locateBuiltPlacement(entry: ScheduledEntry, trigger: HTMLElement) {
   const internal = isMappedRoom(entry.roomId);
   const roomId = internal ? entry.roomId : editorRoomId.value;
-  if (!roomId || !editorMode.value) return;
+  if (!roomId || !editorMode.value || (props.liveScheduling && (!currentDraft.value || saving.value))) return;
   if (entry.mode === "exam") examWeek.value = mondayOf(assessmentDate(entry));
-  editorSession.value = { roomId, scope: internal ? "room" : "external", trigger };
+  editorSession.value = { roomId, scope: internal ? "room" : "external", trigger, termId: currentDraft.value?.term.id };
   await nextTick();
   const editor = internal ? roomEditor.value : externalEditor.value;
   await editor?.locatePlacement(entry);
 }
 
 async function openFacultyCardBuilder(cardId: string) {
-  await closeEditor();
-  await facultyLoading.value?.editCard(cardId);
+  if (await closeEditor()) await facultyLoading.value?.editCard(cardId);
+}
+
+function builderStateSignature({ cards, entries, suspensions, locked, externalLocked }: BuilderState) {
+  const suspendedPlacements = suspensions.map(({ date, placementIds }) => [date, [...placementIds].sort()] as const)
+    .sort(([first], [second]) => first.localeCompare(second));
+  return JSON.stringify([cards, entries, suspendedPlacements, locked, externalLocked], (_key, value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).sort(([first], [second]) => first.localeCompare(second)));
+  });
 }
 
 async function closeEditor() {
+  if (saving.value) return false;
+  const draft = activeBuilderDraft.value;
+  const changed = draft && builderStateSignature(draft) !== builderStateSignature(draft.base);
+  if (draft && builderStale.value) {
+    if (changed && !window.confirm("Discard the unsaved Schedule Builder changes and load the latest draft?")) return false;
+    const saved = schedules.editor.state(draft.base.term.id);
+    const refreshed = saved.state === "ready" && saved.data.revision > draft.base.revision
+      ? saved.data : await schedules.ensureEditor(draft.base.term.id, true);
+    if (!refreshed && registrar.value) {
+      builderIssue.value = "Couldn’t load the latest schedule. Your edits are still here. Try closing again.";
+      return false;
+    }
+  } else if (draft && changed) {
+    saving.value = true;
+    builderIssue.value = "";
+    const epoch = schedules.sessionGeneration.value;
+    try {
+      const command = draft.changes.length === 1 ? draft.changes[0] : { action: "schedule-builder", input: { changes: draft.changes } };
+      const updated = await scheduleRequest<EditorTerm>(`terms/${draft.base.term.id}/commands`, {
+        method: "POST", csrf: csrf.value, body: { ...command, expectedRevision: draft.base.revision },
+      });
+      if (!registrar.value || schedules.sessionGeneration.value !== epoch) return false;
+      schedules.acceptEditor(updated);
+    } catch (error) {
+      if (schedules.sessionGeneration.value !== epoch) return false;
+      if (error instanceof WorkspaceError && error.status === 409) {
+        markBuilderStale();
+        await schedules.ensureEditor(draft.base.term.id, true);
+      } else if (!(error instanceof WorkspaceError) || error.status >= 500) {
+        const latest = await schedules.ensureEditor(draft.base.term.id, true);
+        if (latest && builderStateSignature(latest) === builderStateSignature(draft)) {
+          builderDrafts.delete(draft.base.term.id);
+          await dismissEditor();
+          return true;
+        }
+        if (latest && latest.revision !== draft.base.revision) markBuilderStale();
+        else if (latest && error instanceof WorkspaceError) builderIssue.value = failureMessage(error);
+        else builderIssue.value = "The save could not be confirmed. Your edits are still here. Review the latest schedule before trying again.";
+      } else {
+        builderIssue.value = failureMessage(error);
+      }
+      return false;
+    } finally {
+      saving.value = false;
+    }
+  }
+  if (draft) builderDrafts.delete(draft.base.term.id);
+  await dismissEditor();
+  return true;
+}
+
+function markBuilderStale() {
+  builderStale.value = true;
+  builderIssue.value = "This term changed in another session. Your edits are still here. Close to review the latest draft or keep editing your unsaved copy.";
+}
+
+async function dismissEditor() {
   const trigger = editorSession.value?.trigger;
   editorSession.value = null;
+  builderStale.value = false;
+  builderIssue.value = "";
+  if (!availableTerms.value.some((term) => termOrder(term) === selectedTermOrder.value)) selectedTerm.value = currentTerm.value;
   await nextTick();
   trigger?.focus({ preventScroll: true });
 }
 
-async function saveEditorCard(card: PreviewCard) {
+async function saveEditorCard(card: PreviewCard, inBuilder = false) {
   if (!canWriteTerm() || lockedCardIds.value.has(card.id) || ((card.mode === "exam" || card.roomId) && scheduleLocked.value)) return "Unlock the schedule and card before saving.";
-  if (card.mode === "exam" && (assessmentEligibilityIssue(card) || hasMatchingCard(eligibleCards.value, card, card.id))) return "Choose an eligible assessment pair.";
+  if (card.mode === "exam") {
+    const issue = assessmentEligibilityIssue(card);
+    if (issue) return issue;
+    if (hasMatchingCard(eligibleCards.value, card, card.id)) return "An assessment card already exists for this subject and section.";
+  }
   const cards = editorCards.value;
   const updated = cards.some(({ id }) => id === card.id)
     ? cards.map((item) => item.id === card.id ? card : item)
     : [card, ...cards];
-  return saveTermSchedule(updated, editorEntries.value);
+  return inBuilder ? saveBuilderSchedule(updated, editorEntries.value) : saveTermSchedule(updated, editorEntries.value);
 }
 
 async function saveAssessmentDraft(term: number, card: PreviewCard): Promise<CardSaveResult> {
@@ -514,7 +805,7 @@ function saveProctor(term: number, entry: ScheduledEntry, card: PreviewCard) {
   if (!canUpdatePlacements(entries, cards)) {
     return describePlacementConflicts(scheduleConflicts(entry, entries, conflictContext.value)) || "The affected booking is locked or invalid.";
   }
-  return saveTermSchedule(cards, entries);
+  return saveBuilderSchedule(cards, entries);
 }
 
 function assessmentEligibilityIssue(card: PreviewCard) {
@@ -550,6 +841,9 @@ async function saveBuiltCards(term: number, cards: readonly PreviewCard[]): Prom
     return { ok: false, reason: "Add a group for each required lab before saving the class." };
   }
   if (previous.some(({ id }) => lockedCardIds.value.has(id))) return { ok: false, reason: "Unlock the affected cards before editing them." };
+  const retainedIds = new Set(cards.map(({ id }) => id));
+  const placedRemoval = previous.find(({ id }) => !retainedIds.has(id) && scheduledCardIds.value.has(id));
+  if (placedRemoval) return { ok: false, reason: unplaceBeforeRemoving(placedRemoval) };
   const updated = editorCards.value.some(({ id }) => id === lecture.id)
     ? editorCards.value.flatMap((card) => card.id === lecture.id ? cards : card.lab?.lectureId === lecture.id ? [] : [card])
     : [...cards, ...editorCards.value];
@@ -570,19 +864,34 @@ async function saveBuiltCards(term: number, cards: readonly PreviewCard[]): Prom
     }
     entries = result.entries;
   }
+  const dependency = assessmentSourceLossIssue(editorCards.value, editorEntries.value, updated, entries);
+  if (dependency) return { ok: false, reason: dependency };
   const failure = await saveTermSchedule(updated, entries);
   return failure ? { ok: false, reason: failure } : { ok: true };
 }
 
+function unplaceBeforeRemoving(card: PreviewCard) {
+  return `Unplace every booking for ${card.subject} · ${card.section} before removing its card.`;
+}
+
+function cardRemovalIssue(id: string) {
+  const group = editorCards.value.filter((card) => belongsToBuiltCard(card, id));
+  if (!group.length) return "Choose a built card.";
+  if (termClosed.value) return "This term is locked.";
+  if (group.some((card) => card.fixed)) return "Partner timetable · Read-only";
+  if (group.some((card) => lockedCardIds.value.has(card.id))) return "Unlock external sources before removing this card.";
+  const placed = group.find((card) => scheduledCardIds.value.has(card.id));
+  if (placed) return unplaceBeforeRemoving(placed);
+  if (group[0].mode === "exam" && scheduleLocked.value) return "Unlock the schedule before removing this assessment.";
+  const remaining = editorCards.value.filter((card) => !belongsToBuiltCard(card, id));
+  return assessmentSourceLossIssue(editorCards.value, editorEntries.value, remaining, editorEntries.value);
+}
+
 function removeEditorCard(id: string) {
-  if (!canWriteTerm()) return;
-  const removed = new Set(editorCards.value.filter((card) => belongsToBuiltCard(card, id)).map((card) => card.id));
-  if ([...removed].some((cardId) => lockedCardIds.value.has(cardId))) return;
-  const hasPlacements = editorEntries.value.some(({ cardId }) => removed.has(cardId));
-  const entries = hasPlacements ? editorEntries.value.filter(({ cardId }) => !removed.has(cardId)) : editorEntries.value;
-  if (hasPlacements && !canUpdatePlacements(entries)) return;
-  const cards = editorCards.value.filter((card) => !removed.has(card.id));
-  void saveTermSchedule(cards, entries);
+  if (!canWriteTerm()) return "Return to the editable term to remove this card.";
+  const issue = cardRemovalIssue(id);
+  if (issue) return issue;
+  return saveTermSchedule(editorCards.value.filter((card) => !belongsToBuiltCard(card, id)), editorEntries.value);
 }
 
 function canUpdatePlacements(entries: ScheduledEntry[], cards = editorCards.value) {
@@ -608,44 +917,77 @@ function canUpdatePlacements(entries: ScheduledEntry[], cards = editorCards.valu
 
 function saveTermSchedule(cards: PreviewCard[], entries: ScheduledEntry[]) {
   if (props.liveScheduling) return commitLive("schedule", { cards, entries });
+  return savePreviewSchedule(cards, entries);
+}
+
+function savePreviewSchedule(cards: PreviewCard[], entries: ScheduledEntry[]) {
   schedulesByTerm.value = { ...schedulesByTerm.value, [selectedTermOrder.value]: { cards, entries } };
   return "";
 }
 
-function changeSuspension(term: number, date: string, placementId: string, suspend: boolean) {
-  if (!canWriteTerm() || scheduleLocked.value || term !== selectedTermOrder.value) return "Unlock the selected term’s schedule.";
-  const meeting = editorEntries.value.find(({ id, mode }) => id === placementId && mode === "schedule");
-  if (!meeting || !isDateInTerm(date, term, currentDraft.value?.term) || meeting.day !== dayOfWeek(date)) return "Choose a class meeting on a date in this term.";
-  if (lockedCardIds.value.has(meeting.cardId) || externalSourcesLocked.value && isExternalSourceBooking(meeting, facultyNames.value)) return "Unlock the affected class first.";
-  if (props.liveScheduling) return commitLive("suspension", { date, placementId, suspend });
-  const currentIds = conflictContext.value.suspensions.find((item) => item.date === date)?.placementIds ?? [];
-  const placementIds = suspend ? [...new Set([...currentIds, placementId])] : currentIds.filter((id) => id !== placementId);
-  const suspensions = conflictContext.value.suspensions.filter((item) => item.date !== date);
-  if (placementIds.length) suspensions.push({ date, placementIds });
-  if (!suspend) {
-    const affected = editorEntries.value.filter((entry) => entry.mode === "exam" && entry.date === date);
-    const conflicts = scheduleConflicts(meeting, affected, { term, suspensions });
-    if (conflicts.length) return describePlacementConflicts(conflicts);
-  }
-  suspensionsByTerm.value = { ...suspensionsByTerm.value, [term]: suspensions };
+function stageBuilderChange(change: BuilderChange, update: Partial<Omit<BuilderDraft, "base" | "changes" | "mergeNextMove">>, mergeNextMove = false) {
+  const pending = activeBuilderDraft.value;
+  const base = pending?.base ?? currentDraft.value;
+  if (!base || editorSession.value?.termId !== base.term.id || saving.value) return "Wait for the Schedule Builder to become available.";
+  const snapshot = pending ?? base;
+  const changes = pending?.changes ?? [];
+  const replaceLast = mergeNextMove && pending?.mergeNextMove;
+  builderDrafts.set(base.term.id, {
+    cards: snapshot.cards, entries: snapshot.entries, suspensions: snapshot.suspensions,
+    locked: snapshot.locked, externalLocked: snapshot.externalLocked,
+    base,
+    ...update,
+    changes: [...(replaceLast ? changes.slice(0, -1) : changes), change],
+    mergeNextMove,
+  });
+  if (!builderStale.value) builderIssue.value = "";
   return "";
 }
 
+function saveBuilderSchedule(cards: PreviewCard[], entries: ScheduledEntry[], coalesceMoves = false): string {
+  if (!props.liveScheduling) return savePreviewSchedule(cards, entries);
+  const placementIds = new Set(entries.map(({ id }) => id));
+  const existingSuspensions = conflictContext.value.suspensions;
+  const suspensions = existingSuspensions.flatMap((item) => {
+    const placementIdsForDate = item.placementIds.filter((id) => placementIds.has(id));
+    return placementIdsForDate.length ? [{ ...item, placementIds: placementIdsForDate }] : [];
+  });
+  const removesSuspension = existingSuspensions.some((item) => item.placementIds.some((id) => !placementIds.has(id)));
+  return stageBuilderChange({ action: "schedule", input: { cards, entries } }, { cards, entries, suspensions }, coalesceMoves && !removesSuspension);
+}
+
 function setEditorEntries(entries: ScheduledEntry[]) {
-  if (!canUpdatePlacements(entries)) return false;
-  void saveTermSchedule(editorCards.value, entries);
-  return true;
+  const suspended = new Set(conflictContext.value.suspensions.flatMap(({ placementIds }) => placementIds));
+  const oldDays = new Map(editorEntries.value.filter(({ id }) => suspended.has(id)).map(({ id, day }) => [id, day]));
+  if (props.liveScheduling && entries.some(({ id, day }) => oldDays.has(id) && oldDays.get(id) !== day)) {
+    return "This meeting has a recorded suspension and cannot move to another weekday.";
+  }
+  if (!canUpdatePlacements(entries)) return "The placement is locked or invalid.";
+  const nextIds = new Set(entries.map(({ id }) => id));
+  if (editorEntries.value.some((entry) => entry.mode === "schedule" && !nextIds.has(entry.id))) {
+    const issue = assessmentSourceLossIssue(editorCards.value, editorEntries.value, editorCards.value, entries);
+    if (issue) return issue;
+  }
+  return saveBuilderSchedule(editorCards.value, entries, true);
 }
 
 function toggleScheduleLock() {
   if (!canWriteTerm()) return;
-  if (props.liveScheduling) { void commitLive("lock", { locked: !scheduleLocked.value }); return; }
+  if (props.liveScheduling) {
+    const locked = !scheduleLocked.value;
+    stageBuilderChange({ action: "lock", input: { locked } }, { locked });
+    return;
+  }
   locksByTerm.value = { ...locksByTerm.value, [selectedTermOrder.value]: !scheduleLocked.value };
 }
 
 function toggleExternalSourcesLock() {
   if (!canWriteTerm()) return;
-  if (props.liveScheduling) { void commitLive("external-lock", { locked: !externalSourcesLocked.value }); return; }
+  if (props.liveScheduling) {
+    const locked = !externalSourcesLocked.value;
+    stageBuilderChange({ action: "external-lock", input: { locked } }, { externalLocked: locked });
+    return;
+  }
   externalSourceLocksByTerm.value = { ...externalSourceLocksByTerm.value, [selectedTermOrder.value]: !externalSourcesLocked.value };
 }
 
@@ -710,7 +1052,8 @@ function clearRoomFromMap() {
 <template>
   <Head title="Building explorer - CISC SchedFlow" />
 
-  <main class="canvas-area" :class="{ 'editor-available': editorAvailable }" aria-label="CISC building map" @keydown.esc="selected = null">
+  <main ref="workspace" class="canvas-area" :class="{ 'editor-available': editorAvailable }" aria-label="CISC building map"
+    @keydown.esc.capture="handlePickerEscape" @keydown.esc="selected = null">
     <header class="canvas-heading">
       <div class="left-panel-slot">
         <button
@@ -718,12 +1061,14 @@ function clearRoomFromMap() {
           ref="leftPanelToggle"
           type="button"
           class="overlay-toggle"
-          aria-controls="editor-left-panel"
+          :aria-controls="editorControlsBlocked ? 'editor-left-panel-preparing' : 'editor-left-panel'"
+          :disabled="editorControlsBlocked"
+          :data-loading="editorPending || undefined"
           :aria-expanded="leftPanel === 'builder'"
           @click="setEditorPanel('left', leftPanel !== 'builder')"
           @keydown.esc.stop="closeEditorPanel('left')"
         >
-          {{ timetableMode === 'exam' ? 'Assessment Card Builder' : 'Faculty Loading Cards' }} <span class="overlay-indicator" aria-hidden="true">{{ leftPanel === 'builder' ? "−" : "+" }}</span>
+          {{ timetableMode === 'exam' ? 'Assessment Card Builder' : 'Faculty Loading Cards' }} <span class="overlay-indicator" aria-hidden="true"></span>
         </button>
         <button
           id="weekly-schedule-toggle"
@@ -731,19 +1076,23 @@ function clearRoomFromMap() {
           type="button"
           class="overlay-toggle"
           aria-controls="weekly-schedule-panel"
+          :disabled="scheduleControlsBlocked"
+          :data-loading="activeReadPending || undefined"
           :aria-expanded="leftPanel === 'weekly'"
-          @click="leftPanel = leftPanel === 'weekly' ? null : 'weekly'"
+          @click="toggleWeeklyPanel"
         >
-          Weekly schedule <span class="overlay-indicator" aria-hidden="true">{{ leftPanel === 'weekly' ? "−" : "+" }}</span>
+          Weekly schedule <span class="overlay-indicator" aria-hidden="true"></span>
         </button>
       </div>
       <div class="timetable-controls">
         <div class="mode-buttons" role="group" aria-label="Timetable view">
-          <button type="button" :aria-pressed="timetableMode === 'schedule'" @click="setTimetableMode('schedule')">
+          <button type="button" :disabled="scheduleControlsBlocked" :data-loading="activeReadPending || undefined"
+            :aria-pressed="timetableMode === 'schedule'" @click="setTimetableMode('schedule')">
             <WorkspaceNavIcon name="calendar" />
             Class Schedule
           </button>
-          <button type="button" :aria-pressed="timetableMode === 'exam'" @click="setTimetableMode('exam')">
+          <button type="button" :disabled="scheduleControlsBlocked" :data-loading="activeReadPending || undefined"
+            :aria-pressed="timetableMode === 'exam'" @click="setTimetableMode('exam')">
             <WorkspaceNavIcon name="assessment" />
             Reserved Schedule
           </button>
@@ -756,6 +1105,8 @@ function clearRoomFromMap() {
               role="switch"
               aria-label="View Mode / Editor Mode"
               :aria-checked="editorMode"
+              :disabled="!editorMode && (termControlsBlocked || sessionChanging)"
+              :data-loading="!editorMode && (sessionChanging || (termControlsBlocked && calendarLoading)) || undefined"
               @click="setEditorMode(!editorMode)"
             >
               <WorkspaceNavIcon :name="editorMode ? 'edit' : 'view'" />
@@ -782,12 +1133,14 @@ function clearRoomFromMap() {
           ref="rightPanelToggle"
           type="button"
           class="overlay-toggle"
-          aria-controls="editor-right-panel"
+          :aria-controls="editorControlsBlocked ? 'editor-right-panel-preparing' : 'editor-right-panel'"
+          :disabled="editorControlsBlocked"
+          :data-loading="editorPending || undefined"
           :aria-expanded="openEditorPanels.right"
           @click="setEditorPanel('right', !openEditorPanels.right)"
           @keydown.esc.stop="closeEditorPanel('right')"
         >
-          {{ timetableMode === 'exam' ? 'Built Assessment Card' : 'Loaded Faculty Cards' }} <span class="overlay-indicator" aria-hidden="true">{{ openEditorPanels.right ? "−" : "+" }}</span>
+          {{ timetableMode === 'exam' ? 'Built Assessment Card' : 'Loaded Faculty Cards' }} <span class="overlay-indicator" aria-hidden="true"></span>
         </button>
       </div>
     </header>
@@ -859,20 +1212,29 @@ function clearRoomFromMap() {
       :floor-label="currentFloor.label"
       :floor-rooms="floorRooms"
       :room-id="selected"
-      :term-entries="liveScheduling && !editorMode ? publishedEntries : editorEntries"
+      :term-entries="liveScheduling && !editorMode ? publicRead.data?.entries ?? [] : editorEntries"
       :term-label="termLabel"
+      :exam-date-bounds="examDateBounds"
+      :suggested-exam-week="suggestedExamWeek"
       :live="liveScheduling && !editorMode"
-      :schedule-status="publishedIssue"
+      :loading="activeReadPending"
+      :blocked="scheduleControlsBlocked"
+      :issue="readIssue"
+      :refreshing="activeRead.state === 'refreshing'"
+      :unpublished="liveScheduling && !editorMode && (publicRead.data?.releaseId === null || (!!liveCalendar && !liveTerm))"
+      @retry="retryWorkspace"
       @select-venue="selectViewingVenue"
       @close="closeWeeklyPanel"
     />
 
+    <KeepAlive v-if="!liveScheduling || registrar">
     <CardBuilderPanels
       v-if="editorMode && timetableMode === 'schedule'"
+      :key="'class:' + selectedTermOrder"
       ref="facultyLoading"
-      :left-open="leftPanel === 'builder'"
-      :right-open="openEditorPanels.right"
-      :mode="timetableMode"
+      :left-open="leftPanel === 'builder' && !editorControlsBlocked"
+      :right-open="openEditorPanels.right && !editorControlsBlocked"
+      mode="schedule"
       :term="selectedTermOrder"
       :class-catalog="classCatalog"
       :cards="editorCards"
@@ -882,27 +1244,32 @@ function clearRoomFromMap() {
       :locked-card-ids="lockedCardIds"
       :duplicate-card-ids="duplicateCardIds"
       :save-cards="saveBuiltCards"
-      @remove-card="removeEditorCard"
+      :card-removal-issue="cardRemovalIssue"
+      :remove-card="removeEditorCard"
       @locate="locateBuiltPlacement"
       @show-left="setEditorPanel('left', true)"
       @show-right="setEditorPanel('right', true)"
       @close="closeEditorPanel"
     >
       <template #center>
+        <Transition name="workspace-panel">
         <FacultyRequirementsPanel
-          v-show="openEditorPanels.center"
+          v-show="openEditorPanels.center && !editorControlsBlocked"
+          :inert="!openEditorPanels.center || editorControlsBlocked"
           :cards="eligibleCards"
           :targets="isSampleTerm ? prototypeTermData.facultyTargets : []"
           :term-label="termLabel"
           @keydown.esc.stop="closeEditorPanel('center')"
         />
+        </Transition>
       </template>
     </CardBuilderPanels>
     <ExamPlannerPanels
       v-else-if="editorMode"
-      :left-open="leftPanel === 'builder'"
-      :center-open="openEditorPanels.center"
-      :right-open="openEditorPanels.right"
+      :key="'exam:' + selectedTermOrder"
+      :left-open="leftPanel === 'builder' && !editorControlsBlocked"
+      :center-open="openEditorPanels.center && !editorControlsBlocked"
+      :right-open="openEditorPanels.right && !editorControlsBlocked"
       :term="selectedTermOrder"
       :term-label="termLabel"
       :class-catalog="classCatalog"
@@ -917,42 +1284,75 @@ function clearRoomFromMap() {
       @show="setEditorPanel($event, true)"
       @close="closeEditorPanel"
       :save-card="saveAssessmentDraft"
-      @remove="removeEditorCard"
+      :card-removal-issue="cardRemovalIssue"
+      :remove-card="removeEditorCard"
       @locate="locateBuiltPlacement"
     />
+    </KeepAlive>
+
+    <div v-if="editorMode && editorControlsBlocked" class="map-overlays">
+      <section v-for="{ side, id, label, open } in [
+        { side: 'left' as const, id: 'editor-left-panel', label: timetableMode === 'exam' ? 'Assessment Card Builder' : 'Faculty Loading Cards', open: leftPanel === 'builder' },
+        { side: 'center' as const, id: 'editor-requirements-panel', label: 'Faculty requirements', open: openEditorPanels.center },
+        { side: 'right' as const, id: 'editor-right-panel', label: timetableMode === 'exam' ? 'Built Assessment Card' : 'Loaded Faculty Cards', open: openEditorPanels.right },
+      ]" v-show="open" :key="side" :id="id + '-preparing'" :class="['editor-map-panel', side, 'builder-panel']"
+        :aria-label="label" :aria-busy="editorPending" @keydown.esc.stop="closeEditorPanel(side)">
+        <header class="builder-header week-title-row">
+          <h2>{{ label }}</h2><button type="button" class="overlay-toggle" @click="closeEditorPanel(side)">Close</button>
+        </header>
+        <div class="workspace-panel-preparation">
+          <WorkspacePanelStatus :message="readIssue || 'Preparing cards…'" :loading="editorPending"
+            :retry="!!readIssue" :announce="false" @retry="retryWorkspace" />
+          <div v-if="editorPending" class="card-placeholder" aria-hidden="true"></div>
+        </div>
+      </section>
+    </div>
 
     <div class="canvas-footer">
-      <WorkspaceInfo :live="liveScheduling" :registrar="registrar" :csrf="csrf" @session="sessionChanged" />
-      <p v-if="editorIssue && editorMode" class="workspace-save-status" role="alert">{{ editorIssue }}</p>
+      <WorkspaceInfo :live="liveScheduling" :registrar="registrar" :csrf="csrf"
+        :loading="sessionChanging || (termControlsBlocked && calendarLoading)" @session="sessionChanged" />
+      <p v-if="sessionIssue" class="workspace-save-status" role="alert">{{ sessionIssue }}</p>
+      <WorkspacePanelStatus v-else-if="readIssue || navigationLoading || activeRead.state === 'refreshing'"
+        class="workspace-save-status workspace-read-status" :class="{ 'workspace-read-announcement': leftPanel === 'weekly' }"
+        :message="readIssue || navigationLoading || 'Refreshing schedule…'"
+        :loading="!readIssue" :retry="!!readIssue && leftPanel !== 'weekly'" @retry="retryWorkspace" />
+      <p v-else-if="editorIssue && editorMode" class="workspace-save-status" role="alert">{{ editorIssue }}</p>
+      <p v-else-if="publicationStatus && editorMode" class="workspace-save-status" role="status">{{ publicationStatus }}</p>
       <div v-if="editorMode" class="editor-footer-actions">
         <button
           ref="requirementsToggle"
           type="button"
           class="overlay-toggle"
-          aria-controls="editor-requirements-panel"
+          :aria-controls="editorControlsBlocked ? 'editor-requirements-panel-preparing' : 'editor-requirements-panel'"
+          :disabled="editorControlsBlocked"
+          :data-loading="editorPending || undefined"
           :aria-expanded="openEditorPanels.center"
           @click="setEditorPanel('center', !openEditorPanels.center)"
           @keydown.esc.stop="closeEditorPanel('center')"
         >
-          Faculty requirements <span class="overlay-indicator" aria-hidden="true">{{ openEditorPanels.center ? "−" : "+" }}</span>
+          Faculty requirements <span class="overlay-indicator" aria-hidden="true"></span>
         </button>
-        <button type="button" class="overlay-toggle" aria-haspopup="dialog" @click="openScheduleEditor">
+        <button type="button" class="overlay-toggle" aria-haspopup="dialog" :disabled="editorControlsBlocked || saving"
+          :data-loading="editorPending || undefined" @click="openScheduleEditor">
           <WorkspaceNavIcon name="builder" />
           Schedule Builder
         </button>
-        <button v-if="classBuilderAvailable" ref="classBuilderToggle" type="button" class="overlay-toggle" aria-haspopup="dialog" @click="classBuilderOpen = true">
+        <button v-if="classBuilderAvailable" ref="classBuilderToggle" type="button" class="overlay-toggle" aria-haspopup="dialog"
+          :disabled="editorControlsBlocked || saving" :data-loading="editorPending || undefined" @click="openClassBuilder">
           <WorkspaceNavIcon name="classBuilder" />
           Class Builder
         </button>
       </div>
       <div class="term-controls" role="group" aria-label="Schedule term">
         <div class="term-picker">
-          <select aria-label="Academic year" :value="selectedTerm.year" @change="selectAcademicYear">
+          <select aria-label="Academic year" :value="selectedTerm.year" :disabled="termControlsBlocked"
+            :data-loading="termControlsBlocked && calendarLoading || undefined" @change="selectAcademicYear">
             <option v-for="year in availableYears" :key="year" :value="year">{{ academicYearLabel(year) }}</option>
           </select>
         </div>
         <div class="term-picker">
-          <select aria-label="Semester" :value="selectedTerm.semester" @change="selectSemester">
+          <select aria-label="Semester" :value="selectedTerm.semester" :disabled="termControlsBlocked"
+            :data-loading="termControlsBlocked && calendarLoading || undefined" @change="selectSemester">
             <option v-for="{ semester } in termsForYear" :key="semester" :value="semester">{{ semesterLabels[semester] }}</option>
           </select>
         </div>
@@ -961,22 +1361,41 @@ function clearRoomFromMap() {
           :term-label="termLabel"
           :cutoff-label="termCutoffLabel(closingMonth)"
           :closed="termClosed"
+          :disabled="editorControlsBlocked || saving"
+          :loading="editorPending"
           :can-lock-early="canLockEarly"
           :lab-issues="labIssues" :lock="lockTerm"
         />
+        <KeepAlive v-if="liveScheduling && registrar">
+        <TermPublishControl
+          v-if="editorMode && liveTerm"
+          :key="liveTerm.id"
+          :term-id="liveTerm.id" :term-label="termLabel" :csrf="csrf"
+          :loading-snapshot="editorPending" :revision="currentDraft?.revision"
+          :release-id="releaseId" :check-freshness="checkWorkspace"
+          :disabled="!currentDraft || saving || !!editorSession || builderDrafts.has(liveTerm.id)"
+          @published="schedulePublished" @cleared="scheduleCleared" @expired="expireSession"
+        />
+        </KeepAlive>
       </div>
     </div>
 
+    <Transition name="workspace-dialog">
     <ClassBuilderDialog v-if="classBuilderAvailable && classBuilderOpen" :key="selectedTermOrder"
       :term="selectedTermOrder" :term-label="termLabel" :setup="classSetup"
       :definitions="classBuilderSubjects" :cards="editorCards" :entries="editorEntries"
-      :requests="assessmentRequests" :locked="termClosed" @close="closeClassBuilder"
+      :requests="assessmentRequests" :locked="termClosed" :saving="saving" @close="closeClassBuilder"
       :save-subject="saveClassSubject" :delete-subject="deleteClassSubject" :save-sections="saveClassSections" />
+    </Transition>
 
+    <Transition name="workspace-dialog">
     <ScheduleEditorDialog
       v-if="editorSession"
       :initial-room-id="editorSession.roomId"
       :initial-scope="editorSession.scope"
+      :mode="timetableMode"
+      :saving="saving"
+      :save-issue="builderIssue"
       @close="closeEditor"
     >
       <template #internal="{ roomId, selectRoom: changeRoom, view, target, selectTimetable, changeScope }">
@@ -999,7 +1418,8 @@ function clearRoomFromMap() {
           :duplicate-card-ids="duplicateCardIds"
           :term-closed="termClosed"
           :exam-week="examWeek"
-          :conflict-context="conflictContext" :change-suspension="changeSuspension"
+          :exam-date-bounds="examDateBounds"
+          :conflict-context="conflictContext"
           :assessment-eligibility-issue="assessmentEligibilityIssue"
           :save-proctor="saveProctor"
           @update:room-id="changeRoom"
@@ -1008,8 +1428,8 @@ function clearRoomFromMap() {
           @update-exam-week="examWeek = $event"
           @toggle-lock="toggleScheduleLock"
           @toggle-external-lock="toggleExternalSourcesLock"
-          @save-card="saveEditorCard"
-          @update:term-entries="setEditorEntries"
+          @save-card="saveEditorCard($event, true)"
+          :update-entries="setEditorEntries"
         />
       </template>
       <template #external="{ resource, selectResource, changeScope }">
@@ -1018,7 +1438,8 @@ function clearRoomFromMap() {
           :resource="resource"
           :mode="timetableMode"
           :exam-week="examWeek"
-          :conflict-context="conflictContext" :change-suspension="changeSuspension"
+          :exam-date-bounds="examDateBounds"
+          :conflict-context="conflictContext"
           :assessment-eligibility-issue="assessmentEligibilityIssue"
           :term="selectedTermOrder"
           :term-label="termLabel"
@@ -1036,18 +1457,22 @@ function clearRoomFromMap() {
           @update-exam-week="examWeek = $event"
           @toggle-lock="toggleScheduleLock"
           @toggle-external-lock="toggleExternalSourcesLock"
-          @update:entries="setEditorEntries"
-          @save-card="saveEditorCard"
+          :update-entries="setEditorEntries"
+          @save-card="saveEditorCard($event, true)"
           @open-builder="openFacultyCardBuilder"
         />
       </template>
     </ScheduleEditorDialog>
+    </Transition>
   </main>
 </template>
 
 <style src="../../css/workspace.css"></style>
+<style src="../../css/workspace-motion.css"></style>
 <style src="../../css/card-builder.css"></style>
 <style scoped>
+.canvas-footer { position: relative; }
+
 .workspace-save-status {
   position: fixed;
   z-index: 50;
@@ -1061,5 +1486,19 @@ function clearRoomFromMap() {
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 8px;
+}
+
+.workspace-read-status {
+  position: absolute;
+  inset-block-end: calc(100% + 5px);
+}
+
+.workspace-read-announcement {
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  padding: 0;
 }
 </style>

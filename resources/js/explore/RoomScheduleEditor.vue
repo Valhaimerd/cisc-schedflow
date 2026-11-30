@@ -7,6 +7,7 @@ import ScheduleLock from "./ScheduleLock.vue";
 import ScheduleScopeSwitch from "./ScheduleScopeSwitch.vue";
 import ScheduleWeekGrid from "./ScheduleWeekGrid.vue";
 import AssessmentWeekControls from "./AssessmentWeekControls.vue";
+import type { TermDateBounds } from "./academic-terms";
 import ExamProctorField from "./ExamProctorField.vue";
 import { studentCount } from "./card-builder-catalog";
 import { assessmentExternalVenue, examProctorAllowed, examProctorNames, examResourceNames, isCiscExamVenue } from "./exam-card-rules";
@@ -38,10 +39,11 @@ const props = defineProps<{
   duplicateCardIds: ReadonlySet<string>;
   termClosed: boolean;
   examWeek: string;
+  examDateBounds: TermDateBounds;
   conflictContext: ScheduleConflictContext;
-  changeSuspension: (term: number, date: string, placementId: string, suspend: boolean) => string | Promise<string>;
   assessmentEligibilityIssue: (card: PreviewCard) => string;
   saveProctor: (term: number, entry: ScheduledEntry, card: PreviewCard) => string | Promise<string>;
+  updateEntries: (entries: ScheduledEntry[]) => string;
 }>();
 const activeRoomId = defineModel<string>("roomId", { required: true });
 const selection = shallowRef<CardSelection | null>(null);
@@ -50,7 +52,7 @@ const emit = defineEmits<{
   toggleExternalLock: [];
   viewTimetable: [view: EditorTimetableView, target?: string];
   changeScope: [scope: EditorScheduleScope];
-  saveCard: [card: PreviewCard]; "update:termEntries": [entries: ScheduledEntry[]];
+  saveCard: [card: PreviewCard];
 }>();
 
 const sections = [
@@ -90,7 +92,7 @@ const moves = useScheduleMove({
   entries: () => props.termEntries,
   canMove,
   validate: placementProblem,
-  update: (entries) => emit("update:termEntries", entries),
+  update: (entries) => props.updateEntries(entries),
 });
 const { moving, dragMinutes: movingDragMinutes, pickMinutes: movingPickMinutes } = moves;
 const timetableTitle = computed(() => isRoomView.value ? roomName.value : timetableTarget.value || timetableContext.value);
@@ -324,7 +326,8 @@ function pickBooking(entry: PreviewEntry, trigger: HTMLButtonElement) {
 }
 
 function unplaceBooking(event: DragEvent) {
-  if (moves.unplace(event)) placementError.value = undefined;
+  const result = moves.unplace(event);
+  if (result) placementError.value = result.issue;
 }
 
 function selectRoom(id: string, dragging = false) {
@@ -480,7 +483,7 @@ function moveTarget(slot: ScheduleDrop): ScheduleDrop {
 }
 
 function dropCard(target: ScheduleDrop) {
-  if (!isRoomView.value || props.locked) return;
+  if (!canPlaceInView.value) return;
   const slot = onExamDate(target);
   if (moving.value) {
     placementError.value = moves.place(moveTarget(slot))?.issue;
@@ -492,8 +495,12 @@ function dropCard(target: ScheduleDrop) {
   placementError.value = placementProblem(candidate.entry);
   if (placementError.value) return;
 
+  const message = props.updateEntries([...props.termEntries, candidate.entry]);
+  if (message) {
+    placementError.value = { message };
+    return;
+  }
   pickedCard.value = null;
-  emit("update:termEntries", [...props.termEntries, candidate.entry]);
   selection.value = candidate.cardSelection;
 }
 
@@ -570,8 +577,8 @@ defineExpose({ locatePlacement });
         <header>
           <div class="editor-context-row">
             <p>{{ timetableContext }} · {{ termLabel }}</p>
-            <AssessmentWeekControls v-if="mode === 'exam'" :model-value="examWeek" @update:model-value="emit('updateExamWeek', $event)"
-              :context="conflictContext" :entries="termEntries" :locked="locked || !isRoomView" :change-suspension="changeSuspension" />
+            <AssessmentWeekControls v-if="mode === 'exam'" :model-value="examWeek" :bounds="examDateBounds"
+              @update:model-value="emit('updateExamWeek', $event)" />
             <ScheduleLock v-if="isRoomView" :locked="locked" :external-sources-locked="externalSourcesLocked" :term-closed="termClosed"
               @toggle="emit('toggleLock')" @toggle-external="emit('toggleExternalLock')" />
           </div>
@@ -579,7 +586,8 @@ defineExpose({ locatePlacement });
             <h3 id="editor-room-title" ref="scheduleTitle" class="editor-timetable-title" tabindex="-1">{{ timetableTitle }}</h3>
             <ScheduleScopeSwitch :scope="view" @change-scope="emit('changeScope', $event)" />
           </div>
-          <p v-if="!hasTimetableWeek" class="editor-empty">Choose an exam week to open the timetable.</p>
+          <p v-if="!hasTimetableWeek && isRoomView" class="editor-empty">Choose an exam week to schedule assessments.</p>
+          <p v-else-if="!hasTimetableWeek" class="editor-empty">Choose an exam week to view assessments.</p>
           <p v-else-if="!viewEntries.length" class="editor-empty">
             {{ isRoomView ? "No sample entries for this room." : "No bookings for this timetable." }}
           </p>
@@ -592,8 +600,8 @@ defineExpose({ locatePlacement });
           >View section schedule</button>
         </header>
         <ScheduleWeekGrid
-          v-if="hasTimetableWeek"
           ref="weekGrid"
+          :motion-key="[mode, view, timetableTitle, venueFilter, examWeek].join(':')"
           :dates="examDates"
           :show-month="mode === 'exam'"
           :entries="gridEntries"
@@ -602,8 +610,8 @@ defineExpose({ locatePlacement });
           :external-source-card-ids="externalSourceCardIds"
           :external-drop="externalDrop"
           :room-name="displayRoomName"
-          :drop-minutes="movingDragMinutes ?? (canPlaceInView ? draggedMinutes : undefined)"
-          :pick-minutes="movingPickMinutes ?? pickedMinutes"
+          :drop-minutes="canPlaceInView ? movingDragMinutes ?? draggedMinutes : undefined"
+          :pick-minutes="canPlaceInView ? movingPickMinutes ?? pickedMinutes : undefined"
           :pick-key="pickKey"
           :can-move="canMove"
           :keyboard-move="isRoomView && mode === 'schedule'"
@@ -738,7 +746,7 @@ defineExpose({ locatePlacement });
               <p v-if="pickedMinutes || movingPickMinutes" class="placement-hint">Choose a slot on the timetable.</p>
               <p v-else-if="locked" class="placement-hint">{{ termClosed ? 'This term is locked.' : 'Unlock the schedule to make changes.' }}</p>
               <p v-else-if="cardLocked(activeCard.id)" class="placement-hint">External sources are locked.</p>
-              <p v-else-if="canPlaceSelection && !canPlaceInView" class="placement-hint">Choose a CISC room to place this card.</p>
+              <p v-else-if="canPlaceSelection && hasTimetableWeek && !canPlaceInView" class="placement-hint">Choose a CISC room to place this card.</p>
             </template>
           </template>
           <p v-if="proctorError" class="placement-error" role="status">{{ proctorError }}</p>

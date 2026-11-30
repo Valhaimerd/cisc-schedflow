@@ -19,6 +19,10 @@
   --source-blue-placed: #e5edf7;
   --source-blue-line: #a5bee0;
   --source-blue-accent: #456fa6;
+  --dropdown-gap: 4px;
+  --dropdown-padding: 4px;
+  --dropdown-shadow: 0 6px 16px #0d241b26;
+  --dropdown-selected: #e8f1e6;
   --canvas-gutter: clamp(12px, 2vw, 28px);
   --canvas-control-height: 54px;
   --canvas-nav-size: 13px;
@@ -92,6 +96,51 @@
 .right-panel-slot {
   grid-area: right;
   justify-self: end;
+}
+
+.canvas-area :is(button, select)[data-loading] {
+  filter: blur(.75px);
+  opacity: .55;
+  cursor: wait;
+}
+
+.canvas-area .workspace-read-status { pointer-events: auto; }
+
+.week-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.week-title-row .overlay-toggle { min-height: 34px; }
+
+.workspace-panel-preparation { padding: 12px; }
+
+.week-placeholder {
+  min-height: 160px;
+  border-top: 1px solid var(--line);
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 25px, var(--line) 25px 26px),
+    repeating-linear-gradient(to right, transparent 0 calc(100% / 7 - 1px), var(--line) calc(100% / 7 - 1px) calc(100% / 7));
+}
+
+.card-placeholder {
+  min-height: 128px;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: repeating-linear-gradient(to bottom, #f4f7f1 0 35px, white 35px 43px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-panel-enter-active { transition: opacity 160ms ease-out, transform 160ms ease-out; }
+  .workspace-panel-leave-active { transition: opacity 120ms ease-in, transform 120ms ease-in; }
+  .workspace-panel-enter-from, .workspace-panel-leave-to { opacity: 0; transform: translateY(6px); }
+}
+
+@media (max-width: 860px) {
+  .workspace-panel-enter-from, .workspace-panel-leave-to { transform: none; }
 }
 
 .floor-controls,
@@ -228,6 +277,82 @@
 .canvas-area :is(button, select, a):focus-visible {
   outline: 2px solid #103f2e;
   outline-offset: 1px;
+}
+
+@supports (appearance: base-select) {
+  .canvas-area select,
+  .canvas-area select::picker(select) {
+    appearance: base-select;
+  }
+
+  .canvas-area select::picker-icon {
+    content: "";
+    flex: none;
+    align-self: center;
+    inline-size: 6px;
+    block-size: 6px;
+    margin-inline: auto 2px;
+    border-inline-end: 1.5px solid currentColor;
+    border-block-end: 1.5px solid currentColor;
+    transform: translateY(-2px) rotate(45deg);
+  }
+
+  .canvas-area select {
+    align-items: center;
+    column-gap: 6px;
+  }
+
+  .canvas-area .floor-controls select::picker-icon {
+    display: none;
+  }
+
+  .canvas-area select::picker(select) {
+    max-inline-size: calc(100dvw - 24px);
+    max-block-size: min(20rem, 58dvh);
+    margin-block: var(--dropdown-gap);
+    padding: var(--dropdown-padding);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--line);
+    border-radius: inherit;
+    background: #fff;
+    color: inherit;
+    font: inherit;
+    box-shadow: var(--dropdown-shadow);
+  }
+
+  .canvas-area select option {
+    justify-content: space-between;
+    gap: 8px;
+    min-block-size: 32px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+    font: inherit;
+  }
+
+  .canvas-area select option::checkmark {
+    order: 1;
+  }
+
+  .canvas-area select option:checked {
+    background: var(--dropdown-selected);
+  }
+
+  .canvas-area select option:enabled:is(:hover, :focus-visible) {
+    background: #eef3e9;
+  }
+
+  .canvas-area select option:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+
+  @media (pointer: coarse) {
+    .canvas-area select option {
+      min-block-size: 44px;
+    }
+  }
 }
 
 .canvas-area .editor-close {

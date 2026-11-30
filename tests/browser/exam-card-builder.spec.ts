@@ -154,7 +154,7 @@ test("a placed partner lab is available once and only for a Practical", async ({
   await expect(page.getByRole("region", { name: "Built Assessment Card" }).getByRole("button", { name: /GEE22A.*Business Logic, Lab practical.*BSACCY 1A/ })).toBeVisible();
 });
 
-test("unplacing a class removes the pair and blocks placement of an existing assessment draft", async ({ page, isMobile }) => {
+test("linked assessments must be unplaced and removed before their class can be removed", async ({ page, isMobile }) => {
   test.skip(isMobile);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
@@ -169,41 +169,44 @@ test("unplacing a class removes the pair and blocks placement of an existing ass
   await buildExamCard(builder, { subject: "PE 31", section: "BSIT 1A", type: "Quiz", outside: true, room: "Tennis Yard" });
 
   await mode("Class Schedule").click();
+  const loaded = page.getByRole("region", { name: "Loaded Faculty Cards" });
+  await loaded.getByRole("button", { name: /PATH-Fit I.*BSIT 1A/ }).click();
+  await expect(loaded.getByRole("button", { name: "Remove", exact: true })).toBeDisabled();
+  await expect(loaded.getByText(/Unplace every booking for PATH-Fit I/)).toBeVisible();
   const classEditor = await openExternal(page, "BSIT 1A");
   const classGrid = classEditor.getByRole("region", { name: "Monday to Sunday timetable" });
-  await classGrid.getByRole("button", { name: /PE 31.*Wednesday.*Tennis Yard/ }).click();
+  const classBooking = classGrid.getByRole("button", { name: /PE 31.*Wednesday.*Tennis Yard/ });
+  await classBooking.click();
   await classEditor.getByRole("button", { name: "Unplace booking", exact: true }).click();
+  await expect(classEditor.getByRole("status")).toContainText(/from Built Assessment Card before unplacing its class/);
+  await expect(classBooking).toBeVisible();
   await classEditor.getByRole("button", { name: "Close External Schedule" }).click();
 
   await mode("Reserved Schedule").click();
-  await openAssessmentBuilder();
-  await builder.getByRole("button", { name: "Subject", exact: true }).click();
-  await expect(builder.getByRole("button", { name: /PATH-Fit I/ })).toHaveCount(0);
+  const assessments = page.getByRole("region", { name: "Built Assessment Card" });
+  const removeAssessment = assessments.getByRole("button", { name: "Remove", exact: true });
+  const practical = assessments.getByRole("button", { name: /PATH-Fit I.*practical.*BSIT 1A/ });
+  await assessments.getByRole("button", { name: /PATH-Fit I.*quiz.*BSIT 1A/ }).click();
+  await removeAssessment.click();
+  await practical.click();
+  await expect(removeAssessment).toBeDisabled();
   const examEditor = await openExternalAssessment(page, "BSIT 1A");
   const examGrid = examEditor.getByRole("region", { name: "Monday to Sunday timetable" });
-  await expect(examGrid.getByRole("button", { name: /PE 31.*practical.*Saturday/ })).toBeVisible();
-  await examEditor.getByRole("region", { name: "Premade cards" }).getByRole("button", { name: /PE 31.*quiz/ }).press("Enter");
-  await examGrid.press("Enter");
-  await expect(examEditor.getByRole("status")).toContainText("with a placed class and an active instructor");
-  await expect(examGrid.getByRole("button", { name: /PE 31.*quiz/ })).toHaveCount(0);
+  await examGrid.getByRole("button", { name: /PE 31.*practical.*Saturday/ }).click();
+  await examEditor.getByRole("button", { name: "Unplace booking", exact: true }).click();
   await examEditor.getByRole("button", { name: "Close External Schedule" }).click();
+  await removeAssessment.click();
+  await expect(practical).toHaveCount(0);
 
   await mode("Class Schedule").click();
   await openExternal(page, "BSIT 1A");
-  await classEditor.getByRole("region", { name: "Premade cards" }).getByRole("button", { name: /^PE 31/ }).press("Enter");
-  await classGrid.press("Enter");
-  await expect(classGrid.getByRole("button", { name: /PE 31.*Monday.*Tennis Yard/ })).toBeVisible();
+  await classBooking.click();
+  await classEditor.getByRole("button", { name: "Unplace booking", exact: true }).click();
+  await expect(classBooking).toHaveCount(0);
   await classEditor.getByRole("button", { name: "Close External Schedule" }).click();
-
-  await mode("Reserved Schedule").click();
-  await openAssessmentBuilder();
-  await builder.getByRole("button", { name: "Subject", exact: true }).click();
-  await expect(builder.getByRole("button", { name: /PATH-Fit I/ })).toHaveCount(1);
-  await openExternalAssessment(page, "BSIT 1A");
-  await examEditor.getByRole("region", { name: "Premade cards" }).getByRole("button", { name: /PE 31.*quiz/ }).press("Enter");
-  await examGrid.press("ArrowRight");
-  await examGrid.press("Enter");
-  await expect(examGrid.getByRole("button", { name: /PE 31.*quiz.*Tuesday 7:00 AM/ })).toBeVisible();
+  await loaded.getByRole("button", { name: /PATH-Fit I.*BSIT 1A/ }).click();
+  await loaded.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(loaded.getByRole("button", { name: /PATH-Fit I.*BSIT 1A/ })).toHaveCount(0);
 });
 
 test("Reserved Schedule replaces legacy data with assessments for placed class pairs", async ({ page, isMobile }) => {

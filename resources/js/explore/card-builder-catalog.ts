@@ -41,8 +41,7 @@ export function catalogItemSource(item: CatalogItem): CatalogSource | undefined 
     case "faculty": return "internal";
     case "section": return isCiscSection(item) ? "internal" : "external";
     case "subject":
-      if (item.custom) return;
-      return item.teachingOwner === "external" || item.external ? "external" : "internal";
+      return item.custom || item.teachingOwner === "external" || item.external ? "external" : "internal";
   }
 }
 

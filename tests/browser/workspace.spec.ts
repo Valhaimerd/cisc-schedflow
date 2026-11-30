@@ -38,6 +38,7 @@ test("the account and about cards match navigation and open from the map footer"
   const navigation = page.getByRole("group", { name: "Timetable view", exact: true });
   await expect(account).toBeVisible({ timeout: 3000 });
   await expect(account.getByRole("button")).toHaveCount(1);
+  await expect(login.locator('[data-icon="account"]')).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign up", exact: true })).toHaveCount(0);
   await expect(about).toBeInViewport({ ratio: 1 });
   const accountBounds = (await account.boundingBox())!;

@@ -3,6 +3,7 @@ import { useScheduleFaculty } from "../schedule-directory";
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from "vue";
 import { studentCount } from "../card-builder-catalog";
 import AssessmentWeekControls from "../AssessmentWeekControls.vue";
+import type { TermDateBounds } from "../academic-terms";
 import PremadeCardLibrary from "../PremadeCardLibrary.vue";
 import { assessmentExternalVenue, examResourceNames } from "../exam-card-rules";
 import ScheduleLock from "../ScheduleLock.vue";
@@ -23,8 +24,9 @@ const props = defineProps<{
   externalSourceCardIds: ReadonlySet<string>;
   duplicateCardIds: ReadonlySet<string>;
   conflictContext: ScheduleConflictContext;
-  changeSuspension: (term: number, date: string, placementId: string, suspend: boolean) => string | Promise<string>;
+  examDateBounds: TermDateBounds;
   assessmentEligibilityIssue: (card: PreviewCard) => string;
+  updateEntries: (entries: ScheduledEntry[]) => string;
 }>();
 const resource = defineModel<ExternalResourceKey | null>("resource", { required: true });
 const emit = defineEmits<{
@@ -34,7 +36,6 @@ const emit = defineEmits<{
   updateExamWeek: [week: string];
   saveCard: [card: PreviewCard];
   openBuilder: [cardId: string];
-  "update:entries": [entries: ScheduledEntry[]];
 }>();
 const weekGrid = useTemplateRef<InstanceType<typeof ScheduleWeekGrid>>("weekGrid");
 const filter = shallowRef<ResourceType | "all">("all");
@@ -54,7 +55,7 @@ const moves = useScheduleMove({
     const message = placementIssue(entry, entries);
     return message ? { message } : undefined;
   },
-  update: (entries) => emit("update:entries", entries),
+  update: (entries) => props.updateEntries(entries),
 });
 const { moving, dragMinutes: movingDragMinutes, pickMinutes: movingPickMinutes } = moves;
 const isExam = computed(() => props.mode === "exam");
@@ -196,7 +197,7 @@ function slotIssue(target: ScheduleDrop) {
 }
 
 function dropCard(target: ScheduleDrop) {
-  if (editingLocked.value) return;
+  if (editingLocked.value || !hasTimetableWeek.value) return;
   if (moving.value) {
     const result = moves.place(datedSlot(target));
     feedback.value = result?.issue?.message ?? (result?.swapped ? "Bookings swapped." : result?.updated ? "Booking moved." : "");
@@ -210,7 +211,11 @@ function dropCard(target: ScheduleDrop) {
     feedback.value = issue;
     return;
   }
-  emit("update:entries", [...props.entries, entry]);
+  const message = props.updateEntries([...props.entries, entry]);
+  if (message) {
+    feedback.value = message;
+    return;
+  }
   cancelPlacement();
   selection.value = { cardId: entry.cardId, part: scopedCards.value.find(({ id }) => id === entry.cardId)?.parts.length === 1 ? null : entry.part };
   inspecting.value = entry.id;
@@ -266,12 +271,16 @@ function cancelPick() {
 
 function removeBooking(entry: ScheduledEntry) {
   if (!canMove(entry)) return;
-  emit("update:entries", props.entries.filter(({ id }) => id !== entry.id));
-  returnToLibrary();
+  const message = props.updateEntries(props.entries.filter(({ id }) => id !== entry.id));
+  if (message) feedback.value = message;
+  else returnToLibrary();
 }
 
 function unplaceBooking(event: DragEvent) {
-  if (moves.unplace(event)) returnToLibrary();
+  const result = moves.unplace(event);
+  if (!result) return;
+  if (result.issue) feedback.value = result.issue.message;
+  else returnToLibrary();
 }
 
 function returnToLibrary() {
@@ -311,8 +320,8 @@ function returnToLibrary() {
         <header>
           <div class="editor-context-row">
             <p>{{ selected ? resourceTypes[selected.kind] + " timetable · " : "" }}{{ termLabel }}</p>
-            <AssessmentWeekControls v-if="isExam" :model-value="examWeek" @update:model-value="emit('updateExamWeek', $event)"
-              :context="conflictContext" :entries="$props.entries" :locked="locked" :change-suspension="changeSuspension" />
+            <AssessmentWeekControls v-if="isExam" :model-value="examWeek" :bounds="examDateBounds"
+              @update:model-value="emit('updateExamWeek', $event)" />
             <ScheduleLock :locked="locked" :external-sources-locked="externalSourcesLocked" :term-closed="termClosed"
               @toggle="emit('toggleLock')" @toggle-external="emit('toggleExternalLock')" />
           </div>
@@ -320,12 +329,13 @@ function returnToLibrary() {
             <h3 id="external-timetable" class="editor-timetable-title">{{ selected?.name ?? (locatedEntry ? entryVenue(locatedEntry) : "Choose an entry") }}</h3>
             <ScheduleScopeSwitch scope="external" @change-scope="emit('changeScope', $event)" />
           </div>
-          <p v-if="!hasTimetableWeek" class="editor-empty">Choose an exam week to open the timetable.</p>
+          <p v-if="!hasTimetableWeek" class="editor-empty">Choose an exam week to schedule assessments.</p>
           <p v-else-if="(selected || locatedEntry) && !entries.length" class="editor-empty">No placements for this entry.</p>
         </header>
         <ScheduleWeekGrid
-          v-if="(selected || locatedEntry) && hasTimetableWeek"
+          v-if="isExam || selected || locatedEntry"
           ref="weekGrid"
+          :motion-key="[mode, selected?.id, locatedEntry?.id, examWeek].join(':')"
           :entries="entries"
           :dates="dates"
           :show-month="isExam"
@@ -336,8 +346,8 @@ function returnToLibrary() {
           show-room-references
           show-rooms
           :room-name="venueName"
-          :drop-minutes="movingDragMinutes ?? dragMinutes"
-          :pick-minutes="movingPickMinutes ?? pickMinutes"
+          :drop-minutes="hasTimetableWeek ? movingDragMinutes ?? dragMinutes : undefined"
+          :pick-minutes="hasTimetableWeek ? movingPickMinutes ?? pickMinutes : undefined"
           :pick-key="moving?.id ?? (pickedCard ? pickedCard.cardId + ':' + pickedCard.part : undefined)"
           :can-move="canMove"
           keyboard-move

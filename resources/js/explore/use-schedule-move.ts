@@ -13,7 +13,7 @@ type Options = {
   entries: () => readonly ScheduledEntry[];
   canMove: (entry: PreviewEntry) => boolean;
   validate: (entry: ScheduledEntry, otherEntries: readonly ScheduledEntry[]) => PlacementIssue | undefined;
-  update: (entries: ScheduledEntry[]) => void;
+  update: (entries: ScheduledEntry[]) => string;
 };
 
 function atSlot(entry: ScheduledEntry, { day, start, date, venue }: ScheduleDrop): ScheduledEntry {
@@ -74,9 +74,9 @@ export function useScheduleMove({ entries, canMove, validate, update }: Options)
   function place(target: ScheduleDrop) {
     const result = plan(target);
     if (result?.issue) return result;
-    if (result?.updated) update(result.updated);
+    const message = result?.updated ? update(result.updated) : "";
     cancel();
-    return result;
+    return message ? { issue: { message } } : result;
   }
 
   function outsideCalendar(event: DragEvent) {
@@ -94,9 +94,9 @@ export function useScheduleMove({ entries, canMove, validate, update }: Options)
     const entry = moving.value;
     if (!entry || !outsideCalendar(event)) return;
     event.preventDefault();
-    update(entries().filter(({ id }) => id !== entry.id));
+    const message = update(entries().filter(({ id }) => id !== entry.id));
     cancel();
-    return entry;
+    return message ? { issue: { message } } : { issue: undefined };
   }
 
   return { moving, dragMinutes, pickMinutes, drag, pick, cancel, issueAt, place, allowUnplace, unplace };

@@ -71,6 +71,34 @@ export function assessmentPairIssue(catalog: AssessmentCatalog, card: PreviewCar
   return pair.subject.parentSubjectId && card.assessmentType !== "Practical" ? "Choose Practical for a linked lab." : "";
 }
 
+export function assessmentSourceLossIssue(
+  previousCards: readonly PreviewCard[], previousEntries: readonly ScheduledEntry[],
+  cards: readonly PreviewCard[], entries: readonly ScheduledEntry[],
+) {
+  const before = indexPlacedParts(previousEntries);
+  const after = indexPlacedParts(entries);
+  const beforeClasses = previousCards.filter((card) => card.mode === "schedule" && card.components);
+  const afterClasses = cards.filter((card) => card.mode === "schedule" && card.components);
+  for (const assessment of cards) {
+    const sectionId = assessment.sectionId;
+    const subjectId = assessment.componentId || assessment.subjectId;
+    if (assessment.mode !== "exam" || !sectionId || !subjectId) continue;
+    const matches = (source: PreviewCard) =>
+      (source.sectionId || `manual-section:${resourceKey(source.lab?.baseSection ?? source.section)}`) === sectionId
+      && (source.componentId || source.subjectId || source.components?.subject) === subjectId
+      && sameResource(source.instructor, assessment.instructor)
+      && (!source.lab || assessment.assessmentType === "Practical");
+    const remaining = afterClasses.filter(matches);
+    if (remaining.some((source) => after.get(source.id)?.size === source.parts.length)) continue;
+    const previous = beforeClasses.filter(matches);
+    const removed = !remaining.length && previous.length > 0;
+    if (removed || previous.some((source) => before.get(source.id)?.size === source.parts.length)) {
+      return `Remove ${assessment.subject} · ${assessment.section} from Built Assessment Card before ${removed ? "removing" : "unplacing"} its class.`;
+    }
+  }
+  return "";
+}
+
 export function assessmentCardForPair(pair: AssessmentPair, settings: {
   id: string; type: AssessmentType; minutes: number; proctor: string; venue?: ExamVenue; catalogProctor?: boolean;
 }): PreviewCard {

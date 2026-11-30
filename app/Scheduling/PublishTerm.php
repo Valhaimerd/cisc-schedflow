@@ -13,7 +13,20 @@ class PublishTerm
 
     public function review(string $termId): array
     {
-        return $this->writes->locked($termId, $this->candidate(...));
+        return $this->writes->locked($termId, function (object $term) {
+            $draft = $this->draft($term);
+            $candidate = $this->candidate($term, $draft);
+            $published = self::latestRelease($term->id);
+            $checkpoint = isset($published->draft_checkpoint) ? json_decode($published->draft_checkpoint, true, flags: JSON_THROW_ON_ERROR) : null;
+            $publicEntries = $published ? json_decode($published->entries, true, flags: JSON_THROW_ON_ERROR) : [];
+
+            return $candidate + [
+                'published' => $published ? ['id' => $published->id, 'revision' => (int) $published->working_revision] : null,
+                'changes' => $this->changes($publicEntries, $candidate['entries']),
+                'canClearEdits' => $checkpoint !== null && ! AcademicHorizon::status($term)['closed'],
+                'hasScheduleEdits' => $checkpoint !== null && $this->comparableSchedule($checkpoint) != $this->comparableSchedule($draft),
+            ];
+        });
     }
 
     public function publish(string $termId, int $revision, string $registrarId): array
@@ -25,16 +38,60 @@ class PublishTerm
                 return ['termId' => $term->id, 'revision' => $revision, 'releaseId' => $existing, 'created' => false];
             }
 
-            $candidate = $this->candidate($term);
+            $draft = $this->draft($term);
+            $candidate = $this->candidate($term, $draft);
             abort_if($candidate['blockers'] !== [], 422, $candidate['blockers'][0] ?? 'Review the release blockers.');
             $id = (string) Str::uuid();
             DB::table('scheduling.releases')->insert([
                 'id' => $id, 'term_id' => $term->id, 'working_revision' => $revision, 'published_by' => $registrarId,
                 'published_at' => now(), 'entries' => json_encode($candidate['entries'], JSON_THROW_ON_ERROR),
+                'draft_checkpoint' => json_encode($this->scheduleState($draft), JSON_THROW_ON_ERROR),
             ]);
 
             return ['termId' => $term->id, 'revision' => $revision, 'releaseId' => $id, 'created' => true];
         });
+    }
+
+    public static function latestRelease(string $termId): ?object
+    {
+        return DB::table('scheduling.releases')->where('term_id', $termId)->orderByDesc('working_revision')->first();
+    }
+
+    private function draft(object $term): array
+    {
+        $saved = DB::table('scheduling.drafts')->where('term_id', $term->id)->value('state');
+
+        return $saved ? json_decode($saved, true, flags: JSON_THROW_ON_ERROR) : [];
+    }
+
+    private function scheduleState(array $draft): array
+    {
+        return Arr::only($draft, ['cards', 'entries', 'suspensions']) + ['cards' => [], 'entries' => [], 'suspensions' => []];
+    }
+
+    private function comparableSchedule(array $draft): array
+    {
+        $schedule = $this->scheduleState($draft);
+        // Section headcounts are Class Builder settings and survive clearing schedule edits.
+        foreach (['cards', 'entries'] as $collection) {
+            $schedule[$collection] = array_map(fn (array $item) => Arr::except($item, ['students']), array_column($schedule[$collection], null, 'id'));
+        }
+
+        return $schedule;
+    }
+
+    private function changes(array $published, array $candidate): array
+    {
+        $before = array_column(array_map(self::publicMeeting(...), $published), null, 'id');
+        $after = array_column($candidate, null, 'id');
+        $changes = [];
+        foreach ($after + $before as $id => $entry) {
+            if (($before[$id] ?? null) != ($after[$id] ?? null)) {
+                $changes[] = ['before' => $before[$id] ?? null, 'after' => $after[$id] ?? null];
+            }
+        }
+
+        return $changes;
     }
 
     public static function publicMeeting(array $row): array
@@ -47,10 +104,8 @@ class PublishTerm
         return $public;
     }
 
-    private function candidate(object $term): array
+    private function candidate(object $term, array $draft): array
     {
-        $saved = DB::table('scheduling.drafts')->where('term_id', $term->id)->value('state');
-        $draft = $saved ? json_decode($saved, true, flags: JSON_THROW_ON_ERROR) : [];
         $cards = array_column($draft['cards'] ?? [], null, 'id');
         $entries = $draft['entries'] ?? [];
         $blockers = $term->calendar_confirmed ? [] : ['Confirm the term calendar before publishing.'];

@@ -15,6 +15,51 @@ class DraftRules
 
     public function __construct(private ClassCatalog $catalog) {}
 
+    public function restore(array $checkpoint, array $current, array $catalog, object $term, array $nonTeachingDates): array
+    {
+        $sections = array_column($catalog['sections'], null, 'id');
+        $subjects = array_column($catalog['references'], null, 'id');
+        foreach ($checkpoint['cards'] as &$card) {
+            $sectionId = $card['sectionId'] ?? '';
+            abort_if($sectionId && ! str_starts_with($sectionId, 'manual-section:') && ! isset($sections[$sectionId]),
+                422, "Restore the section {$card['section']} in Class Builder before clearing edits.");
+            foreach ([$card['subjectId'] ?? '', $card['componentId'] ?? ''] as $subjectId) {
+                abort_if($subjectId && ! isset($subjects[$subjectId]), 422, "Restore the subject {$card['label']} in Class Builder before clearing edits.");
+            }
+            if (isset($sections[$sectionId]) && empty($card['lab'])) {
+                $card['students'] = $sections[$sectionId]['students'];
+            }
+        }
+        unset($card);
+
+        // Validate the checkpoint as a whole so the usual per-card removal rules do not prevent an atomic restore.
+        $baseline = array_replace($current, [
+            'cards' => [], 'entries' => [], 'suspensions' => $checkpoint['suspensions'], 'locked' => false, 'externalLocked' => false,
+        ]);
+        $restored = $this->schedule($checkpoint, $baseline, $catalog, $term, $nonTeachingDates);
+        $cards = array_column($restored['cards'], null, 'id');
+        $previous = array_column($current['cards'], null, 'id');
+        $entries = array_column($restored['entries'], null, 'id');
+        $oldEntries = array_column($current['entries'], null, 'id');
+        $this->checkLocks($current, $cards, $entries, $previous, $oldEntries, $catalog);
+        if ($restored['suspensions'] != $current['suspensions']) {
+            abort_if($current['locked'], 422, 'Unlock the schedule before changing suspensions.');
+            if ($current['externalLocked']) {
+                $before = array_column($current['suspensions'], 'placementIds', 'date');
+                $after = array_column($restored['suspensions'], 'placementIds', 'date');
+                foreach (array_keys($before + $after) as $date) {
+                    $changed = array_merge(array_diff($before[$date] ?? [], $after[$date] ?? []), array_diff($after[$date] ?? [], $before[$date] ?? []));
+                    foreach ($changed as $id) {
+                        $cardId = ($entries[$id] ?? $oldEntries[$id])['cardId'];
+                        abort_if($this->external($cards[$cardId] ?? $previous[$cardId], $catalog), 422, 'Unlock external sources before changing suspensions.');
+                    }
+                }
+            }
+        }
+
+        return array_replace($current, Arr::only($restored, ['cards', 'entries', 'suspensions']));
+    }
+
     public function schedule(array $input, array $state, array $catalog, object $term, array $nonTeachingDates): array
     {
         Validator::make($input, [
@@ -51,6 +96,10 @@ class DraftRules
         $identities = [];
         $examPlacementChanged = [];
         $placedCards = array_fill_keys(array_column($state['entries'], 'cardId'), true);
+        $removedCards = array_diff_key($previous, $raw);
+        foreach (array_intersect_key($removedCards, $placedCards) as $card) {
+            abort(422, "Unplace every booking for {$card['subject']} · {$card['section']} before removing its card.");
+        }
         $sections = array_column($catalog['sections'], null, 'id');
         $subjects = array_column($catalog['references'], null, 'id');
 
@@ -63,6 +112,7 @@ class DraftRules
             }
             $old = $previous[$id] ?? null;
             abort_if($old && $old['mode'] !== $card['mode'], 422, 'The card schedule type cannot change.');
+            abort_if(isset($removedCards[$card['lab']['lectureId'] ?? '']), 422, 'Remove the lecture and its lab cards together.');
             if ($old && isset($placedCards[$id])) {
                 $allowed = $card['mode'] === 'exam' ? ['proctor', 'assessmentCatalogFields'] : [];
                 if (! empty($old['externalVenue']) && $card['mode'] === 'schedule') {
@@ -130,10 +180,19 @@ class DraftRules
 
         $cardList = array_values($cards);
         $entryList = array_values($entries);
+        $isClass = fn ($item) => $item['mode'] === 'schedule';
+        $classSourceMayHaveChanged = array_filter($previous, $isClass) != array_filter($cards, $isClass)
+            || array_filter(array_diff_key($oldEntries, $entries), $isClass);
         foreach ($cards as $id => $card) {
-            if ($card['mode'] === 'exam' && (isset($examPlacementChanged[$id]) || ($previous[$id] ?? null) != $card)) {
+            if ($card['mode'] !== 'exam') {
+                continue;
+            }
+            if (isset($examPlacementChanged[$id]) || ($previous[$id] ?? null) != $card) {
                 $source = AssessmentCatalog::source($card, $cardList, $entryList, $catalog['instructors']);
                 abort_unless($source, 422, 'Choose a subject and section with a placed class and an active instructor in this term.');
+            }
+            if ($classSourceMayHaveChanged && isset($previous[$id])) {
+                $this->checkAssessmentDependency($card, $state, $cardList, $entryList);
             }
         }
         $this->checkLocks($state, $cards, $entries, $previous, $oldEntries, $catalog);
@@ -154,6 +213,20 @@ class DraftRules
         PlacementConflicts::check($entryList, array_column($suspensions, 'placementIds', 'date'), $nonTeachingDates);
 
         return array_replace($state, ['cards' => $cardList, 'entries' => $entryList, 'suspensions' => $suspensions]);
+    }
+
+    private function checkAssessmentDependency(array $assessment, array $state, array $cards, array $entries): void
+    {
+        if (AssessmentCatalog::linkedSource($assessment, $cards, $entries)) {
+            return;
+        }
+        $wasPlaced = AssessmentCatalog::linkedSource($assessment, $state['cards'], $state['entries']);
+        $wasRemoved = ! AssessmentCatalog::linkedSource($assessment, $cards)
+            && AssessmentCatalog::linkedSource($assessment, $state['cards']);
+        if ($wasRemoved || $wasPlaced) {
+            $action = $wasRemoved ? 'removing' : 'unplacing';
+            abort(422, "Remove {$assessment['subject']} · {$assessment['section']} from Built Assessment Card before {$action} its class.");
+        }
     }
 
     private function classCard(array $card, array $cards, array $sections, array $subjects, array $catalog, array $rooms, ?array $old): void

@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { nextTick, onMounted, shallowRef, useTemplateRef } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from "vue";
+import BuilderSavingOverlay from "./BuilderSavingOverlay.vue";
+import { dialogBackdrop } from "./dialog-backdrop";
 import type { ExternalResourceKey } from "./class-schedule/external-resources";
-import type { EditorScheduleScope, EditorTimetableView } from "./preview-schedule";
+import type { EditorScheduleScope, EditorTimetableView, TimetableMode } from "./preview-schedule";
+import { revealWorkspaceContent } from "./workspace-motion";
 
-const props = defineProps<{ initialRoomId: string; initialScope: "room" | "external" }>();
+const props = defineProps<{ initialRoomId: string; initialScope: "room" | "external"; mode: TimetableMode; saving: boolean; saveIssue: string }>();
 const emit = defineEmits<{ close: [] }>();
 defineSlots<{
   internal(props: {
@@ -22,13 +25,16 @@ defineSlots<{
 }>();
 
 const dialog = useTemplateRef<HTMLDialogElement>("dialog");
+const content = useTemplateRef<HTMLDivElement>("content");
 const scope = shallowRef<EditorScheduleScope>(props.initialScope);
 const roomId = shallowRef(props.initialRoomId);
 const resource = shallowRef<ExternalResourceKey | null>(null);
 const targets = shallowRef({ section: "", faculty: "" });
-let backdropPressed = false;
+const backdrop = dialogBackdrop(closeDialog, () => props.saving);
 
 onMounted(() => dialog.value?.showModal());
+onBeforeUnmount(() => dialog.value?.close());
+watch([scope, () => props.mode], () => revealWorkspaceContent(content.value, "workspace-editor-switch"), { flush: "post" });
 
 function selectRoom(id: string) {
   roomId.value = id;
@@ -50,20 +56,8 @@ async function changeScope(view: EditorScheduleScope) {
   dialog.value?.querySelector<HTMLButtonElement>('.scope-switch button[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 
-function isBackdrop(event: MouseEvent) {
-  const bounds = dialog.value?.getBoundingClientRect();
-  return !!bounds && (event.clientX < bounds.left || event.clientX >= bounds.right
-    || event.clientY < bounds.top || event.clientY >= bounds.bottom);
-}
-
 function closeDialog() {
-  dialog.value?.close();
-  emit("close");
-}
-
-function closeFromBackdrop(event: MouseEvent) {
-  if (backdropPressed && isBackdrop(event)) closeDialog();
-  backdropPressed = false;
+  if (!props.saving) emit("close");
 }
 </script>
 
@@ -73,19 +67,23 @@ function closeFromBackdrop(event: MouseEvent) {
     class="schedule-editor-dialog"
     :aria-label="scope === 'external' ? 'External Schedule' : 'Room schedule editor'"
     @cancel.prevent="closeDialog"
-    @pointerdown="backdropPressed = $event.target === dialog && isBackdrop($event)"
-    @click.self="closeFromBackdrop"
+    v-on="backdrop"
     @keydown.esc.stop
   >
     <button
       type="button"
       class="editor-close"
+      :aria-disabled="saving || undefined"
       :aria-label="scope === 'external' ? 'Close External Schedule' : 'Close editor'"
       autofocus
       @click="closeDialog"
     >×</button>
-    <slot v-if="scope === 'external'" name="external" :resource="resource" :select-resource="selectResource" :change-scope="changeScope" />
-    <slot v-else name="internal" :room-id="roomId" :select-room="selectRoom" :view="scope" :target="scope === 'room' ? '' : targets[scope]" :select-timetable="selectTimetable" :change-scope="changeScope" />
+    <div ref="content" class="editor-content" :inert="saving" :aria-busy="saving">
+      <slot v-if="scope === 'external'" name="external" :resource="resource" :select-resource="selectResource" :change-scope="changeScope" />
+      <slot v-else name="internal" :room-id="roomId" :select-room="selectRoom" :view="scope" :target="scope === 'room' ? '' : targets[scope]" :select-timetable="selectTimetable" :change-scope="changeScope" />
+    </div>
+    <BuilderSavingOverlay v-if="saving" />
+    <p v-else-if="saveIssue" class="save-feedback save-issue" role="alert">{{ saveIssue }}</p>
   </dialog>
 </template>
 
@@ -108,6 +106,33 @@ function closeFromBackdrop(event: MouseEvent) {
 .schedule-editor-dialog[open] {
   display: grid;
   grid-template-rows: minmax(0, 1fr);
+}
+
+.editor-content {
+  display: grid;
+  min-height: 0;
+}
+
+.save-feedback {
+  position: absolute;
+  z-index: 5;
+  bottom: 18px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 40px);
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  box-shadow: 0 4px 16px #071d1720;
+  pointer-events: none;
+}
+
+.save-issue {
+  color: #9d3025;
 }
 
 .schedule-editor-dialog::backdrop {

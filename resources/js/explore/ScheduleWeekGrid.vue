@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, nextTick, onMounted, shallowRef, useTemplateRef, watch } from "vue";
 import type { ScheduleBlockState } from "./class-schedule/external-schedule";
 import { isExternalSourceBooking } from "./schedule-sources";
+import { revealWorkspaceContent } from "./workspace-motion";
 import {
   scheduleEnd, scheduleRoomName, scheduleStart, scheduleStarts, timeLabel, timeRange, weekDays,
   type PreviewEntry, type ScheduleDrop, type ScheduleSlot,
@@ -10,6 +11,7 @@ import {
 const props = withDefaults(defineProps<{
   entries: PreviewEntry[];
   activeId: string | null;
+  motionKey?: string;
   dates?: Date[];
   showMonth?: boolean;
   dropMinutes?: number;
@@ -39,6 +41,11 @@ const emit = defineEmits<{
 const dayMonth = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const hours = scheduleStarts.filter(Number.isInteger);
 const scroller = useTemplateRef<HTMLDivElement>("scroller");
+function revealTimetable() {
+  if (props.motionKey) revealWorkspaceContent(scroller.value, "workspace-timetable");
+}
+onMounted(revealTimetable);
+watch(() => props.motionKey, revealTimetable, { flush: "post" });
 const preview = useTemplateRef<HTMLDivElement>("preview");
 function focusEntry(id: string) {
   scroller.value?.querySelector<HTMLButtonElement>(`[data-entry-id="${CSS.escape(id)}"]`)?.focus();

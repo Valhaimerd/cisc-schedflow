@@ -81,7 +81,8 @@ function escape(event: KeyboardEvent) {
         @keydown.down.prevent="navigate(1)" @keydown.up.prevent="navigate(-1)" @keydown.enter.prevent="choose" @keydown.esc="escape"
       />
     </div>
-    <div v-show="opened && !disabled" class="class-program-menu">
+    <Transition name="workspace-picker">
+    <div v-show="opened && !disabled" :inert="!opened || disabled" class="class-program-menu">
       <ul :id="listId" role="listbox" aria-label="Programs" class="class-program-options">
         <li v-for="(option, index) in options" :id="optionId(index)" :key="option.code" role="option"
           :aria-selected="activeOption ? index === activeIndex : option.code === selected"
@@ -90,11 +91,12 @@ function escape(event: KeyboardEvent) {
       </ul>
       <p v-if="!options.length" role="status">No programs match.</p>
     </div>
+    </Transition>
   </div>
 </template>
 
 <style scoped>
-.class-program-picker { min-width: 0; }
+.class-program-picker { position: relative; min-width: 0; }
 .class-program-input { position: relative; }
 .class-program-input::after {
   position: absolute;
@@ -106,6 +108,14 @@ function escape(event: KeyboardEvent) {
   border-width: 0 1px 1px 0;
   pointer-events: none;
   content: "";
+}
+
+.class-program-input:has(input[aria-expanded="true"])::after {
+  transform: translateY(-25%) rotate(225deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .class-program-input::after { transition: transform 160ms ease; }
 }
 
 .class-program-picker input {
@@ -122,16 +132,20 @@ function escape(event: KeyboardEvent) {
 
 .class-program-picker input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .class-program-menu {
-  margin-top: 4px;
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  inset-block-start: calc(100% + var(--dropdown-gap));
   border: 1px solid var(--line);
   border-radius: 7px;
   background: #fff;
+  box-shadow: var(--dropdown-shadow);
 }
 
 .class-program-options {
-  max-height: min(200px, 25dvh);
+  max-height: clamp(60px, calc(100cqh - 88px), 200px);
   margin: 0;
-  padding: 3px;
+  padding: var(--dropdown-padding);
   overflow-y: auto;
   overscroll-behavior: contain;
   list-style: none;
@@ -139,18 +153,20 @@ function escape(event: KeyboardEvent) {
 
 .class-program-options:empty { display: none; }
 .class-program-options li {
-  padding: 6px;
+  min-block-size: 32px;
+  padding: 6px 8px;
   border-radius: 4px;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.class-program-options li:hover,
-.class-program-options li[aria-selected="true"] { background: #e8f1e6; }
+.class-program-options li[aria-selected="true"] { background: var(--dropdown-selected); }
+.class-program-options li:hover { background: #eef3e9; }
 .class-program-menu p { margin: 0; padding: 7px 9px; font-size: 12px; }
 
 @media (pointer: coarse) {
-  .class-program-picker input { min-height: 44px; font-size: 16px; }
-  .class-program-options li { min-height: 44px; padding-block: 10px; }
+  .class-program-picker { font-size: 16px; }
+  .class-program-picker input, .class-program-options li { min-height: 44px; }
+  .class-program-options li { padding-block: 10px; }
 }
 </style>

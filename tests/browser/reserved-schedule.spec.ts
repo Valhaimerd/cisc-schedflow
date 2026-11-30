@@ -27,6 +27,7 @@ test("assessment editors share a week only within the selected academic term", a
   }
   await internal.click();
   await expectWeekCentered(room);
+  await expect(room.getByText("Class suspensions", { exact: true })).toHaveCount(0);
   await next.click();
   await expect(week).toHaveValue("2026-12-07");
   await close.click();
@@ -35,21 +36,28 @@ test("assessment editors share a week only within the selected academic term", a
   const semester = page.getByRole("combobox", { name: "Semester", exact: true });
   await semester.selectOption("2");
   await internal.click();
-  await expect(week).toBeEmpty();
-  await expect(next).toBeDisabled();
+  await expect(week).toHaveValue("2027-03-08");
+  await expect(week).toHaveAttribute("min", "2027-01-01");
+  await expect(week).toHaveAttribute("max", "2027-05-31");
   const grid = room.getByRole("region", { name: "Monday to Sunday timetable" });
-  await expect(grid).toHaveCount(0);
+  await expect(grid).toBeVisible();
+  await expect(grid.getByText("7:00 AM", { exact: true })).toBeVisible();
+  await expect(grid.locator("time").first()).toHaveAttribute("datetime", "2027-03-08");
+  await expect(grid.getByRole("button")).toHaveCount(0);
   const scope = page.getByRole("group", { name: "Schedule scope" });
   const external = page.getByRole("dialog", { name: "External Schedule" });
   const externalWeek = external.getByLabel("Exam week", { exact: true });
   await scope.getByRole("button", { name: "External", exact: true }).click();
-  await expect(externalWeek).toBeEmpty();
+  await expect(externalWeek).toHaveValue("2027-03-08");
   await expectWeekCentered(external);
-  await expect(external.getByText("Choose an exam week to open the timetable.")).toBeVisible();
+  await expect(external.getByRole("region", { name: "Monday to Sunday timetable" })).toBeVisible();
+  await expect(external.getByText("Class suspensions", { exact: true })).toHaveCount(0);
+  await externalWeek.fill("2027-08-01");
+  await expect(externalWeek).toHaveValue("2027-03-08");
   await scope.getByRole("button", { name: "Internal", exact: true }).click();
   await week.fill("2027-02-10");
   await expect(week).toHaveValue("2027-02-08");
-  await expect(grid).toBeVisible();
+  await expect(grid.locator("time").first()).toHaveAttribute("datetime", "2027-02-08");
   await close.click();
 
   const closeExternal = external.getByRole("button", { name: "Close External Schedule" });
@@ -58,13 +66,35 @@ test("assessment editors share a week only within the selected academic term", a
   await closeExternal.click();
   await year.selectOption("2027");
   await openExternal(page);
-  await expect(externalWeek).toBeEmpty();
+  await expect(externalWeek).toHaveValue("2028-03-06");
   await closeExternal.click();
-
-  await year.selectOption("2026");
   await semester.selectOption("1");
   await internal.click();
+  await expect(week).toHaveValue("2027-09-27");
+  await close.click();
+
+  await year.selectOption("2026");
+  await internal.click();
   await expect(week).toHaveValue("2026-12-07");
+});
+
+test("the Reserved Schedule viewer shows the grid in a term without assessments", async ({ page }) => {
+  await page.goto("/explore");
+  await page.getByRole("button", { name: "Reserved Schedule", exact: true }).click();
+  await page.getByRole("combobox", { name: "Academic year" }).selectOption("2025");
+  await page.getByRole("button", { name: "Weekly schedule", exact: true }).click();
+  const viewer = page.getByRole("complementary", { name: "Weekly schedule" });
+  const grid = viewer.getByRole("region", { name: "Monday to Sunday timetable" });
+  await expect(grid).toBeVisible();
+  await viewer.getByRole("combobox", { name: "Find a venue" }).selectOption({ label: "CISC Room 3" });
+  const date = viewer.getByLabel("Choose a date");
+  await expect(date).toHaveValue("2025-12-08");
+  await expect(grid.getByText("7:00 AM", { exact: true })).toBeVisible();
+  await date.fill("2026-05-28");
+  await expect(date).toHaveValue("2025-12-08");
+  await date.fill("2025-11-26");
+  await expect(grid.locator("time").first()).toHaveAttribute("datetime", "2025-11-24");
+  await expect(grid.getByRole("button")).toHaveCount(0);
 });
 
 test("Reserved Schedule starts with no legacy faculty requests", async ({ page, isMobile }) => {
@@ -161,8 +191,15 @@ test("assessment placement stays inside the selected academic term", async ({ pa
   const grid = room.getByRole("region", { name: "Monday to Sunday timetable" });
   const card = room.getByRole("region", { name: "Premade cards" }).getByRole("button", { name: /Introduction to Computing quiz.*BSIT 1A/ });
   const week = room.getByLabel("Exam week", { exact: true });
-  await week.fill("2027-01-04");
+  await week.fill("2027-05-28");
+  await expect(week).toHaveValue("2026-11-30");
+  await week.fill("2026-08-01");
+  await expect(week).toHaveValue("2026-08-01");
+  await expect(room.getByRole("button", { name: "Previous exam week" })).toBeDisabled();
+  await week.fill("2026-12-31");
+  await expect(room.getByRole("button", { name: "Next exam week" })).toBeDisabled();
   await card.press("Enter");
+  for (let day = 0; day < 4; day++) await grid.press("ArrowRight");
   await grid.press("Enter");
   await expect(room.getByRole("status")).toContainText("Choose an assessment date in the selected term.");
   await expect(grid.getByRole("button", { name: /Introduction to Computing quiz/ })).toHaveCount(0);
@@ -177,7 +214,7 @@ test("assessment placement stays inside the selected academic term", async ({ pa
   await expect(viewer.getByLabel("Choose a date")).toHaveValue("2026-12-07");
   await expect(viewer.getByRole("button", { name: /Introduction to Computing quiz, Monday 7:00 AM/ })).toHaveCount(1);
 });
-test("a suspension releases only the selected class occurrence for assessments", async ({ page, isMobile }) => {
+test("a recurring class still blocks a conflicting assessment", async ({ page, isMobile }) => {
   test.skip(isMobile);
   await page.goto("/explore");
   await page.getByRole("button", { name: "Reserved Schedule", exact: true }).click();
@@ -193,14 +230,5 @@ test("a suspension releases only the selected class occurrence for assessments",
   const card = editor.getByRole("button", { name: /Introduction to Computing quiz.*BSIT 1A/ });
   await card.dragTo(monday, { targetPosition: { x: 20, y: 92 } });
   await expect(editor.getByRole("status")).toContainText(/Placement blocked.*Introduction to Computing/i);
-  await editor.getByText("Class suspensions", { exact: true }).click();
-  await editor.getByLabel("Class meeting", { exact: true }).selectOption("placement-sample-class-bsit1a-itcc43-0");
-  await editor.getByRole("button", { name: "Suspend class meeting" }).click();
-  await expect(editor.getByRole("button", { name: "Restore class meeting" })).toBeVisible();
-  await editor.getByText("Class suspensions", { exact: true }).click();
-  await card.dragTo(monday, { targetPosition: { x: 20, y: 92 } });
-  await expect(grid.getByRole("button", { name: /Introduction to Computing quiz/ })).toBeVisible();
-  await editor.getByText("Class suspensions", { exact: true }).click();
-  await editor.getByRole("button", { name: "Restore class meeting" }).click();
-  await expect(editor.getByRole("alert")).toContainText(/Introduction to Computing quiz/i);
+  await expect(grid.getByRole("button", { name: /Introduction to Computing quiz/ })).toHaveCount(0);
 });

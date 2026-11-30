@@ -42,7 +42,11 @@ class ClassCatalog
             if ($row->definition === null) {
                 unset($definitions[$row->subject_id]);
             } else {
-                $definitions[$row->subject_id] = json_decode($row->definition, true, flags: JSON_THROW_ON_ERROR);
+                $subject = json_decode($row->definition, true, flags: JSON_THROW_ON_ERROR);
+                if (! empty($subject['custom'])) {
+                    $subject['external'] = true;
+                }
+                $definitions[$row->subject_id] = $subject;
             }
         }
         foreach ($definitions as $id => $subject) {

@@ -264,14 +264,21 @@ export function sectionSettingsIssue(settings: SectionSettings, previous: ClassS
   for (const { id, name, program, year } of configuredSectionRows(previous)) {
     if (active.has(id)) continue;
     const reasons = [
-      cards.some((card) => matchesSection(card, name)) && "a built card",
-      entries.some((entry) => matchesSection(entry, name)) && "a booking",
+      cards.some((card) => card.sectionId === id || card.components?.section === id || matchesSection(card, name)) && "a built card",
+      entries.some((entry) => entry.sectionId === id || matchesSection(entry, name)) && "a booking",
       requests.some(({ section }) => sameResource(section, name)) && "an assessment request",
       previous.offerings.some((offering) => !offering.retired && (offering.sectionIds.includes(id)
         || (offering.program ?? "BSIT") === program && offering.years.includes(year)
           && !remainingSections.some((section) => section.program === program && section.year === year))) && "a subject offering",
     ].filter(Boolean);
     if (reasons.length) return `${name} is used by ${new Intl.ListFormat("en").format(reasons as string[])}.`;
+  }
+  const activePrograms = new Set(programs.map(({ code }) => resourceKey(code)));
+  for (const { code } of previous.programs ?? []) {
+    if (activePrograms.has(resourceKey(code))) continue;
+    const usesProgram = ({ section, lab }: Pick<PreviewEntry, "section" | "lab">) =>
+      /^(.+) [1-4][a-h]$/.exec(resourceKey(lab?.baseSection ?? section))?.[1] === resourceKey(code);
+    if (cards.some(usesProgram) || entries.some(usesProgram)) return `${code} is used by a built card or booking.`;
   }
   return "";
 }

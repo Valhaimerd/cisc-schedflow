@@ -27,6 +27,7 @@ test("Class Schedule starts with placed catalog cards and eligible partner secti
   await page.getByRole("button", { name: "Class Builder", exact: true }).click();
   const setup = page.getByRole("dialog", { name: "Class Builder" });
   await choosePreviewProgram(setup, "BSAM");
+  const deleteProgram = setup.getByRole("button", { name: "Delete program", exact: true });
   await expect(setup.getByRole("checkbox", { name: "BSAM Fourth year" })).toBeChecked();
   await expect(setup.getByRole("spinbutton", { name: "Students in BSAM 4A" })).toBeEmpty();
   await expect(setup.getByRole("checkbox", { name: "BSAM First year" })).not.toBeChecked();
@@ -36,6 +37,8 @@ test("Class Schedule starts with placed catalog cards and eligible partner secti
   await setup.getByRole("combobox", { name: "Other program" }).fill("BSIS");
   await expect(setup.getByRole("status")).toHaveText("No programs match.");
   await choosePreviewProgram(setup, "BSACCY");
+  await expect(deleteProgram).toBeDisabled();
+  await expect(setup.getByText(/BSACCY 1A is used by a built card/)).toBeVisible();
   await expect(setup.getByRole("spinbutton", { name: "Students in BSACCY 1A" })).toBeEmpty();
   await setup.getByRole("checkbox", { name: "BSACCY Second year" }).check();
   await setup.getByRole("button", { name: "Add BSACCY Second year section" }).click();
@@ -63,7 +66,11 @@ test("Class Schedule starts with placed catalog cards and eligible partner secti
   for (const name of ["BSAM 4A", "ABHIST 1A", "BSACCY 1A", "BSACCY 2A"]) {
     await expect(catalog.getByRole("button", { name, exact: true })).toHaveCSS("background-color", "rgb(231, 239, 251)");
   }
-  await expect(catalog.getByRole("article", { name: "BSACCY 2A", exact: true })).toContainText("32 students");
+  await search.fill("BSACCY 2A");
+  await catalog.getByRole("button", { name: "BSACCY 2A", exact: true }).hover();
+  await expect(page.getByRole("tooltip").getByText("32", { exact: true })).toBeVisible();
+  await search.hover();
+  await search.fill("");
   await expect(catalog.getByRole("button", { name: "BSIT 1A", exact: true })).toHaveCount(0);
   await source.selectOption("internal");
   await expect(catalog.getByRole("button", { name: "BSIT 1A", exact: true })).toHaveCSS("background-color", "rgb(247, 249, 245)");
@@ -103,6 +110,8 @@ test("Add program validates in a modal and returns focus to Class Builder", asyn
   await expect(modal).toBeHidden();
   await expect(add).toBeFocused();
   await expect(builder.getByRole("combobox", { name: "Other program" })).toHaveValue("BSDEMO · Example program");
+  await builder.getByRole("button", { name: "Delete program", exact: true }).click();
+  await expect(builder.getByRole("combobox", { name: "Other program" })).toBeEmpty();
 });
 
 test("program setup is term-scoped and preserves section identity", async ({ page, isMobile }) => {
@@ -120,11 +129,18 @@ test("program setup is term-scoped and preserves section identity", async ({ pag
   await picker.press("ArrowDown");
   await picker.press("Enter");
   await expect(picker).toHaveValue("BSCE · BS Civil Engineering");
+  const secondYear = dialog.getByRole("checkbox", { name: "BSCE Second year" });
+  const yearPosition = await secondYear.boundingBox();
+  await picker.click();
+  await expect(dialog.getByRole("listbox", { name: "Programs" })).toBeVisible();
+  expect((await secondYear.boundingBox())?.y).toBe(yearPosition?.y);
+  expect((await dialog.getByRole("spinbutton", { name: "Students in BSIT 1A" }).boundingBox())?.width).toBeGreaterThan(95);
+  await picker.press("Escape");
   await picker.fill("no matching program");
   await expect(dialog.getByRole("status")).toHaveText("No programs match.");
   await picker.press("Escape");
   await expect(picker).toHaveValue("BSCE · BS Civil Engineering");
-  await expect(dialog.getByRole("checkbox", { name: "BSCE Second year" })).toBeChecked();
+  await expect(secondYear).toBeChecked();
   await dialog.getByRole("button", { name: "Add BSCE Second year section" }).click();
   const first = dialog.getByRole("spinbutton", { name: "Students in BSCE 2A" });
   const second = dialog.getByRole("spinbutton", { name: "Students in BSCE 2B" });
@@ -155,7 +171,7 @@ test("custom subjects use a three-unit lab rule without an offering form", async
   await page.getByRole("button", { name: "Class Builder", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Class Builder" });
   const units = dialog.getByRole("spinbutton", { name: "Units", exact: true });
-  const lab = dialog.getByRole("checkbox", { name: "Has lab" });
+  const lab = dialog.getByRole("checkbox", { name: "Has Laboratory" });
   for (const value of ["1.5", "2", "2.5", "3.5"]) {
     await units.fill(value);
     await expect(lab).toBeDisabled();
@@ -169,7 +185,18 @@ test("custom subjects use a three-unit lab rule without an offering form", async
   await dialog.getByRole("textbox", { name: "Subject name" }).fill("Applied Workshop");
   await dialog.getByRole("textbox", { name: "Subject code" }).fill("AW 101");
   await dialog.getByRole("button", { name: "Save subject" }).click();
-  await expect(dialog.getByRole("article", { name: "Applied Workshop" })).toContainText("Required lab");
+  const customSubject = dialog.getByRole("button", { name: "Edit Applied Workshop" });
+  await expect(customSubject).toContainText("Required lab");
+  await expect(customSubject).toHaveCSS("background-color", "rgb(231, 239, 251)");
+  const [nameField, codeField, unitsField, labField, editAction] = await Promise.all([
+    dialog.getByRole("textbox", { name: "Subject name" }).boundingBox(),
+    dialog.getByRole("textbox", { name: "Subject code" }).boundingBox(), units.boundingBox(), lab.boundingBox(),
+    dialog.getByRole("button", { name: "Edit subject", exact: true }).boundingBox(),
+  ]);
+  expect(nameField?.y).toBe(codeField?.y);
+  expect(unitsField?.y).toBe(codeField?.y);
+  expect(labField!.y).toBeGreaterThan(unitsField!.y);
+  expect(labField!.y).toBeLessThan(editAction!.y + editAction!.height);
   await expect(lab).toBeChecked();
   await expect(lab).toBeEnabled();
   await expect(dialog.getByText("Teaching ownership", { exact: true })).toHaveCount(0);
@@ -188,7 +215,13 @@ test("custom subjects use a three-unit lab rule without an offering form", async
   const loading = page.getByRole("region", { name: "Faculty Loading Cards", exact: true });
   await loading.getByRole("button", { name: "Alex Reyes", exact: true }).dblclick();
   await loading.getByRole("button", { name: "Subject", exact: true }).click();
-  await loading.getByRole("button", { name: "Applied Workshop", exact: true }).dblclick();
+  const source = loading.getByRole("combobox", { name: "Catalog source" });
+  const workshop = loading.getByRole("button", { name: "Applied Workshop", exact: true });
+  await source.selectOption("internal");
+  await expect(workshop).toHaveCount(0);
+  await source.selectOption("external");
+  await expect(workshop).toHaveCSS("background-color", "rgb(231, 239, 251)");
+  await workshop.dblclick();
   await loading.getByRole("textbox", { name: "Section", exact: true }).fill("BSIT 1C");
   await loading.getByRole("textbox", { name: "Lab 1 instructor" }).fill("Riley Dizon");
   await loading.getByRole("textbox", { name: "Lab 2 instructor" }).fill("Alex Reyes");
@@ -299,8 +332,10 @@ test("Class Builder protects duplicate codes and keeps curriculum eligibility", 
   await page.getByRole("button", { name: "Faculty Loading Cards", exact: true }).click();
   const loading = page.getByRole("region", { name: "Faculty Loading Cards", exact: true });
   await loading.getByRole("button", { name: "Subject", exact: true }).click();
-  await expect(loading.getByRole("article", { name: "Understanding the Self" })).toContainText("External subject");
-  await loading.getByRole("button", { name: "Understanding the Self", exact: true }).dblclick();
+  const subject = loading.getByRole("button", { name: "Understanding the Self", exact: true });
+  await subject.hover();
+  await expect(page.getByRole("tooltip").getByText("External subject", { exact: true })).toBeVisible();
+  await subject.dblclick();
   await loading.getByRole("button", { name: "Section", exact: true }).click();
   await expect(loading.getByRole("article")).toHaveCount(3);
   await expect(loading.getByRole("button", { name: "BSIT 1C", exact: true })).toBeVisible();
@@ -326,7 +361,7 @@ test("Class Builder lists documented courses and deletes unused custom subjects 
   await name.fill("Studio Practices");
   await builder.getByRole("textbox", { name: "Subject code" }).fill("SP 10");
   await builder.getByRole("spinbutton", { name: "Units", exact: true }).fill("3");
-  await builder.getByRole("checkbox", { name: "Has lab" }).check();
+  await builder.getByRole("checkbox", { name: "Has Laboratory" }).check();
   await builder.getByRole("button", { name: "Save subject", exact: true }).click();
   await expect(builder.getByRole("button", { name: "New subject", exact: true })).toHaveCount(0);
   await name.fill("Unsaved name");

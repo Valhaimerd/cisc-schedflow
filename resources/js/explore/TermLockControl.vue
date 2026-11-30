@@ -2,38 +2,51 @@
 import { nextTick, shallowRef, useTemplateRef } from "vue";
 import WorkspaceNavIcon from "./WorkspaceNavIcon.vue";
 import type { RequiredLabPlacementIssue } from "./card-placement";
+import { dialogBackdrop } from "./dialog-backdrop";
 
 const props = defineProps<{
   termLabel: string; cutoffLabel: string; closed: boolean; canLockEarly: boolean;
+  disabled?: boolean; loading?: boolean;
   labIssues: RequiredLabPlacementIssue[]; lock: () => boolean | Promise<boolean>;
 }>();
 const dialog = useTemplateRef<HTMLDialogElement>("dialog");
 const status = useTemplateRef<HTMLElement>("status");
 const acknowledged = shallowRef(false);
+const finalizing = shallowRef(false);
+const backdrop = dialogBackdrop(() => dialog.value?.close(), () => finalizing.value);
 
 function openWarning() {
+  if (props.disabled) return;
   acknowledged.value = false;
   dialog.value?.showModal();
 }
 
 async function confirmLock() {
-  if (!props.canLockEarly || !acknowledged.value || props.closed || props.labIssues.length || !(await props.lock())) return;
-  dialog.value?.close();
-  await nextTick();
-  status.value?.focus();
+  if (finalizing.value || !props.canLockEarly || !acknowledged.value || props.closed || props.labIssues.length) return;
+  finalizing.value = true;
+  try {
+    if (!(await props.lock())) return;
+    dialog.value?.close();
+    await nextTick();
+    status.value?.focus();
+  } finally {
+    finalizing.value = false;
+  }
 }
 </script>
 
 <template>
-  <span v-if="closed" ref="status" class="overlay-toggle term-finalize term-locked" tabindex="-1">
+  <span v-if="closed && !disabled" ref="status" class="overlay-toggle term-finalize term-locked" tabindex="-1">
     <WorkspaceNavIcon name="finalize" />
     Term finalized
   </span>
-  <button v-else type="button" class="overlay-toggle term-finalize" aria-haspopup="dialog" @click="openWarning">
+  <button v-else type="button" class="overlay-toggle term-finalize" aria-haspopup="dialog"
+    :disabled="disabled" :data-loading="loading || undefined" @click="openWarning">
     <WorkspaceNavIcon name="finalize" />
     Finalize
   </button>
-  <dialog ref="dialog" class="term-lock-dialog" aria-labelledby="term-lock-heading" aria-describedby="term-lock-warning">
+  <dialog ref="dialog" class="term-lock-dialog" aria-labelledby="term-lock-heading" aria-describedby="term-lock-warning"
+    v-on="backdrop" :aria-busy="finalizing || undefined" @cancel="finalizing && $event.preventDefault()" @keydown.esc.stop>
     <form @submit.prevent="confirmLock">
       <h2 id="term-lock-heading">Finalize academic term</h2>
       <p>{{ termLabel }} becomes read-only after {{ cutoffLabel }}.</p>
@@ -51,11 +64,11 @@ async function confirmLock() {
         I understand that this term will become read-only.
       </label>
       <div class="term-lock-actions">
-        <button type="button" class="overlay-toggle" autofocus @click="dialog?.close()">
+        <button type="button" class="overlay-toggle" :disabled="finalizing" autofocus @click="dialog?.close()">
           <WorkspaceNavIcon name="close" />
           Cancel
         </button>
-        <button type="submit" class="overlay-toggle term-lock-confirm" :disabled="!canLockEarly || !acknowledged || closed || !!labIssues.length">
+        <button type="submit" class="overlay-toggle term-lock-confirm" :disabled="finalizing || !canLockEarly || !acknowledged || closed || !!labIssues.length">
           <WorkspaceNavIcon name="finalize" />
           Finalize
         </button>

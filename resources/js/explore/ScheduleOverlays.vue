@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from "vue";
 import type { Room } from "../../../lib/rooms";
+import type { TermDateBounds } from "./academic-terms";
+import { adjacentExamWeek, dateWithinTerm } from "./assessment-weeks";
 import ScheduleWeekGrid from "./ScheduleWeekGrid.vue";
+import WorkspacePanelStatus from "./WorkspacePanelStatus.vue";
 import { offMapVenues, venueGroups, venueName } from "./class-schedule/fixtures";
 import { isMappedRoom } from "./class-schedule/external-resources";
 import { studentCount } from "./card-builder-catalog";
 import { entryVenue, matchesSection, resourceKey } from "./class-schedule/external-schedule";
 import {
-  assessmentDate, assessmentWeekDates, dayOfWeek, mondayOf, shiftDate, timeRange, weekDays,
+  assessmentDate, assessmentWeekDates, dayOfWeek, mondayOf, timeRange, weekDays,
   type PreviewEntry, type TimetableMode,
 } from "./preview-schedule";
 
@@ -19,14 +22,21 @@ const props = defineProps<{
   roomId: string | null;
   termEntries: PreviewEntry[];
   termLabel: string;
+  examDateBounds: TermDateBounds;
+  suggestedExamWeek: string;
   live?: boolean;
-  scheduleStatus?: string;
+  loading?: boolean;
+  issue?: string;
+  refreshing?: boolean;
+  blocked?: boolean;
+  unpublished?: boolean;
 }>();
-const emit = defineEmits<{ selectVenue: [id: string | null]; close: [] }>();
+const emit = defineEmits<{ selectVenue: [id: string | null]; close: []; retry: [] }>();
 
 const fullDate = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" });
 const weekRangeFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 const selectedDay = shallowRef("");
+const preferredExamDays = new Map<string, string>();
 const activeId = shallowRef<string | null>(null);
 const scope = shallowRef<"venue" | "section">("venue");
 const section = shallowRef("BSIT 1A");
@@ -54,17 +64,19 @@ const scopedEntries = computed(() => {
   if (scope.value === "section") return entries.filter((entry) => matchesSection(entry, activeSection.value));
   return selectedVenue.value ? entries.filter(({ roomId }) => roomId === selectedVenue.value?.id) : [];
 });
-const defaultExamWeek = computed(() => {
+const defaultExamDay = computed(() => {
   if (isClassSchedule.value) return "";
   const exams = [scopedEntries.value, floorEntries.value, scheduleEntries.value].find((entries) => entries.length);
   const lastExam = exams?.map(assessmentDate).sort().at(-1);
-  return lastExam ? mondayOf(lastExam) : "";
+  return dateWithinTerm(lastExam ? mondayOf(lastExam) : props.suggestedExamWeek, props.examDateBounds);
 });
 const contextLabel = computed(() => {
   if (scope.value === "section") return activeSection.value || "Section timetable";
   return selectedVenue.value?.name ?? props.floorLabel;
 });
 const weekStart = computed(() => !isClassSchedule.value && selectedDay.value ? mondayOf(selectedDay.value) : null);
+const previousWeek = computed(() => adjacentExamWeek(weekStart.value, -1, props.examDateBounds));
+const nextWeek = computed(() => adjacentExamWeek(weekStart.value, 1, props.examDateBounds));
 const weekDates = computed(() => weekStart.value ? assessmentWeekDates(weekStart.value) : []);
 const weekRange = computed(() => {
   const dates = weekDates.value;
@@ -80,11 +92,14 @@ const entries = computed(() => {
   });
 });
 const emptyWeekText = computed(() => {
-  if (props.live) return props.scheduleStatus || (isClassSchedule.value ? "No published classes for this timetable." : "No published assessments for this week.");
-  if (isClassSchedule.value) {
-    return scope.value === "venue" ? "No sample classes here." : `No published classes for ${contextLabel.value}.`;
+  if (props.unpublished) return "No published schedule for this term.";
+  if (!isClassSchedule.value) {
+    if (!scheduleEntries.value.length) return props.live ? "No published assessments for this term." : "No assessments for this term.";
+    if (!weekStart.value) return "Choose a date to view assessments.";
+    return props.live ? "No published assessments for this week." : "No sample schedules for this week.";
   }
-  return "No sample schedules for this week.";
+  if (props.live) return "No published classes for this timetable.";
+  return scope.value === "venue" ? "No sample classes here." : `No published classes for ${contextLabel.value}.`;
 });
 const activeEntry = computed(() => entries.value.find((entry) => entry.id === activeId.value));
 const activeVenue = computed(() => offMapVenues.find(({ id }) => id === activeEntry.value?.roomId));
@@ -106,26 +121,33 @@ onUnmounted(() => {
 });
 
 watch([isClassSchedule, () => props.termLabel, scope, () => props.roomId, activeSection], () => {
-  if (!isClassSchedule.value) selectedDay.value = defaultExamWeek.value;
+  if (!isClassSchedule.value) selectedDay.value = preferredExamDays.get(props.termLabel) ?? defaultExamDay.value;
 }, { immediate: true });
 
-watch(defaultExamWeek, (week) => {
-  if (!selectedDay.value && week) selectedDay.value = week;
+watch(defaultExamDay, (date, previous) => {
+  if (!preferredExamDays.has(props.termLabel) && date && (!selectedDay.value || selectedDay.value === previous)) selectedDay.value = date;
 });
 
 watch(() => props.open, (open) => {
   if (!open) closeDetails();
-  else if (!isClassSchedule.value) selectedDay.value = defaultExamWeek.value;
 });
 
 watch([entries, () => props.mode, () => props.floorLabel, () => props.roomId, () => props.termLabel, weekStart], () => closeDetails());
 
 function selectDay(event: Event) {
-  selectedDay.value = (event.currentTarget as HTMLInputElement).value;
+  const input = event.currentTarget as HTMLInputElement;
+  if (input.value && input.validity.valid) {
+    selectedDay.value = input.value;
+    preferredExamDays.set(props.termLabel, input.value);
+  }
+  else input.value = selectedDay.value;
 }
 
-function shiftWeek(direction: -1 | 1) {
-  if (selectedDay.value) selectedDay.value = shiftDate(selectedDay.value, direction * weekDays.length);
+function selectWeek(week: string) {
+  if (week) {
+    selectedDay.value = dateWithinTerm(week, props.examDateBounds);
+    preferredExamDays.set(props.termLabel, selectedDay.value);
+  }
 }
 
 function showRoomSchedule() {
@@ -151,6 +173,10 @@ function closeDetails(restoreFocus = false) {
   activeId.value = null;
   activeBlock = undefined;
   if (restoreFocus) block?.focus({ preventScroll: true });
+}
+
+function disableLeavingDetails(panel: Element) {
+  (panel as HTMLElement).inert = true;
 }
 
 function dismissOutside(event: MouseEvent) {
@@ -206,18 +232,27 @@ function selectVenue(event: Event) {
 </script>
 
 <template>
-  <div class="map-overlays" :class="{ 'with-schedule-details': activeEntry }">
+  <div class="map-overlays">
+    <Transition name="workspace-panel">
     <aside
       v-show="open"
       id="weekly-schedule-panel"
       ref="weekPanel"
       class="schedule-panel week-panel"
       aria-labelledby="weekly-schedule-toggle"
+      :aria-busy="loading || undefined"
+      :inert="!open"
       @keydown.esc.stop="activeId ? closeDetails(true) : emit('close')"
     >
       <header class="week-heading">
-        <h2 aria-live="polite">{{ contextLabel }}</h2>
-        <div class="viewing-controls">
+        <div class="week-title-row">
+          <h2 aria-live="polite">{{ contextLabel }}</h2>
+          <button v-if="blocked" type="button" class="overlay-toggle" @click="emit('close')">Close</button>
+        </div>
+        <WorkspacePanelStatus v-if="open && (loading || issue || refreshing)"
+          :message="issue || (loading ? 'Loading schedule…' : 'Refreshing schedule…')"
+          :loading="loading || refreshing" :retry="!!issue" :announce="false" @retry="emit('retry')" />
+        <div v-if="!blocked" class="viewing-controls">
           <div class="viewing-scope-row">
             <div class="viewing-options" role="group" aria-label="Timetable view">
               <button type="button" :aria-pressed="scope === 'venue'" @click="scope = 'venue'">Room / Venue</button>
@@ -239,46 +274,52 @@ function selectVenue(event: Event) {
           </div>
           <div v-if="!isClassSchedule" class="week-date-row">
             <div class="week-controls" role="group" aria-label="Week navigation">
-              <button type="button" aria-label="Previous week" :disabled="weekStart === null" @click="shiftWeek(-1)">‹</button>
-              <input type="date" aria-label="Choose a date" :value="selectedDay" @change="selectDay" />
-              <button type="button" aria-label="Next week" :disabled="weekStart === null" @click="shiftWeek(1)">›</button>
+              <button type="button" aria-label="Previous week" :disabled="!previousWeek" @click="selectWeek(previousWeek)">‹</button>
+              <input type="date" aria-label="Choose a date" :value="selectedDay" :min="examDateBounds.startsOn" :max="examDateBounds.endsOn" @change="selectDay" />
+              <button type="button" aria-label="Next week" :disabled="!nextWeek" @click="selectWeek(nextWeek)">›</button>
             </div>
             <span v-show="weekRange" class="week-range" role="status">{{ weekRange }}</span>
           </div>
         </div>
-        <p v-if="!needsRoom && !scheduleEntries.length" class="week-empty">No sample schedules for this term.</p>
-        <p v-else-if="!needsRoom && (isClassSchedule || weekStart !== null) && !entries.length" class="week-empty">{{ emptyWeekText }}</p>
+        <p v-if="!blocked && !live && isClassSchedule && !needsRoom && !scheduleEntries.length" class="week-empty">No sample schedules for this term.</p>
+        <p v-else-if="!blocked && (unpublished || (!needsRoom && !entries.length))" class="week-empty">{{ emptyWeekText }}</p>
       </header>
+      <div v-if="loading && blocked" class="week-placeholder" aria-hidden="true"></div>
       <ScheduleWeekGrid
-        v-if="!needsRoom && (isClassSchedule ? scheduleEntries.length : weekDates.length)"
+        v-if="!blocked && (!isClassSchedule || (!needsRoom && scheduleEntries.length))"
+        :motion-key="[mode, scope, contextLabel, termLabel, weekStart].join(':')"
         :entries="entries"
         :active-id="activeId"
-        :dates="isClassSchedule ? undefined : weekDates"
+        :dates="weekDates.length ? weekDates : undefined"
         :room-name="venueName"
         :show-rooms="scope !== 'venue'"
         @select="openDetails"
       />
     </aside>
+    </Transition>
 
-    <aside
-      v-if="activeEntry"
-      ref="detailsPanel"
-      class="schedule-panel details-panel"
-      aria-label="Schedule details"
-      @keydown.esc.stop="closeDetails(true)"
-    >
-      <p class="sample-label">{{ activeEntry.label }}</p>
-      <h2 ref="detailsHeading" tabindex="-1">{{ activeEntry.subject }}</h2>
-      <p class="entry-date">{{ entryDay }}</p>
-      <p class="entry-time">{{ timeRange(activeEntry) }}</p>
-      <dl>
-        <div><dt>{{ isMappedRoom(activeEntry.roomId) ? "Room" : "Venue" }}</dt><dd>{{ entryVenue(activeEntry) }}</dd></div>
-        <div v-if="activeEntry.instructor"><dt>Instructor</dt><dd>{{ activeEntry.instructor }}</dd></div>
-        <div v-if="activeEntry.proctor"><dt>Proctor</dt><dd>{{ activeEntry.proctor }}</dd></div>
-        <div v-if="activeEntry.section"><dt>{{ live ? "Section" : "Students" }}</dt><dd>{{ activeEntry.section }}<template v-if="!live"> · {{ studentCount(activeEntry.students) }}</template></dd></div>
-      </dl>
-      <p v-if="activeVenue" class="entry-date">{{ activeVenue.location }}</p>
-    </aside>
+    <Transition name="schedule-details" @before-leave="disableLeavingDetails">
+      <aside
+        v-if="activeEntry"
+        :key="activeEntry.id"
+        ref="detailsPanel"
+        class="schedule-panel details-panel"
+        aria-label="Schedule details"
+        @keydown.esc.stop="closeDetails(true)"
+      >
+        <p class="sample-label">{{ activeEntry.label }}</p>
+        <h2 ref="detailsHeading" tabindex="-1">{{ activeEntry.subject }}</h2>
+        <p class="entry-date">{{ entryDay }}</p>
+        <p class="entry-time">{{ timeRange(activeEntry) }}</p>
+        <dl>
+          <div><dt>{{ isMappedRoom(activeEntry.roomId) ? "Room" : "Venue" }}</dt><dd>{{ entryVenue(activeEntry) }}</dd></div>
+          <div v-if="activeEntry.instructor"><dt>Instructor</dt><dd>{{ activeEntry.instructor }}</dd></div>
+          <div v-if="activeEntry.proctor"><dt>Proctor</dt><dd>{{ activeEntry.proctor }}</dd></div>
+          <div v-if="activeEntry.section"><dt>{{ live ? "Section" : "Students" }}</dt><dd>{{ activeEntry.section }}<template v-if="!live"> · {{ studentCount(activeEntry.students) }}</template></dd></div>
+        </dl>
+        <p v-if="activeVenue" class="entry-date">{{ activeVenue.location }}</p>
+      </aside>
+    </Transition>
   </div>
 </template>
 

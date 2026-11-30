@@ -135,7 +135,7 @@ export function describePlacementConflicts(conflicts: readonly Conflict[]) {
     const details = date && entry.mode === "schedule" ? bookingDetails({ ...entry, mode: "exam", date }) : bookingDetails(entry);
     return `${resources} ${reasons.length === 1 ? "is" : "are"} already booked. ${details}.`;
   });
-  return `Placement blocked. ${messages.join("\n")}`;
+  return `Placement blocked. ${messages.join("\n")} Choose an available time or resolve the conflicting booking.`;
 }
 
 export function blockStates(entries: readonly PreviewEntry[]) {

@@ -165,7 +165,7 @@
   outline-offset: 1px;
 }
 
-.with-schedule-details {
+.map-overlays:has(.details-panel) {
   z-index: 2;
 }
 
@@ -178,6 +178,19 @@
   padding: 16px;
   overflow-wrap: anywhere;
   box-shadow: 0 12px 32px #153c2a24;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .schedule-details-enter-active,
+  .schedule-details-leave-active {
+    transition: opacity 160ms ease, translate 160ms cubic-bezier(.2, .65, .3, 1);
+  }
+
+  .schedule-details-enter-from,
+  .schedule-details-leave-to {
+    opacity: 0;
+    translate: 0 6px;
+  }
 }
 
 .details-panel h2 {

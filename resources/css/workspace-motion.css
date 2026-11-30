@@ -1,0 +1,121 @@
+/* The controls and timetable keep their layout and focus targets during transitions. */
+.overlay-indicator {
+  position: relative;
+}
+
+.overlay-indicator::before,
+.overlay-indicator::after {
+  position: absolute;
+  width: 9px;
+  height: 1px;
+  border-radius: 2px;
+  background: currentColor;
+  content: "";
+}
+
+.overlay-indicator::after {
+  rotate: 90deg;
+  scale: 1;
+}
+
+.overlay-toggle[aria-expanded="true"] .overlay-indicator::after {
+  scale: 0 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-heading { animation: workspace-heading-in 230ms cubic-bezier(.2, .65, .3, 1) backwards; }
+  .canvas-footer { animation: workspace-footer-in 230ms cubic-bezier(.2, .65, .3, 1) 50ms backwards; }
+
+  .overlay-indicator { transition: background-color 160ms ease; }
+  .overlay-indicator::after { transition: scale 160ms cubic-bezier(.2, .65, .3, 1); }
+  .map-room rect { transition: stroke 160ms ease, stroke-width 160ms ease; }
+
+  .workspace-picker-enter-active,
+  .workspace-picker-leave-active {
+    transform-origin: top;
+    transition: opacity 160ms ease, transform 160ms cubic-bezier(.2, .65, .3, 1);
+  }
+
+  .workspace-picker-enter-from,
+  .workspace-picker-leave-to {
+    opacity: 0;
+    transform: translateY(-4px) scaleY(.97);
+  }
+
+  .workspace-picker-leave-active { pointer-events: none; }
+
+  .canvas-area dialog {
+    --dialog-motion-duration: 180ms;
+    opacity: 0;
+    transform: translateY(8px) scale(.985);
+    transition:
+      opacity var(--dialog-motion-duration) ease,
+      transform var(--dialog-motion-duration) cubic-bezier(.2, .65, .3, 1),
+      display var(--dialog-motion-duration) allow-discrete,
+      overlay var(--dialog-motion-duration) allow-discrete;
+  }
+
+  .canvas-area dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+
+  .canvas-area dialog:not([open]),
+  .canvas-area dialog:not([open])::backdrop {
+    pointer-events: none;
+  }
+
+  .canvas-area dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity var(--dialog-motion-duration, 180ms) ease,
+      display var(--dialog-motion-duration, 180ms) allow-discrete,
+      overlay var(--dialog-motion-duration, 180ms) allow-discrete;
+  }
+
+  .canvas-area dialog[open]::backdrop { opacity: 1; }
+
+  @starting-style {
+    .canvas-area dialog[open] {
+      opacity: 0;
+      transform: translateY(8px) scale(.985);
+    }
+
+    .canvas-area dialog[open]::backdrop { opacity: 0; }
+  }
+}
+
+@keyframes workspace-heading-in {
+  from { opacity: 0; translate: 0 -9px; }
+}
+
+@keyframes workspace-footer-in {
+  from { opacity: 0; translate: 0 9px; }
+}
+
+@supports (appearance: base-select) {
+  @media (prefers-reduced-motion: no-preference) {
+    .canvas-area select::picker(select) {
+      opacity: 0;
+      translate: 0 -4px;
+      transition: opacity 150ms ease, translate 150ms ease, display 150ms allow-discrete, overlay 150ms allow-discrete;
+    }
+
+    .canvas-area select:open::picker(select) {
+      opacity: 1;
+      translate: 0 0;
+    }
+
+    .canvas-area select::picker-icon { transition: rotate 150ms ease; }
+    .canvas-area select:open::picker-icon { rotate: 180deg; }
+    .floor-controls::after { transition: transform 150ms ease; }
+    .floor-controls:has(select:open)::after { transform: translateY(-25%) rotate(225deg); }
+
+    @starting-style {
+      .canvas-area select:open::picker(select) {
+        opacity: 0;
+        translate: 0 -4px;
+      }
+    }
+  }
+}

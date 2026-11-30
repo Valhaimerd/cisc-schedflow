@@ -1,7 +1,7 @@
 import type { PreviewTerm } from "./academic-terms";
 import type { ClassCatalog, ClassSetup } from "./class-builder";
 import type { ClassSuspension } from "./class-schedule/external-schedule";
-import type { PreviewCard, ScheduledEntry } from "./preview-schedule";
+import type { PreviewCard, PreviewEntry, ScheduledEntry } from "./preview-schedule";
 
 export type LiveTerm = PreviewTerm & {
   id: string;
@@ -14,6 +14,21 @@ export type LiveTerm = PreviewTerm & {
 
 export type LiveTerms = { current: PreviewTerm; terms: LiveTerm[]; registrar: boolean };
 
+export type PublishedSchedule = { termId: string; releaseId: string | null; entries: PreviewEntry[] };
+
+export type ScheduleVersions = {
+  termId: string;
+  registrar: boolean;
+  publicAvailable: boolean;
+  releaseId: string | null;
+  editor?: { revision: number; term: LiveTerm };
+};
+
+export type WorkspaceRead<T> =
+  | { state: "idle" | "loading"; data?: undefined }
+  | { state: "ready" | "refreshing"; data: T }
+  | { state: "error"; data?: T; message: string };
+
 export type EditorTerm = {
   term: LiveTerm; revision: number; setup: ClassSetup; catalog: ClassCatalog;
   cards: PreviewCard[]; entries: ScheduledEntry[]; suspensions: ClassSuspension[];
@@ -21,8 +36,18 @@ export type EditorTerm = {
   locked: boolean; externalLocked: boolean;
 };
 
+export type ScheduleReleaseReview = {
+  revision: number;
+  published: { id: string; revision: number } | null;
+  changes: { before: PreviewEntry | null; after: PreviewEntry | null }[];
+  unplacedCards: number;
+  blockers: string[];
+  canClearEdits: boolean;
+  hasScheduleEdits: boolean;
+};
+
 export class WorkspaceError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly fields: Record<string, string[]> = {}) {
     super(message);
   }
 }
@@ -41,7 +66,7 @@ export async function scheduleRequest<T>(path: string, options?: { method?: stri
   });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new WorkspaceError(error.message || "The schedule is unavailable. Try again.", response.status);
+    throw new WorkspaceError(error.message || "The schedule is unavailable. Try again.", response.status, error.errors);
   }
   return response.json() as Promise<T>;
 }

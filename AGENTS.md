@@ -21,7 +21,7 @@ Laravel 13 and PHP 8.4+ serve the welcome page and public building map. Both pag
 
 At the start of each task, match the requested work to the triggers below. Open the matching installed skill instructions when a trigger applies, even when the user describes the work without naming a skill. Use skills the user names within the scope of the request. Recheck the triggers if the scope changes.
 
-Start with the primary workflow and add specialists that address a distinct part of the task. Use one copy of a skill and one interactive browser workflow. When a skill is unavailable, follow the project guidance and consult its official reference where available.
+Start with the primary workflow and apply every triggered specialist that adds a distinct check or deliverable. Read its instructions and any required references before the relevant work. Carry its checks through implementation and verification. Reuse the findings where skills overlap. Use one copy of a skill and one interactive browser workflow. When a skill is unavailable, follow the project guidance and consult its official reference where available.
 
 ## Project skills
 
@@ -31,7 +31,7 @@ Start with the primary workflow and add specialists that address a distinct part
 | A browser-facing route, authorization rule, request, response, error, or Supabase RPC changes | `api-contract-keeper` | Reviews caller-visible contracts and compatibility, including serialization, validation, authentication, and error responses. |
 | A refactor changes dependencies, responsibilities, coupling, or module boundaries | `architecture-guardian` | Traces dependencies and identifies structural changes across controllers, services, client code, or the database. |
 | Create, modify, or review Vue components, composables, or reactive state | `vue-best-practices` | Guides Vue 3 composition and TypeScript. Use `<script setup lang="ts">` for single-file components and reuse existing controls and styles. |
-| Design or substantially reshape the scheduler workspace or registrar flow | `frontend-design` | Guides layout, hierarchy, typography, and interaction choices for the workspace. |
+| Design or substantially reshape a workspace screen, dialog, form, or scheduling flow | `frontend-design` | Guides layout, hierarchy, typography, and interaction choices for the workspace. |
 | Substantially redesign the public welcome page | `design-taste-frontend` | Guides landing-page structure, typography, visual assets, and browser review. |
 | Build cinematic scroll storytelling or high-fidelity motion on the welcome page | `premium-web-ui` | Researches reference sites and develops original motion and interaction principles. Choose one primary design skill for each design task. |
 | Implement or review a meaningful user-facing interaction | `ui-quality-loop` | Checks responsive layouts, keyboard and touch interactions, accessibility, and relevant loading, empty, and error states. |
@@ -42,6 +42,19 @@ Start with the primary workflow and add specialists that address a distinct part
 | Configure Codex behavior or diagnose skill discovery or instruction precedence | `openai-docs` | Verifies Codex configuration and behavior against the relevant official documentation. |
 
 For version-sensitive visits, props, and forms, use the [Inertia 3 documentation](https://inertiajs.com/docs/v3/getting-started). When updating the subject catalogs, use the source records to distinguish documented credits and lab codes from values approved for the SchedFlow catalog.
+
+### UI design workflow
+
+- For a new screen or a substantial visual redesign, read and apply the primary design skill before editing. Use `frontend-design` for workspace UI and choose the relevant welcome-page skill from the table above when working on the welcome page. Pair it with `vue-best-practices` for implementation and `ui-quality-loop` for the rendered review.
+- Inspect the current UI, SchedFlow assets, and shared controls. Choose a visual direction for the screen’s purpose and audience, then carry it through layout, typography, spacing, contrast, and interaction states. When the user says a design feels generic, revisit the composition and hierarchy as well as its styling.
+- Use a connected Figma MCP for supplied Figma work, if available. Use the repository’s browser workflow to review implemented UI, and use ImageGen when the design needs original raster artwork. Favor the existing SchedFlow brand and assets where they fit.
+- Inspect rendered screenshots at the relevant desktop, tablet, and phone sizes. Exercise keyboard focus, close or cancel behavior, and applicable loading and error states. Correct visible issues before reporting completion.
+
+### Workspace responsiveness workflow
+
+- For repeated requests, slow panels, or misleading loading states, apply `superpowers:systematic-debugging`, `architecture-guardian`, and the browser workflow. Trace what initiates each request, capture a baseline with delayed responses, and decide where data and request ownership belong. Use `superpowers:writing-plans` for changes across layers and `api-contract-keeper` when endpoints or error contracts change.
+- For panel loading, validation, and motion, apply `frontend-design`, `vue-best-practices`, and `ui-quality-loop`. Design and exercise cold, ready, empty, refreshing, error, and saving states as applicable. Use the motion skills below when their triggers apply. Profile animation or rendering jank in the browser and verify reduced motion, focus restoration, and desktop, tablet, and phone layouts.
+- Use `superpowers:test-driven-development` for specific regressions. Compare before and after request counts, test slow and out-of-order responses, and verify session and term isolation before claiming an improvement. Record the measured results and any coverage limits in the delivery tracker.
 
 ### Motion skills
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, reactive, shallowRef, useTemplateRef, watch } from "vue";
 import BuilderCatalog from "./BuilderCatalog.vue";
+import { vDraftMotion } from "./workspace-motion";
 import { assessmentCardForPair, assessmentPairFor, type AssessmentCatalog } from "./assessment-catalog";
 import {
   catalogDetails, catalogItemOrigin, catalogItemSource, catalogSourceLabels, catalogSummary, resolveCatalogInput,
@@ -20,6 +21,8 @@ const props = defineProps<{
   assessmentCatalog: AssessmentCatalog;
   locked: boolean; termClosed: boolean; lockedCardIds: ReadonlySet<string>;
   duplicateCardIds: ReadonlySet<string>;
+  saving: boolean;
+  removing: boolean;
   saveCard: (term: number, card: PreviewCard) => CardSaveResult | Promise<CardSaveResult>;
 }>();
 const emit = defineEmits<{ close: []; saved: [card: PreviewCard] }>();
@@ -43,9 +46,10 @@ const sourceFilter = shallowRef<CatalogSourceFilter>("all");
 const dragged = shallowRef<{ kind: Category; value: string } | null>(null);
 const editingCard = shallowRef<PreviewCard>();
 const sourceLocked = computed(() => !!editingCard.value && props.lockedCardIds.has(editingCard.value.id));
-const editingLocked = computed(() => props.locked || sourceLocked.value);
+const editingLocked = computed(() => props.locked || sourceLocked.value || props.saving || props.removing);
 const error = shallowRef("");
 const heading = useTemplateRef<HTMLHeadingElement>("heading");
+const draftError = useTemplateRef<HTMLElement>("draftError");
 defineExpose({ edit });
 
 const eligibleCards = computed(() => props.cards.filter(({ id }) => !props.duplicateCardIds.has(id)));
@@ -116,19 +120,27 @@ const proctor = computed(() => {
     ?? proctors.value.find((faculty) => sameResource(faculty, name)) ?? name;
 });
 
-const cardProblem = computed(() => {
-  if ((fields.subject || fields.section) && draftTerm.value !== props.term) return "Return to the term where you started this assessment.";
-  if (!examProctorAllowed(venue.value?.id ?? "", proctor.value, ciscFaculty.value)) return "Choose a CISC faculty member to proctor this room.";
-  if (fields.section.trim() && !selectedCatalogSection.value) return "Choose a section with a placed class and an active instructor in this term.";
+const validation = computed<{ field?: Category | "type"; message: string } | undefined>(() => {
+  if ((fields.subject || fields.section) && draftTerm.value !== props.term) return { message: "Return to the term where you started this assessment." };
+  if (!examProctorAllowed(venue.value?.id ?? "", proctor.value, ciscFaculty.value)) return { field: "proctor", message: "Choose a CISC faculty member to proctor this room." };
+  if (fields.section.trim() && !selectedCatalogSection.value) return { field: "section", message: "Choose a section with a placed class and an active instructor in this term." };
   const subject = selectedCatalogSubject.value;
   if (!subject && subjectMatch.value.status === "ambiguous") {
-    return `Choose a subject code. Matches: ${subjectMatch.value.items.map((item) => item.kind === "subject" ? item.code : item.name).join(", ")}.`;
+    return { field: "subject", message: `Choose a subject code. Matches: ${subjectMatch.value.items.map((item) => item.kind === "subject" ? item.code : item.name).join(", ")}.` };
   }
-  if (subject?.parentSubjectId && fields.type && fields.type !== "Practical") return "Choose Practical for a linked lab.";
+  if (subject?.parentSubjectId && fields.type && fields.type !== "Practical") return { field: "type", message: "Choose Practical for a linked lab." };
   if (fields.subject.trim() && (!subject || (selectedCatalogSection.value && !selectedPair.value))) {
-    return "Choose a subject taught by an active instructor and placed in this term for the selected section.";
+    return { field: "subject", message: "Choose a subject taught by an active instructor and placed in this term for the selected section." };
   }
-  if (selectedPair.value && duplicatePair(selectedPair.value.section.name, subject)) return duplicateCardNotice;
+  if (selectedPair.value && duplicatePair(selectedPair.value.section.name, subject)) return { message: duplicateCardNotice };
+  return undefined;
+});
+const cardProblem = computed(() => validation.value?.message ?? "");
+const missingField = computed(() => {
+  if (editingLocked.value || !Object.values(fields).some((value) => typeof value === "string" && value.trim())) return "";
+  if (!fields.type) return "Choose an assessment type.";
+  if (!fields.section.trim()) return "Choose a section.";
+  if (!fields.subject.trim()) return "Choose a subject.";
   return "";
 });
 const ready = computed(() => !editingLocked.value && !!fields.type && !!selectedPair.value && !cardProblem.value);
@@ -228,6 +240,7 @@ async function edit(card: PreviewCard) {
 }
 
 async function save() {
+  if (editingLocked.value) return;
   for (const kind of ["section", "subject", "proctor"] as const) promote(kind);
   const pair = selectedPair.value;
   const { type, minutes } = fields;
@@ -239,12 +252,16 @@ async function save() {
   const id = editingCard.value?.id || `assessment-${crypto.randomUUID()}`;
   const card = assessmentCardForPair(pair, { id, type, minutes, proctor: proctor.value,
     venue: venue.value, catalogProctor: catalogFields.value.includes("proctor") });
-  const result = await props.saveCard(draftTerm.value, card);
+  const term = draftTerm.value;
+  error.value = "";
+  const result = await props.saveCard(term, card);
   if (!result.ok) {
     error.value = result.reason;
+    await nextTick();
+    draftError.value?.focus({ preventScroll: true });
     return;
   }
-  emit("saved", card);
+  if (props.term === term) emit("saved", card);
   reset();
 }
 
@@ -265,7 +282,8 @@ function promote(kind: Category) {
 </script>
 
 <template>
-  <section v-show="open" id="editor-left-panel" class="editor-map-panel left builder-panel" aria-labelledby="exam-card-builder-heading" @keydown.esc.stop="emit('close')">
+  <Transition name="workspace-panel">
+  <section v-show="open" :inert="!open" id="editor-left-panel" class="editor-map-panel left builder-panel" aria-labelledby="exam-card-builder-heading" @keydown.esc.stop="emit('close')">
     <header class="builder-header">
       <h2 id="exam-card-builder-heading" ref="heading" tabindex="-1">Assessment Card Builder</h2>
       <div class="builder-filters">
@@ -278,7 +296,7 @@ function promote(kind: Category) {
         <button v-for="(name, kind) in categoryNames" :key="kind" type="button" :aria-pressed="category === kind" @click="selectCategory(kind)">{{ name }}</button>
       </div>
     </header>
-    <BuilderCatalog :items="shownOptions" :open="open" :locked="editingLocked"
+    <BuilderCatalog :items="shownOptions" :category="category" :open="open" :locked="editingLocked"
       :empty="category !== 'proctor' && !assessmentCatalog.sections.length ? 'Place a class with an active instructor in this term to add its section and subject.' : `No matching ${categoryNames[category].toLowerCase()} cards.`"
       @dragstart="(event, option) => startDrag(event, category, option.value)" @dragend="dragged = null"
       @add="(option) => addComponent(category, option.value)" />
@@ -289,13 +307,16 @@ function promote(kind: Category) {
           <div class="draft-components">
             <label class="draft-component">
               <span class="draft-slot-label">Assessment Type</span>
-              <select v-model="fields.type">
+              <select v-model="fields.type" :aria-invalid="validation?.field === 'type' || undefined"
+                :aria-describedby="validation?.field === 'type' ? 'assessment-draft-error' : undefined">
                 <option value="" disabled>Assessment Type</option>
                 <option v-for="type in assessmentTypes" :key="type">{{ type }}</option>
               </select>
             </label>
             <div v-for="kind in (['section', 'subject', 'proctor'] as const)" :key="kind" class="draft-component draft-drop-target"
+              v-draft-motion="catalogFields.includes(kind) ? fields[kind] : undefined"
               :class="{ filled: catalogFields.includes(kind), 'drop-ready': dragged?.kind === kind }" role="group" :aria-label="`${categoryNames[kind]} component`"
+              :aria-describedby="validation?.field === kind && catalogFields.includes(kind) ? 'assessment-draft-error' : undefined"
               @dragover="allowDrop($event, kind)" @drop.prevent="dropComponent(kind)">
               <template v-if="catalogFields.includes(kind)">
                 <span class="draft-slot-label">{{ categoryNames[kind] }}</span>
@@ -305,6 +326,8 @@ function promote(kind: Category) {
               <label v-else>
                 <span class="draft-slot-label">{{ categoryNames[kind] }}</span>
                 <input v-model="fields[kind]" :placeholder="kind === 'proctor' ? 'Optional' : 'Type a ' + kind" maxlength="80"
+                  :aria-invalid="validation?.field === kind || undefined"
+                  :aria-describedby="validation?.field === kind ? 'assessment-draft-error' : undefined"
                   @input="kind === 'subject' && (fields.subjectId = '')" @blur="promote(kind)" />
               </label>
             </div>
@@ -326,11 +349,17 @@ function promote(kind: Category) {
       </div>
       <p v-if="locked" class="builder-empty">{{ termClosed ? 'This term is locked.' : 'Unlock the schedule to make changes.' }}</p>
       <p v-else-if="sourceLocked" class="builder-empty">Unlock external sources to edit this card.</p>
-      <p v-if="cardProblem || error" class="builder-empty draft-error" role="alert">{{ cardProblem || error }}</p>
+      <p v-if="cardProblem || error" id="assessment-draft-error" ref="draftError" class="builder-empty draft-error" role="alert" tabindex="-1">{{ cardProblem || error }}</p>
+      <p v-else-if="missingField" class="builder-empty">{{ missingField }}</p>
       <div class="builder-actions">
+        <span class="builder-save-status" role="status">{{ saving ? 'Saving assessment card…' : '' }}</span>
         <button type="button" :disabled="editingLocked" @click="reset">{{ editingCard ? 'Cancel edit' : 'Clear' }}</button>
-        <button type="button" class="builder-primary" :disabled="!ready" @click="save">Save assessment card</button>
+        <button type="button" class="builder-primary" :disabled="!saving && !ready" :aria-disabled="saving || undefined"
+          :aria-busy="saving || undefined" @click="save">
+          Save assessment card<span v-if="saving" class="card-save-spinner" aria-hidden="true"></span>
+        </button>
       </div>
     </section>
   </section>
+  </Transition>
 </template>

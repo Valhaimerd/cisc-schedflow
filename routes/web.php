@@ -15,6 +15,7 @@ Route::redirect('/staff', '/explore');
 Route::get('/explore', ExploreController::class)->name('explore');
 Route::get('/schedules/terms', [PublicScheduleController::class, 'terms']);
 Route::get('/schedules/terms/{term}/weekly', [PublicScheduleController::class, 'weekly']);
+Route::get('/schedules/terms/{term}/versions', [PublicScheduleController::class, 'versions']);
 Route::post('/schedules/session', [RegistrarSessionController::class, 'store'])->middleware('throttle:6,1');
 Route::delete('/schedules/session', [RegistrarSessionController::class, 'destroy']);
 Route::get('/schedules/terms/{term}/editor', [EditorScheduleController::class, 'show']);

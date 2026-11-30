@@ -13,8 +13,14 @@ test("both builder catalogs preview on hover and add on double-click", async ({ 
     const card = row.getByRole("button", { name, exact: true });
     const preview = page.getByRole("tooltip");
     await expect(row.getByRole("button", { name: /More details|^Add/ })).toHaveCount(0);
-    await card.hover();
+    const bounds = (await card.boundingBox())!;
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+    await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await page.clock.runFor(599);
     await expect(preview).toBeHidden();
+    await page.clock.runFor(1);
+    expect(await preview.isVisible()).toBe(true);
+    await page.clock.resume();
     await expect(preview.getByText(fact, { exact: true })).toBeVisible();
     expect((await preview.boundingBox())!.x).toBeGreaterThan((await builder.boundingBox())!.x + (await builder.boundingBox())!.width);
     await preview.hover();
@@ -35,6 +41,44 @@ test("both builder catalogs preview on hover and add on double-click", async ({ 
   await previewAndAdd("Faculty Loading Cards", "Alex Reyes", "Teaching focus");
   await page.getByRole("button", { name: "Reserved Schedule", exact: true }).click();
   await previewAndAdd("Assessment Card Builder", "BSIT 1A", "Students");
+});
+
+test("workspace dropdown menus keep their control styling and keyboard selection", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Editor filters require a wide viewport.");
+  await page.goto("/explore");
+  for (const name of ["Building floor", "Academic year", "Semester"]) {
+    await expect(page.getByRole("combobox", { name, exact: true })).toHaveCSS("align-items", "center");
+  }
+  const floor = page.getByRole("combobox", { name: "Building floor", exact: true });
+  await floor.focus();
+  await floor.press("Space");
+  expect(await floor.evaluate((select) => {
+    const trigger = getComputedStyle(select);
+    const menu = getComputedStyle(select, "::picker(select)");
+    return {
+      open: select.matches(":open"),
+      appearance: menu.appearance,
+      matchingRadius: menu.borderRadius === trigger.borderRadius,
+      matchingType: menu.fontSize === trigger.fontSize && menu.fontWeight === trigger.fontWeight,
+    };
+  })).toEqual({ open: true, appearance: "base-select", matchingRadius: true, matchingType: true });
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(floor).toHaveValue("1");
+
+  await page.getByRole("switch", { name: "Editor mode" }).click();
+  const loaded = page.getByRole("button", { name: "Loaded Faculty Cards", exact: true });
+  await loaded.click();
+  const section = page.getByRole("combobox", { name: "Filter loaded cards by section" });
+  await expect(section).toHaveCSS("align-items", "center");
+  await section.click();
+  await expect(section).toHaveCSS("appearance", "base-select");
+  await page.keyboard.press("Escape");
+  await expect(loaded).toHaveAttribute("aria-expanded", "true");
+  await expect(section).toBeFocused();
+  await section.click();
+  await page.getByRole("option", { name: "BSIT 1A", exact: true }).click();
+  await expect(section).toHaveValue("BSIT 1A");
 });
 
 test("tablet taps preview then add catalog cards in both schedules", async ({ browser, baseURL, isMobile }) => {
@@ -65,6 +109,75 @@ test("tablet taps preview then add catalog cards in both schedules", async ({ br
   } finally {
     await tablet.close();
   }
+});
+
+test("catalog cards share title-only sizing and built cards preview toward the map", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Editor mode requires a wide viewport.");
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/explore");
+  await page.getByRole("switch", { name: "Editor mode" }).click();
+  await page.getByRole("button", { name: "Faculty Loading Cards", exact: true }).click();
+  const preview = page.getByRole("tooltip");
+  const catalog = page.getByRole("region", { name: "Component catalog", exact: true });
+
+  async function checkCatalogTitle(name: string, detail: string) {
+    const card = catalog.getByRole("button", { name, exact: true });
+    await expect(card).toHaveText(name);
+    await expect(card).toHaveCSS("min-height", "58px");
+    await expect(card).toHaveCSS("padding", "9px 10px");
+    await expect(card).toHaveCSS("font-size", "13px");
+    await card.hover();
+    await expect(preview.getByText(detail, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+
+  async function checkBuiltPreview(name: string, personField: string) {
+    const panel = page.getByRole("region", { name, exact: true });
+    if (!(await panel.isVisible())) await page.getByRole("button", { name, exact: true }).click();
+    const card = panel.locator(".built-card").first();
+    await expect(card).toBeVisible();
+    await expect(card.locator(":scope > *")).toHaveCount(3);
+    await expect(card.locator(".built-card-code")).toHaveCSS("font-size", "13px");
+    await expect(card.locator(".built-card-status")).toHaveCSS("font-size", "13px");
+    await expect(card.locator("strong")).toHaveCSS("font-size", "14px");
+    const cardBounds = (await card.boundingBox())!;
+    expect(cardBounds.height).toBeCloseTo(cardBounds.width, 0);
+    const title = (await card.locator("strong").textContent())!.trim();
+    await card.hover();
+    await expect(preview.getByText(title, { exact: true })).toBeVisible();
+    for (const field of [personField, "Section", "Venue", "Duration", "Placement"]) {
+      await expect(preview.getByText(field, { exact: true })).toBeVisible();
+    }
+    const bounds = (await preview.boundingBox())!;
+    expect(bounds.x + bounds.width).toBeLessThan((await panel.boundingBox())!.x);
+    await expect(card).toHaveAttribute("aria-pressed", "false");
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await expect(panel).toBeVisible();
+    await card.click();
+    await expect(card).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Shift+Tab");
+    await expect(card).toBeFocused();
+    await expect(preview.getByText(personField, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+
+  await checkCatalogTitle("Alex Reyes", "Teaching focus");
+  const facultyBuilder = page.getByRole("region", { name: "Faculty Loading Cards", exact: true });
+  await facultyBuilder.getByRole("button", { name: "Subject", exact: true }).click();
+  await checkCatalogTitle("Understanding the Self", "Subject code");
+  await facultyBuilder.getByRole("button", { name: "Section", exact: true }).click();
+  await checkCatalogTitle("BSIT 1A", "Year level");
+  await checkBuiltPreview("Loaded Faculty Cards", "Faculty");
+
+  await page.getByRole("button", { name: "Reserved Schedule", exact: true }).click();
+  const examBuilder = page.getByRole("region", { name: "Assessment Card Builder", exact: true });
+  await checkCatalogTitle("BSIT 1A", "Students");
+  await examBuilder.getByRole("button", { name: "Subject", exact: true }).click();
+  const examSubject = catalog.getByRole("button").first();
+  await checkCatalogTitle((await examSubject.textContent())!.trim(), "Subject code");
+  await checkBuiltPreview("Built Assessment Card", "Proctor");
 });
 
 test("the class and assessment builders share catalog and built-card layouts", async ({ page, isMobile }) => {

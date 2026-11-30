@@ -3,7 +3,9 @@ import { useScheduleFaculty } from "./schedule-directory";
 import { computed, nextTick, reactive, shallowRef, useTemplateRef, watch } from "vue";
 import { rooms } from "../../../lib/rooms";
 import BuilderCatalog from "./BuilderCatalog.vue";
+import { vDraftMotion } from "./workspace-motion";
 import BuiltCardTile from "./BuiltCardTile.vue";
+import CardDetailsPreview from "./CardDetailsPreview.vue";
 import PlacedCardLocate from "./PlacedCardLocate.vue";
 import {
   catalogDetails, catalogItemOrigin, catalogItemSource, catalogKinds, catalogLabels, catalogSourceLabels, catalogSummary, resolveCatalogInput,
@@ -29,9 +31,10 @@ const props = defineProps<{
   duplicateCardIds: ReadonlySet<string>;
   termClosed: boolean;
   saveCards: (term: number, cards: readonly PreviewCard[]) => CardSaveResult | Promise<CardSaveResult>;
+  cardRemovalIssue: (id: string) => string;
+  removeCard: (id: string) => string | Promise<string>;
 }>();
 const emit = defineEmits<{
-  removeCard: [id: string];
   locate: [entry: ScheduledEntry, trigger: HTMLElement];
   showLeft: [];
   showRight: [];
@@ -43,6 +46,8 @@ const catalogQuery = shallowRef("");
 const sourceFilter = shallowRef<CatalogSourceFilter>("all");
 const draftTerm = shallowRef(props.term);
 const saveError = shallowRef("");
+const draftError = useTemplateRef<HTMLElement>("draftError");
+const activeSave = shallowRef<{ term: number; cards: PreviewCard[] } | null>(null);
 const builtQuery = shallowRef("");
 const emptyBuiltFilters = { section: "", faculty: "", status: "all" as CardFilter };
 const builtFilters = reactive({ ...emptyBuiltFilters });
@@ -73,6 +78,7 @@ const dragged = shallowRef<{ item: CatalogItem; source: "catalog" | "draft"; lab
 const catalogSearch = useTemplateRef<HTMLInputElement>("catalogSearch");
 const builtSearch = useTemplateRef<HTMLInputElement>("builtSearch");
 const builtList = useTemplateRef<HTMLDivElement>("builtList");
+const builtResults = useTemplateRef<HTMLDivElement>("builtResults");
 
 const loadingSubjects = computed(() => props.classCatalog.subjects);
 
@@ -94,7 +100,10 @@ const shownCatalog = computed(() => {
     && (sourceFilter.value === "all" || loadingSource(item) === sourceFilter.value)
     && `${item.name} ${loadingSummary(item)}`.toLowerCase().includes(query),
   ).map((item) => ({
-    id: item.id, name: item.name, item, summary: loadingSummary(item), details: catalogDetails(item),
+    id: item.id, name: item.name, item,
+    details: item.kind === "subject" && isCiscServiceSubject(item)
+      ? [...catalogDetails(item), ["Source", "CISC service subject"]] as [string, string][]
+      : catalogDetails(item),
     origin: catalogItemOrigin(item),
     blue: loadingSource(item) === "external",
     added: catalogTarget(item)?.id === item.id, duplicate: catalogDuplicate(item),
@@ -135,12 +144,20 @@ const shownCards = computed(() => {
     && `${card.label} ${card.subject} ${card.instructor} ${card.section} ${card.externalVenue?.name ?? (card.roomId ? scheduleRoomName(card.roomId) : "")}`.toLowerCase().includes(query),
   );
 });
+const pendingCards = computed(() => activeSave.value?.term === props.term ? activeSave.value.cards : []);
+const pendingIds = computed(() => new Set(pendingCards.value.map(({ id }) => id)));
+const displayedCards = computed(() => [...pendingCards.value, ...shownCards.value.filter(({ id }) => !pendingIds.value.has(id))]);
 const selectedCard = computed(() => shownCards.value.find((card) => card.id === selectedId.value));
 const selectedLecture = computed(() => {
   const card = selectedCard.value;
   return card?.lab ? builtCards.value.find(({ id }) => id === card.lab?.lectureId) : card;
 });
 const selectedHasLabs = computed(() => !!selectedLecture.value && labsFor(selectedLecture.value.id).length > 0);
+const removeIssue = computed(() => selectedLecture.value ? props.cardRemovalIssue(selectedLecture.value.id) : "");
+const removeError = shallowRef("");
+const removing = shallowRef<{ id: string; term: number; group: boolean } | null>(null);
+const removingGroupId = computed(() => removing.value?.term === props.term ? removing.value.id : "");
+watch(selectedId, () => { removeError.value = ""; });
 const editingCard = computed(() => builtCards.value.find(({ id }) => id === editingId.value));
 const editHasPlacements = computed(() => !!editingCard.value && hasPlacements(editingCard.value.id));
 const editingSourceLocked = computed(() => !!editingCard.value && groupLocked(editingCard.value.id));
@@ -315,7 +332,7 @@ function labSection(base: string, index: number) {
 
 function matchesCurriculum(item: CatalogItem) {
   if (props.mode !== "schedule") return true;
-  if (item.kind === "subject") return (!item.external || !requiresCatalogSubject.value) && eligibleSubject(item);
+  if (item.kind === "subject") return (item.custom || !item.external || !requiresCatalogSubject.value) && eligibleSubject(item);
   if (item.kind === "section") return !chosenSubject.value || eligibleSubject(chosenSubject.value, item);
   return true;
 }
@@ -517,26 +534,39 @@ function makeDraftCards(): PreviewCard[] {
 }
 
 async function saveDraft() {
+  if (activeSave.value || removing.value) return;
   for (const kind of catalogKinds) promote(kind);
   labFaculty.value.forEach((_, index) => promote("faculty", index));
   if (!canBuild.value) return;
+  const term = draftTerm.value;
   const cards = draftCards.value;
-  const result = await props.saveCards(draftTerm.value, cards);
-  if (!result.ok) {
-    saveError.value = result.reason;
-    return;
-  }
-  clearDraft();
-  editingId.value = null;
-  builtQuery.value = "";
-  Object.assign(builtFilters, emptyBuiltFilters);
-  selectedId.value = cards[0].id;
+  saveError.value = "";
+  activeSave.value = { term, cards };
   emit("showRight");
-  void focusBuiltCard();
+  void nextTick(() => builtResults.value?.scrollTo({ top: 0 }));
+  try {
+    const result = await props.saveCards(term, cards);
+    if (!result.ok) {
+      saveError.value = result.reason;
+      await nextTick();
+      draftError.value?.focus({ preventScroll: true });
+      return;
+    }
+    clearDraft();
+    editingId.value = null;
+    if (props.term !== term) return;
+    builtQuery.value = "";
+    Object.assign(builtFilters, emptyBuiltFilters);
+    selectedId.value = cards[0].id;
+    emit("showRight");
+    void focusBuiltCard();
+  } finally {
+    activeSave.value = null;
+  }
 }
 
 async function editCard(id: string) {
-  if (props.termClosed) return;
+  if (props.termClosed || activeSave.value || removing.value) return;
   const selection = builtCards.value.find((card) => card.id === id);
   const card = selection?.lab ? builtCards.value.find(({ id }) => id === selection.lab?.lectureId) : selection;
   if (!card?.components || groupLocked(card.id) || (hasPlacements(card.id) && !canEditPlacements(card.id))) return;
@@ -588,23 +618,39 @@ function cancelEdit() {
 
 defineExpose({ editCard });
 
-function removeSelected() {
+async function removeSelected() {
   const card = selectedLecture.value;
-  if (!card || props.termClosed || selectedSourceLocked.value || (props.scheduleLocked && selectedHasPlacements.value)) return;
-  if (editingId.value === card.id) {
-    editingId.value = null;
-    clearDraft();
+  if (!card || removeIssue.value || removing.value || activeSave.value) return;
+  const term = props.term;
+  removeError.value = "";
+  removing.value = { id: card.id, term, group: selectedHasLabs.value };
+  try {
+    const failure = await props.removeCard(card.id);
+    if (props.term !== term) return;
+    if (failure) {
+      removeError.value = failure;
+      return;
+    }
+    if (editingId.value === card.id) {
+      editingId.value = null;
+      clearDraft();
+    }
+    if (!selectedCard.value || belongsToBuiltCard(selectedCard.value, card.id)) {
+      selectedId.value = shownCards.value.find((item) => !belongsToBuiltCard(item, card.id))?.id ?? null;
+    }
+    void focusBuiltCard();
+  } finally {
+    removing.value = null;
   }
-  emit("removeCard", card.id);
-  selectedId.value = shownCards.value.find((item) => !belongsToBuiltCard(item, card.id))?.id ?? null;
-  void focusBuiltCard();
 }
 </script>
 
 <template>
   <div class="map-overlays">
+    <Transition name="workspace-panel">
     <section
       v-show="leftOpen"
+      :inert="!leftOpen"
       id="editor-left-panel"
       class="editor-map-panel left builder-panel"
       aria-labelledby="faculty-loading-title"
@@ -631,7 +677,7 @@ function removeSelected() {
 
       <BuilderCatalog
         :class="{ 'drop-ready': dragged?.source === 'draft' }"
-        :items="shownCatalog" :open="leftOpen" :locked="termClosed || editBlocked"
+        :items="shownCatalog" :category="category" :open="leftOpen" :locked="termClosed || editBlocked || !!activeSave"
         empty="No catalog matches for this draft."
         @dragover.prevent
         @drop.prevent="dropOnCatalog"
@@ -648,7 +694,7 @@ function removeSelected() {
       >
         <h3>{{ editingId ? "Edit card" : "Build Schedule Card" }}</h3>
         <p v-if="editBlocked" class="builder-empty">{{ editingSourceLocked ? 'Unlock external sources to edit this card.' : scheduleLocked ? 'Unlock the schedule to edit this card.' : 'Remove this card’s room-editor placements before editing it.' }}</p>
-        <div class="draft-scroll" role="group" aria-label="Schedule card fields" tabindex="0">
+        <div class="draft-scroll" role="group" aria-label="Schedule card fields" tabindex="0" :inert="!!activeSave">
           <div class="draft-components">
             <template v-for="slot in draftFields" :key="slot.label">
               <template v-if="slot.kind === 'settings'">
@@ -687,6 +733,7 @@ function removeSelected() {
                   <button type="button" :disabled="editHasPlacements || labFaculty.length >= labSuffixes.length" @click="addLab">Add lab</button>
                 </div>
                 <div
+                  v-draft-motion="slot.item?.id"
                   class="draft-component draft-drop-target"
                   :class="{
                     filled: slot.item,
@@ -760,19 +807,26 @@ function removeSelected() {
             </template>
           </div>
         </div>
-        <p v-if="draftProblem || saveError" class="builder-empty draft-error" role="alert">{{ draftProblem || saveError }}</p>
+        <p v-if="draftProblem || saveError" id="class-draft-error" ref="draftError" class="builder-empty draft-error" role="alert" tabindex="-1">{{ draftProblem || saveError }}</p>
         <div class="builder-actions">
-          <button v-if="editingId" type="button" @click="cancelEdit">Cancel</button>
-          <button v-else type="button" :disabled="!draftHasComponents" @click="clearDraft()">Clear</button>
-          <button type="button" class="builder-primary" :disabled="!canBuild" @click="saveDraft">{{ editingId ? "Edit" : "Build" }}</button>
+          <span class="builder-save-status" role="status">{{ activeSave ? (editingId ? 'Saving class edits…' : 'Building class cards…') : '' }}</span>
+          <button v-if="editingId" type="button" :disabled="!!activeSave" @click="cancelEdit">Cancel</button>
+          <button v-else type="button" :disabled="!draftHasComponents || !!activeSave" @click="clearDraft()">Clear</button>
+          <button type="button" class="builder-primary" :disabled="!canBuild || !!removing" :aria-disabled="activeSave ? true : undefined"
+            :aria-busy="activeSave ? true : undefined" :aria-describedby="draftProblem || saveError ? 'class-draft-error' : undefined" @click="saveDraft">
+            {{ editingId ? "Edit" : "Build" }}<span v-if="activeSave" class="card-save-spinner" aria-hidden="true"></span>
+          </button>
         </div>
       </section>
     </section>
+    </Transition>
 
     <slot name="center" />
 
+    <Transition name="workspace-panel">
     <section
       v-show="rightOpen"
+      :inert="!rightOpen"
       id="editor-right-panel"
       class="editor-map-panel right builder-panel"
       aria-labelledby="loaded-faculty-title"
@@ -795,32 +849,44 @@ function removeSelected() {
           </select>
         </div>
       </header>
-      <div class="builder-scroll built-card-results">
-        <p v-if="!shownCards.length" class="builder-empty">{{ builtCards.length ? "No cards match your search or filter." : "No loaded cards yet." }}</p>
-        <div v-else ref="builtList" class="built-card-grid">
+      <div ref="builtResults" class="builder-scroll built-card-results">
+        <p v-if="!displayedCards.length" class="builder-empty">{{ builtCards.length ? "No cards match your search or filter." : "No loaded cards yet." }}</p>
+        <CardDetailsPreview v-else v-slot="{ trigger }" :open="rightOpen" :items="displayedCards" side="left" preview-on-tap>
+        <div ref="builtList" class="built-card-grid">
           <BuiltCardTile
-            v-for="card in shownCards"
+            v-for="card in displayedCards"
             :key="card.id"
             :card="card"
             :code="card.label"
             :person="card.instructor"
             :venue="card.externalVenue?.name ?? (card.roomId ? scheduleRoomName(card.roomId) : 'Internal')"
             :placed-parts="placedParts"
+            :preview="trigger"
             :selected="selectedId === card.id"
+            :pending="pendingIds.has(card.id) ? 'save' : removingGroupId && belongsToBuiltCard(card, removingGroupId) ? 'remove' : undefined"
             @click="selectedId = card.id"
           />
         </div>
+        </CardDetailsPreview>
       </div>
       <footer class="built-actions">
-        <p v-if="termClosed" class="builder-empty">This term is locked.</p>
-        <p v-else-if="selectedEditBlocked" class="builder-empty">{{ selectedLecture?.fixed ? 'Partner timetable · Read-only' : selectedSourceLocked ? 'Unlock external sources to edit this card.' : scheduleLocked ? 'Unlock the schedule to edit this card.' : 'Remove this card’s room-editor placements before editing it.' }}</p>
+        <div class="built-action-messages">
+          <p v-if="termClosed" class="builder-empty">This term is locked.</p>
+          <p v-else-if="removeError" class="builder-empty draft-error" role="alert">{{ removeError }}</p>
+          <p v-else-if="removeIssue" class="builder-empty">{{ removeIssue }}</p>
+          <p v-else-if="selectedEditBlocked" class="builder-empty">{{ selectedLecture?.fixed ? 'Partner timetable · Read-only' : selectedSourceLocked ? 'Unlock external sources to edit this card.' : scheduleLocked ? 'Unlock the schedule to edit this card.' : 'Remove this card’s room-editor placements before editing it.' }}</p>
+        </div>
         <div class="builder-actions">
           <PlacedCardLocate :key="selectedCard?.id" :card="selectedCard" :entries="termEntries" @locate="(entry, trigger) => emit('locate', entry, trigger)" />
-          <button type="button" :disabled="!selectedLecture || termClosed || selectedSourceLocked || (scheduleLocked && selectedHasPlacements)" @click="removeSelected">{{ selectedHasLabs ? 'Remove group' : 'Remove' }}</button>
-          <button type="button" class="builder-primary" :disabled="!selectedLecture || selectedEditBlocked" @click="selectedCard && editCard(selectedCard.id)">{{ selectedHasLabs ? 'Edit group' : 'Edit' }}</button>
+          <button type="button" :disabled="!removing && (!selectedLecture || !!removeIssue || !!activeSave)"
+            :aria-disabled="!!removing || undefined" :aria-busy="!!removing || undefined" @click="removeSelected">
+            {{ (removing?.group ?? selectedHasLabs) ? 'Remove group' : 'Remove' }}<span v-if="removing" class="card-save-spinner" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="builder-primary" :disabled="!selectedLecture || selectedEditBlocked || !!activeSave || !!removing" @click="selectedCard && editCard(selectedCard.id)">{{ selectedHasLabs ? 'Edit group' : 'Edit' }}</button>
         </div>
       </footer>
     </section>
+    </Transition>
 
   </div>
 </template>

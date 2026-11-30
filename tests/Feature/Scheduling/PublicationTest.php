@@ -3,6 +3,7 @@
 namespace Tests\Feature\Scheduling;
 
 use App\Scheduling\ClassCatalog;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -23,7 +24,7 @@ class PublicationTest extends TestCase
         DB::connection()->getPdo()->sqliteCreateFunction('pg_advisory_xact_lock', fn ($id) => null, 1);
         DB::statement("attach database ':memory:' as scheduling");
         DB::statement('create table scheduling.terms (id text primary key, academic_year_start integer, semester integer, starts_on text, ends_on text, early_close_on text, finalized_at text, calendar_confirmed integer, revision integer)');
-        DB::statement('create table scheduling.releases (id text primary key, term_id text, working_revision integer, published_at text, published_by text, entries text, unique (term_id, working_revision))');
+        DB::statement('create table scheduling.releases (id text primary key, term_id text, working_revision integer, published_at text, published_by text, entries text, draft_checkpoint text, unique (term_id, working_revision))');
         DB::statement('create table scheduling.drafts (term_id text primary key, state text, updated_at text, updated_by text)');
         DB::statement('create table scheduling.term_faculty (term_id text, id text, name text, cisc integer, active integer)');
         DB::statement('create table scheduling.term_non_teaching_dates (term_id text, date text)');
@@ -79,6 +80,22 @@ class PublicationTest extends TestCase
         $this->getJson($weekly)->assertJsonPath('entries.0.start', 10);
     }
 
+    public function test_editor_retries_an_inconsistent_read_and_rejects_a_second_change(): void
+    {
+        $this->signIn();
+        $remainingChanges = 1;
+        DB::listen(function (QueryExecuted $query) use (&$remainingChanges) {
+            if ($remainingChanges > 0 && str_contains($query->sql, 'term_non_teaching_dates')) {
+                $remainingChanges--;
+                DB::table('scheduling.terms')->where('id', self::TERM)->increment('revision');
+            }
+        });
+        $this->getJson($this->termUrl.'/editor')->assertOk()->assertJsonPath('revision', 5);
+
+        $remainingChanges = 2;
+        $this->getJson($this->termUrl.'/editor')->assertServiceUnavailable();
+    }
+
     public function test_failed_review_preserves_previous_release_and_closed_revision_can_be_approved(): void
     {
         $draft = $this->draft();
@@ -98,6 +115,214 @@ class PublicationTest extends TestCase
         $this->postJson($release, ['expectedRevision' => 5])->assertUnprocessable();
         $this->assertDatabaseCount('scheduling.releases', 1);
         $this->getJson($this->termUrl.'/weekly')->assertJsonPath('releaseId', $first);
+    }
+
+    public function test_review_compares_the_published_timetable_and_clear_restores_only_scheduling_data(): void
+    {
+        $draft = $this->draft();
+        unset($draft['entries'][1]['proctor']);
+        $this->storeDraft($draft);
+        $release = $this->termUrl.'/release';
+        $command = $this->termUrl.'/commands';
+        $this->signIn();
+        $this->getJson($release)->assertJsonPath('published', null)->assertJsonPath('canClearEdits', false)
+            ->assertJsonCount(2, 'changes')->assertJsonPath('changes.0.before', null);
+        $releaseId = $this->postJson($release, ['expectedRevision' => 4])->assertCreated()->json('releaseId');
+        $this->getJson($release)->assertJsonPath('published.id', $releaseId)->assertJsonPath('canClearEdits', true)
+            ->assertJsonPath('hasScheduleEdits', false)->assertJsonPath('changes', [])
+            ->assertJsonMissingPath('draft_checkpoint');
+
+        $setup = $draft['setup'];
+        $setup['headcounts']['bsit1a'] = 29;
+        $this->postJson($command, ['action' => 'sections', 'expectedRevision' => 4, 'input' => $setup])->assertOk();
+        $moved = array_replace($draft['entries'][0], ['start' => 8]);
+        $current = $this->getJson($this->termUrl.'/editor')->assertOk()->json();
+        $this->postJson($command, ['action' => 'schedule', 'expectedRevision' => 5,
+            'input' => ['cards' => $current['cards'], 'entries' => [$moved, $draft['entries'][1]]]])->assertOk();
+        $this->getJson($release)->assertJsonPath('revision', 6)->assertJsonPath('published.revision', 4)
+            ->assertJsonPath('hasScheduleEdits', true)->assertJsonCount(1, 'changes')
+            ->assertJsonPath('changes.0.before.start', 9)->assertJsonPath('changes.0.after.start', 8);
+        $this->getJson($this->termUrl.'/weekly')->assertJsonPath('entries.0.start', 9)->assertJsonMissingPath('draft_checkpoint');
+
+        $discard = fn ($revision, $published) => $this->postJson($command, ['action' => 'clear-unpublished', 'expectedRevision' => $revision,
+            'input' => ['publishedReleaseId' => $published]]);
+        $discard(5, $releaseId)->assertConflict();
+        $discard(6, self::TERM)->assertConflict();
+        $discard(6, $releaseId)->assertOk()->assertJsonPath('revision', 7)->assertJsonPath('entries.0.start', 9)
+            ->assertJsonPath('cards.0.students', 29)->assertJsonPath('setup.headcounts.bsit1a', 29);
+        $this->getJson($release)->assertJsonPath('hasScheduleEdits', false)->assertJsonPath('changes', []);
+        $this->assertDatabaseCount('scheduling.releases', 1);
+    }
+
+    public function test_legacy_release_and_ineligible_checkpoint_cannot_clear_the_draft(): void
+    {
+        $this->storeDraft($this->draft());
+        $release = $this->termUrl.'/release';
+        $command = $this->termUrl.'/commands';
+        $this->signIn();
+        $releaseId = $this->postJson($release, ['expectedRevision' => 4])->assertCreated()->json('releaseId');
+        $checkpoint = DB::table('scheduling.releases')->where('id', $releaseId)->value('draft_checkpoint');
+        DB::table('scheduling.releases')->where('id', $releaseId)->update(['draft_checkpoint' => null]);
+        $this->getJson($release)->assertJsonPath('canClearEdits', false);
+        $discard = ['action' => 'clear-unpublished', 'expectedRevision' => 4, 'input' => ['publishedReleaseId' => $releaseId]];
+        $this->postJson($command, $discard)->assertUnprocessable();
+
+        DB::table('scheduling.releases')->where('id', $releaseId)->update(['draft_checkpoint' => $checkpoint]);
+        DB::table('scheduling.term_faculty')->update(['active' => false]);
+        $this->postJson($command, $discard)->assertUnprocessable();
+        $this->getJson($this->termUrl.'/editor')->assertJsonPath('revision', 4)->assertJsonPath('entries.0.start', 9);
+        $this->assertDatabaseCount('scheduling.releases', 1);
+    }
+
+    public function test_builder_rejects_assessments_outside_the_confirmed_semester(): void
+    {
+        $draft = $this->draft();
+        $this->storeDraft($draft);
+        $this->signIn();
+        $url = $this->termUrl.'/commands';
+        $command = ['expectedRevision' => 4, 'action' => 'schedule-builder'];
+        $schedule = ['cards' => $draft['cards'], 'entries' => $draft['entries']];
+        $schedule['entries'][1]['date'] = '2027-05-28';
+        $schedule['entries'][1]['day'] = 4;
+
+        $this->postJson($url, $command + ['input' => ['changes' => [['action' => 'schedule', 'input' => $schedule]]]])
+            ->assertUnprocessable()->assertJsonPath('message', 'Choose a date in the confirmed assessment term.');
+        $this->getJson($this->termUrl.'/editor')->assertJsonPath('revision', 4)->assertJsonPath('entries.1.date', '2026-11-30');
+
+        $schedule['entries'][1]['date'] = '2026-12-31';
+        $schedule['entries'][1]['day'] = 3;
+        $this->postJson($url, $command + ['input' => ['changes' => [['action' => 'schedule', 'input' => $schedule]]]])
+            ->assertOk()->assertJsonPath('revision', 5)->assertJsonPath('entries.1.date', '2026-12-31');
+    }
+
+    public function test_builder_saves_ordered_changes_in_one_revision_or_rolls_back_the_entire_draft(): void
+    {
+        $draft = $this->draft();
+        $draft['locked'] = true;
+        $this->storeDraft($draft);
+        $url = $this->termUrl.'/commands';
+        $command = ['expectedRevision' => 4, 'action' => 'schedule-builder'];
+        $draft['entries'][0]['start'] = 10;
+        $changes = [
+            ['action' => 'lock', 'input' => ['locked' => false]],
+            ['action' => 'schedule', 'input' => ['cards' => $draft['cards'], 'entries' => $draft['entries']]],
+            ['action' => 'suspension', 'input' => ['date' => '2026-12-01', 'placementId' => 'class-meeting', 'suspend' => true]],
+        ];
+
+        $this->postJson($url, $command + ['input' => ['changes' => $changes]])->assertUnauthorized();
+        $this->signIn();
+        $this->postJson($url, $command + ['input' => ['changes' => $changes]])->assertUnprocessable()
+            ->assertJsonPath('message', 'Choose a class meeting on a date in this term.');
+        $this->getJson($this->termUrl.'/editor')->assertJsonPath('revision', 4)->assertJsonPath('entries.0.start', 9)
+            ->assertJsonPath('locked', true);
+
+        $changes[2]['input']['date'] = '2026-11-30';
+        $changes[] = ['action' => 'lock', 'input' => ['locked' => true]];
+        $this->postJson($url, $command + ['input' => ['changes' => $changes]])->assertOk()
+            ->assertJsonPath('revision', 5)->assertJsonPath('entries.0.start', 10)
+            ->assertJsonPath('suspensions.0.placementIds.0', 'class-meeting')->assertJsonPath('locked', true);
+        $this->postJson($url, $command + ['input' => ['changes' => $changes]])->assertConflict();
+    }
+
+    public function test_class_removal_requires_unplacing_and_removing_dependent_assessments_first(): void
+    {
+        $draft = $this->draft();
+        $draft['cards'][0]['parts'] = [90, 90];
+        $draft['entries'][0]['end'] = 10.5;
+        $draft['entries'][] = array_replace($draft['entries'][0], ['id' => 'class-second', 'part' => 1, 'day' => 1]);
+        $this->storeDraft($draft);
+        $this->signIn();
+        $commands = $this->termUrl.'/commands';
+        $schedule = fn ($revision, $cards, $entries) => $this->postJson($commands, [
+            'action' => 'schedule', 'expectedRevision' => $revision, 'input' => ['cards' => $cards, 'entries' => $entries],
+        ]);
+        [$class, $exam, $unrelated] = $draft['cards'];
+        [$first, $quiz] = $draft['entries'];
+
+        $schedule(4, [$exam, $unrelated], [$quiz])->assertUnprocessable()->assertJsonPath('message', 'Unplace every booking for Understanding the Self · BSIT 1A before removing its card.');
+        $schedule(4, [$class, $unrelated], [$first, $draft['entries'][2]])->assertUnprocessable();
+        $schedule(4, $draft['cards'], [$first, $quiz])->assertUnprocessable()->assertJsonPath('message', 'Remove Understanding the Self quiz · BSIT 1A from Built Assessment Card before unplacing its class.');
+        $this->getJson($this->termUrl.'/editor')->assertJsonPath('revision', 4)->assertJsonCount(3, 'entries');
+
+        $schedule(4, $draft['cards'], [$first, $draft['entries'][2]])->assertOk();
+        $schedule(5, [$class, $unrelated], [$first, $draft['entries'][2]])->assertOk();
+        $schedule(6, [$class, $unrelated], [])->assertOk();
+        $schedule(7, [$unrelated], [])->assertOk()->assertJsonCount(1, 'cards')->assertJsonPath('revision', 8);
+    }
+
+    public function test_unplaced_source_for_an_existing_assessment_cannot_be_deleted_but_an_orphan_can_be_cleared(): void
+    {
+        $draft = $this->draft();
+        [$class, $exam, $unrelated] = $draft['cards'];
+        $draft['entries'] = [];
+        $this->storeDraft($draft);
+        $this->signIn();
+        $this->postJson($this->termUrl.'/commands', ['action' => 'schedule', 'expectedRevision' => 4,
+            'input' => ['cards' => [$exam, $unrelated], 'entries' => []]])
+            ->assertUnprocessable()->assertJsonPath('message', 'Remove Understanding the Self quiz · BSIT 1A from Built Assessment Card before removing its class.');
+
+        $draft['cards'] = [$exam, $unrelated];
+        $this->storeDraft($draft);
+        $this->postJson($this->termUrl.'/commands', ['action' => 'schedule', 'expectedRevision' => 4,
+            'input' => ['cards' => [$exam], 'entries' => []]])->assertOk();
+        $this->postJson($this->termUrl.'/commands', ['action' => 'schedule', 'expectedRevision' => 5,
+            'input' => ['cards' => [], 'entries' => []]])->assertOk()->assertJsonPath('cards', []);
+    }
+
+    public function test_program_and_custom_subject_deletions_protect_built_cards(): void
+    {
+        $draft = $this->draft();
+        $draft['setup']['programs'][] = ['code' => 'BSPILOT', 'name' => 'Pilot Program', 'years' => [1, 0, 0, 0]];
+        $draft['cards'] = [array_replace($draft['cards'][0], [
+            'section' => 'bsPilot 1A', 'sectionId' => 'manual-section:bspilot 1a',
+        ])];
+        $draft['entries'] = [];
+        $this->storeDraft($draft);
+        $this->signIn();
+        $setup = $draft['setup'];
+        $setup['programs'] = array_values(array_filter($setup['programs'], fn ($program) => $program['code'] !== 'BSPILOT'));
+        $commands = $this->termUrl.'/commands';
+        $this->postJson($commands, ['action' => 'sections', 'expectedRevision' => 4, 'input' => $setup])
+            ->assertUnprocessable()->assertJsonPath('message', 'BSPILOT 1A is used by a built card or booking.');
+
+        $subject = ['id' => 'custom-subject:pilot', 'name' => 'Pilot Subject', 'code' => 'PILOT 101', 'units' => 3, 'labMinutes' => 180];
+        $this->postJson($commands, ['action' => 'subject', 'expectedRevision' => 4, 'input' => $subject])->assertOk();
+        $later = 'a6731091-5853-44f0-95dc-ad570dae3eb3';
+        DB::table('scheduling.terms')->insert([
+            'id' => $later, 'academic_year_start' => 2026, 'semester' => 2, 'starts_on' => '2027-01-01', 'ends_on' => '2027-05-31', 'revision' => 1,
+        ]);
+        $draft['cards'][0]['componentId'] = $subject['id'].':lab';
+        unset($draft['cards'][0]['subjectId']);
+        DB::table('scheduling.drafts')->insert(['term_id' => $later, 'state' => json_encode($draft, JSON_THROW_ON_ERROR)]);
+        $this->postJson($commands, ['action' => 'subject', 'expectedRevision' => 5, 'input' => array_replace($subject, ['labMinutes' => null])])
+            ->assertUnprocessable()->assertJsonPath('message', 'A built card or booking still uses this lab in this term or a later term.');
+        $this->postJson($commands, ['action' => 'delete-subject', 'expectedRevision' => 5, 'input' => ['id' => $subject['id']]])
+            ->assertUnprocessable()->assertJsonPath('message', 'A built card or booking still uses this subject in this term or a later term.');
+        DB::table('scheduling.drafts')->where('term_id', $later)->delete();
+        $this->postJson($commands, ['action' => 'delete-subject', 'expectedRevision' => 5, 'input' => ['id' => $subject['id']]])->assertOk();
+    }
+
+    public function test_custom_subjects_are_external_when_created_or_loaded_from_an_older_definition(): void
+    {
+        $legacy = ['id' => 'custom-subject:legacy', 'kind' => 'subject', 'name' => 'Legacy Subject', 'code' => 'LEGACY 101',
+            'units' => 2, 'minutes' => 120, 'programs' => [], 'custom' => true];
+        DB::table('scheduling.subject_revisions')->insert(['subject_id' => $legacy['id'], 'effective_order' => 2026 * 3 + 1,
+            'definition' => json_encode($legacy, JSON_THROW_ON_ERROR)]);
+        $subject = ['id' => 'custom-subject:new', 'name' => 'New Subject', 'code' => 'NEW 101', 'units' => 3, 'labMinutes' => 180];
+
+        $this->signIn();
+        $response = $this->postJson($this->termUrl.'/commands', ['action' => 'subject', 'expectedRevision' => 4, 'input' => $subject]);
+        $response->assertOk();
+        $stored = DB::table('scheduling.subject_revisions')->where('subject_id', $subject['id'])->value('definition');
+        $this->assertTrue(json_decode($stored, true, flags: JSON_THROW_ON_ERROR)['external'] ?? false);
+
+        $catalog = $this->getJson($this->termUrl.'/editor')->assertOk()->json('catalog.references');
+        $definitions = array_column($catalog, null, 'id');
+        foreach ([$legacy['id'], $subject['id'], $subject['id'].':lab'] as $id) {
+            $this->assertTrue($definitions[$id]['external'] ?? false);
+        }
+        $this->assertArrayHasKey('curriculum:it51', $definitions);
+        $this->assertFalse($definitions['curriculum:it51']['external'] ?? false);
     }
 
     private function signIn(string $email = 'registrar1@cisc.schedflow'): void

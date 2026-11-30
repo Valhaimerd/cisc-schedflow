@@ -17,7 +17,13 @@ The original demo screens were removed after review. The workflow and examples a
 
 ## Phase 3 — Public and faculty viewing
 
+The registrar’s **Review and publish** dialog now shows release readiness, server blockers, public additions and removals, before-and-after booking comparisons, and unplaced cards that stay private. Desktop and supported tablet review covered validation after a rejected publish, a refreshed stale revision, and the separate clear-edits confirmation. [Registrar review and approval](stage1/LOCAL-WORKSPACE.md#registrar-review-and-approval)
+
 The [shared prototype schedule data plan](superpowers/plans/2026-11-29-shared-prototype-schedule-data.md) is implemented. First semester, AY 2026–2027 uses one fictional set of class and assessment cards, placements, load targets, and assessment requests. Weekly schedule and Schedule Builder share placements. Faculty requirements use the same cards as their respective builder lists.
+
+The [workspace responsiveness pass](superpowers/plans/2026-11-30-workspace-responsiveness.md) shares the two published modes in one term read and keeps the registrar draft separate. In the same initial-load and three-switch scenario, timetable reads fell from four to one. The bundled response was 350 bytes in the two-entry fixture, and warm switches took 44–58 ms from the scripted click to the expected row in that run. Held-response checks exercise disabled navigation, cross-term responses, same-version probes, retained data during refresh failures, and retry. The loading states were reviewed at 1440 × 900 and 940 × 768, and on a phone in portrait and landscape.
+
+The focused workspace-loading and registrar browser suites passed 22 checks with 12 viewport-specific skips. The PHP suite passed 17 tests. Lint, the Node test, and the build passed. The wider browser run reported failures in legacy sample timetable assertions and some dialog checks. The registrar dialog cases passed in the focused run against the rebuilt assets.
 
 The [multi-program Class Builder plan](superpowers/plans/2026-11-29-multi-program-class-builder.md) is implemented in the in-memory preview. The catalog includes 114 BSIT and 17 CISC service rows. Both card builders use term-scoped offerings, and linked labs inherit the parent subject’s eligibility. Retirement keeps saved records. Class and assessment placements check shared resources, with dated class suspensions, and manual finalization blocks unplaced required labs. Catalog entries with unresolved evidence, including the ROTC I booking code and unconfirmed track assignments, remain references.
 
@@ -40,6 +46,10 @@ Loaded Faculty Cards and Built Assessment Card use **Custom cards** for the stat
 Faculty Loading Cards and Assessment Card Builder show green **BSIT** cards and blue **Other** cards in the Subject and Section catalogs. The browser checks verified the rendered colors with both source filters. The local preview was inspected at 1440 × 900 and 940 × 900 with touch emulation.
 
 For split cards, **Locate** is a dropdown in the built-card footer. Choosing a placed part opens and focuses its booking. The focused browser checks covered separate rooms, repeat selection, and the single-placement assessment button. The local preview also verified keyboard selection and same-row alignment.
+
+The workspace login opens a centered dialog with the SchedFlow wordmark and CISC ground-floor plan beside the form. On phones the artwork fits into a compact header. Browser review covered desktop, tablet, and phone layouts in portrait and landscape, along with password visibility, pending and rejected submissions, guest preview dismissal, and focus restoration. The browser suite also exercised the registrar sign-in and sign-out flow with fixture responses.
+
+The updated SchedFlow wordmark appears in the login dialog, and the matching symbol precedes **Log in** on the map and in the dialog heading. The local preview was checked at 1440, 390, and 320 pixels wide.
 
 Class Builder now saves valid section edits on dismissal. Its subject editor records a name, code, units, and an optional lab for exactly 3 units. New subjects are available to both card builders for active sections. The browser checks cover mixed instructor assignments for custom classes, assessment authoring, retained curriculum eligibility, and protection for sections with bookings. The simplified form and dismissal were reviewed in the Docker preview at 1440 × 900 and 940 × 820.
 
@@ -154,7 +164,11 @@ Class Schedule and Reserved Schedule use one **Schedule Builder** button. It ope
 
 Loaded Faculty Cards and Built Assessment Card show placement status on their tiles and filter by status. Built Assessment Card keeps subject search and uses the filter row for Section, Proctor, Type, and status. [Workspace UI notes](WORKSPACE-UI.md#editor-preview)
 
-Class Schedule and Reserved Schedule share compact catalog rows and a built-card grid with a fixed status row. Catalog cards show details beside the builder after a one-second hover. Double-click adds the card, and a white background with a dashed outline marks its presence in the draft. Reviewed both builders at 1920 px with a mouse and at 900 px with touch. [Workspace UI notes](WORKSPACE-UI.md#editor-preview)
+Class Schedule and Reserved Schedule share compact title-only catalog rows and a built-card grid with a fixed status row. A 600 ms hover displays details beside each panel, including the loaded and built cards on the right. Double-click adds a catalog card, and a white background with a dashed outline marks its presence in the draft. Reviewed both builders at 1920 px with a mouse and at 900 px with touch. [Workspace UI notes](WORKSPACE-UI.md#editor-preview)
+
+Reviewed the rounded dropdowns in the term controls, card filters, Schedule Builder, and Class Builder. Browser checks covered keyboard selection and Escape in the desktop panels, and floor selection on a touch viewport.
+
+The right-side tiles are square. They show the title at 14 px and the subject code, duration, and placement status at 13 px. The faculty member or proctor, section, and venue appear in the floating preview.
 
 Both builder forms now use the assessment card’s field spacing and sizing. On narrow panels, fields stack and scroll above the action row. Reviewed both forms, typed class settings, and one to three lab groups at 1920, 1024, and 900 px. [Workspace UI notes](WORKSPACE-UI.md#editor-preview)
 

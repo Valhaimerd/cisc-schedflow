@@ -1,5 +1,6 @@
 export const semesterLabels = { 1: "First semester", 2: "Second semester", 3: "Midyear" } as const;
 export type PreviewTerm = { year: number; semester: keyof typeof semesterLabels };
+export type TermDateBounds = { startsOn: string; endsOn: string };
 
 const campusCalendar = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", year: "numeric", month: "numeric" });
 const cutoffDate = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", dateStyle: "long" });
@@ -30,7 +31,13 @@ export function termOrder({ year, semester }: PreviewTerm) {
   return year * 3 + semester;
 }
 
-export function isDateInTerm(date: string, term: number, bounds?: { startsOn: string; endsOn: string }) {
+export function termDateBounds({ year, semester }: PreviewTerm): TermDateBounds {
+  if (semester === 1) return { startsOn: `${year}-08-01`, endsOn: `${year}-12-31` };
+  if (semester === 2) return { startsOn: `${year + 1}-01-01`, endsOn: `${year + 1}-05-31` };
+  return { startsOn: `${year + 1}-06-01`, endsOn: `${year + 1}-07-31` };
+}
+
+export function isDateInTerm(date: string, term: number, bounds?: TermDateBounds) {
   const timestamp = Date.parse(date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(timestamp)
     || new Date(timestamp).toISOString().slice(0, 10) !== date) return false;

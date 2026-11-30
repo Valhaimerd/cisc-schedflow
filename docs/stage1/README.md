@@ -1,6 +1,6 @@
 # Stage 1 — Production scheduling
 
-**Status** The database-backed workspace is available behind a local feature flag. It includes the term horizon, live editor saves, registrar approval, and the public release reader. Production data and the hosted pilot are pending. [Local workspace](LOCAL-WORKSPACE.md)
+**Status** The local app runs against Supabase Development with the term horizon, persistent class and assessment scheduling, in-app registrar review and publication, and the public release reader. Production data and deployment are pending. [Local workspace](LOCAL-WORKSPACE.md)
 
 ## Proposal
 
@@ -35,7 +35,7 @@ Both **Faculty requirements** panels remain clearly labeled demonstrations until
 
 | Decision | Proposed Stage 1 treatment |
 | --- | --- |
-| Who releases a schedule | The user approved `registrar1@cisc.schedflow` as the release approver. The authenticated release endpoint approves the exact working revision. **Finalize** closes term editing. |
+| Who releases a schedule | The user approved `registrar1@cisc.schedflow` as the release approver. **Publish** opens the review and confirms the exact working revision. **Finalize** closes term editing. |
 | What the public sees | Subject or event title, section or group, venue, and time. Confirm any additional fields such as instructor names before exposing them. |
 | Which data goes live | Confirm the campus calendar, the predefined curriculum and section defaults, any semester exceptions, the named faculty and proctors, venue aliases, and the source and coverage of external commitments. |
 | How legacy data is retired | All 33 legacy bookings are archived and the restore and cleanup rehearsal passed. Confirm the target environment before clearing the deprecated tables. Start Stage 1 with a clean schedule, as agreed. [Archive and rehearsal evidence](CODE-AND-DATABASE-AUDIT.md#tools-and-evidence) |
