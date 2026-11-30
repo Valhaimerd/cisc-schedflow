@@ -33,8 +33,6 @@ async function changeSession() {
     busy.value = false;
   }
 }
-
-defineExpose({ openLogin });
 </script>
 
 <template>

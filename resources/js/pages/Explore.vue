@@ -83,7 +83,7 @@ const calendarMonth = shallowRef(campusMonth());
 const liveCalendar = shallowRef<LiveTerms>();
 const liveDraft = shallowRef<EditorTerm>();
 const registrar = shallowRef(false);
-const workspaceInfo = useTemplateRef<InstanceType<typeof WorkspaceInfo>>("workspaceInfo");
+const canSwitchMode = computed(() => editorAvailable.value && (!props.liveScheduling || registrar.value));
 const csrf = shallowRef(String(usePage().props.csrfToken ?? ""));
 const saving = shallowRef(false);
 const editorIssue = shallowRef("");
@@ -207,6 +207,12 @@ watch(availableTerms, (terms) => {
   if (!terms.some((term) => termOrder(term) === selectedTermOrder.value)) selectedTerm.value = currentTerm.value;
 });
 
+watch(registrar, (authorized) => {
+  if (authorized) return;
+  liveDraft.value = undefined;
+  if (editorMode.value) setEditorMode(false);
+});
+
 function refreshCalendar() {
   const updated = campusMonth();
   if (props.liveScheduling && updated !== calendarMonth.value) void refreshLiveCalendar();
@@ -291,12 +297,8 @@ async function commitLive(action: string, input: unknown): Promise<string> {
 async function sessionChanged(authorized: boolean, token: string) {
   csrf.value = token;
   registrar.value = authorized;
-  if (!authorized) {
-    liveDraft.value = undefined;
-    setEditorMode(false);
-  }
   await refreshLiveCalendar();
-  if (authorized && editorAvailable.value) setEditorMode(true);
+  if (authorized) setEditorMode(true);
 }
 
 function canWriteTerm() {
@@ -411,11 +413,7 @@ function selectFloor(event: Event) {
 }
 
 function setEditorMode(enabled: boolean) {
-  if (enabled && !editorAvailable.value) return;
-  if (enabled && props.liveScheduling && !registrar.value) {
-    workspaceInfo.value?.openLogin();
-    return;
-  }
+  if (enabled && !canSwitchMode.value) return;
   editorMode.value = enabled;
   if (!enabled) {
     classBuilderOpen.value = false;
@@ -751,7 +749,7 @@ function clearRoomFromMap() {
           </button>
         </div>
         <div class="editor-floor-controls">
-          <div v-if="editorAvailable" class="editor-mode-control">
+          <div v-if="canSwitchMode" class="editor-mode-control">
             <button
               class="editor-switch"
               type="button"
@@ -924,7 +922,7 @@ function clearRoomFromMap() {
     />
 
     <div class="canvas-footer">
-      <WorkspaceInfo ref="workspaceInfo" :live="liveScheduling" :registrar="registrar" :csrf="csrf" @session="sessionChanged" />
+      <WorkspaceInfo :live="liveScheduling" :registrar="registrar" :csrf="csrf" @session="sessionChanged" />
       <p v-if="editorIssue && editorMode" class="workspace-save-status" role="alert">{{ editorIssue }}</p>
       <div v-if="editorMode" class="editor-footer-actions">
         <button

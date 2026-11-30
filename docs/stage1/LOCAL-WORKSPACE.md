@@ -2,6 +2,8 @@
 
 Stage 1 uses the existing map and scheduling panels. The workspace reads and writes PostgreSQL through Laravel when `SCHEDFLOW_SCHEDULING_ENABLED=true`. The default `false` keeps the prototype available. Faculty requirements remain a prototype in both modes.
 
+In the live workspace, the **View Mode / Editor Mode** switch is available to the signed-in registrar on supported screen sizes. Other visitors can open the map and published timetable directly. The registrar signs in through **Log in**.
+
 ## Local setup
 
 1. Point Laravel's PostgreSQL connection to an isolated local database. Use the runtime built from the project Dockerfile if the local PHP installation lacks `pdo_pgsql`. Apply the reviewed files in `supabase/migrations/` in version order using the local Supabase migration workflow. These are SQL migrations managed separately from Laravel's migration runner.
