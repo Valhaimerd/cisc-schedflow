@@ -1,0 +1,109 @@
+.requirements-heading p,
+.faculty-requirement-card :is(h3, p, ul, dl, dd) {
+  margin: 0;
+}
+
+.requirements-heading p,
+.faculty-requirement-card header p,
+.requirements-checklist small,
+.faculty-preferences dt {
+  color: #52665a;
+  font-size: 12px;
+}
+
+.faculty-requirement-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f7f9f5;
+}
+
+.faculty-requirement-card + .faculty-requirement-card {
+  margin-top: 8px;
+}
+
+.faculty-requirement-card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.faculty-requirement-card h3 {
+  font-size: 15px;
+}
+
+.load-status,
+.check-mark {
+  border-radius: 5px;
+  font-weight: 800;
+}
+
+.load-status {
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.check-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+}
+
+.satisfied {
+  background: #e1efe2;
+  color: #1b5338;
+}
+
+.lacking {
+  background: #faedcd;
+  color: #68460b;
+}
+
+.exceeding {
+  background: #f9e5e0;
+  color: #8d3027;
+}
+
+.requirements-checklist {
+  padding: 8px 0 0;
+  list-style: none;
+}
+
+.requirements-checklist li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+.check-metric,
+.check-result {
+  display: grid;
+  font-size: 13px;
+}
+
+.check-metric span {
+  font-weight: 700;
+}
+
+.check-result {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.faculty-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.faculty-preferences dd {
+  font-size: 12px;
+  font-weight: 700;
+}

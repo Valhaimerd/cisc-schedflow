@@ -1,0 +1,102 @@
+.external-workspace > .editor-pane {
+  display: flex;
+  flex-direction: column;
+}
+
+.external-assessment-sidebar {
+  display: contents;
+}
+
+.external-class-sidebar {
+  display: grid;
+  min-width: 0;
+}
+
+.external-directory h2 {
+  margin: 0;
+  font-size: clamp(16px, 2vw, 18px);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+
+.external-entry-filters {
+  display: grid;
+  grid-template-columns: minmax(76px, auto) minmax(0, 1fr);
+  gap: 6px;
+}
+
+.external-editor .external-entry-filters :is(select, input) {
+  padding-inline: 6px;
+}
+
+@media (max-width: 1050px) and (pointer: fine) {
+  .external-editor .external-entry-filters :is(select, input) {
+    font-size: 12px;
+  }
+}
+
+.external-entry-list button {
+  display: grid;
+  gap: 1px;
+  overflow-wrap: anywhere;
+}
+
+.external-entry-list button span {
+  color: #52665a;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.external-library.editor-details {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.external-library > .card-library {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+}
+
+.external-booking-details {
+  max-height: 53%;
+  overflow: auto;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.external-booking-details h4,
+.external-buttons {
+  margin-top: 8px;
+}
+
+.external-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.external-buttons button:not(.schedule-block) {
+  min-height: 34px;
+}
+
+.external-conflicts {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 8px 8px 8px 25px;
+  border-radius: 7px;
+  background: #fff2ce;
+  color: #593c13;
+  font-size: 12px;
+}
+
+.external-library .external-feedback:not(:empty) {
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  font-weight: 700;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

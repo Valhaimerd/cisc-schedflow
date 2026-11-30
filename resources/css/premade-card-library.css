@@ -1,0 +1,213 @@
+.card-library {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.card-library :is(h3, h4, p) {
+  margin: 0;
+}
+
+.card-library h3 {
+  font-size: 15px;
+}
+
+.library-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  margin: -3px;
+}
+
+.library-list p {
+  color: #52665a;
+  font-size: 12px;
+}
+
+.card-library :is(button, input, select) {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.card-library button {
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.card-library button:hover:where(:enabled) {
+  background: #eef3e9;
+}
+
+.card-library button:disabled {
+  color: #607268;
+  background: #f4f6f2;
+  cursor: default;
+}
+
+.card-library :is(input, select, h3, h4):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.card-library input {
+  width: 100%;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+
+.card-library-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.card-library-filters select {
+  min-width: 0;
+  padding: 5px;
+  font-size: 12px;
+}
+
+.library-list {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+
+.card-actions,
+.card-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.card-library .card-actions button {
+  padding: 5px 3px;
+  font-size: 11px;
+}
+
+.library-card {
+  display: grid;
+  min-width: 0;
+}
+
+.library-card.external-source {
+  --card-ink: var(--source-blue-ink);
+  --card-meta: var(--source-blue-text);
+  --card-surface: var(--source-blue-surface);
+  --card-hover: var(--source-blue-hover);
+  --card-selected: var(--source-blue-selected);
+  --card-placed: var(--source-blue-placed);
+  --card-border: var(--source-blue-line);
+  --card-accent: var(--source-blue-accent);
+  color: var(--card-ink);
+}
+
+.card-segments,
+.card-content {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.card-library .card-segments button {
+  padding: 0;
+  border-color: var(--card-border, var(--line));
+  background: var(--card-surface, #f7f9f5);
+}
+
+.card-library .card-segments button[draggable="true"] {
+  cursor: grab;
+}
+
+.card-library .card-segments.is-split button {
+  border-color: var(--card-border, #c7d7c7);
+  background: var(--card-surface, #f2f6ef);
+}
+
+.card-library .card-segments button:hover {
+  background: var(--card-hover, #eaf1e6);
+}
+
+.card-content {
+  display: grid;
+  gap: 4px;
+  padding: 8px 11px;
+  font-size: 12px;
+  font-weight: 750;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.library-card strong {
+  font-size: 13px;
+}
+
+.card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  color: var(--card-meta, #52665a);
+  font-size: 11px;
+}
+
+.card-library .card-segments button[aria-pressed="true"] {
+  border-color: var(--card-accent, #7fa88b);
+  background: var(--card-selected, #e8f1e6);
+}
+
+.card-library .card-segments button.is-placed {
+  border-color: var(--card-accent, var(--placed-card-border));
+  border-style: dashed;
+  background: var(--card-placed, var(--placed-card-surface));
+}
+
+.card-library .card-segments button.is-placed[aria-pressed="true"] {
+  border-color: var(--card-ink, var(--ink));
+  background: var(--card-selected, #e3ebe3);
+}
+
+.card-placement-label {
+  color: var(--card-meta, #4c5b50);
+  font-size: 11px;
+}
+
+.create-card {
+  display: grid;
+  gap: 8px;
+}
+
+.create-card label {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+@media (pointer: coarse) {
+  .card-library input {
+    font-size: 16px;
+  }
+}

@@ -1,0 +1,138 @@
+<script setup lang="ts">
+import { nextTick, shallowRef, useTemplateRef } from "vue";
+import WorkspaceNavIcon from "./WorkspaceNavIcon.vue";
+import type { RequiredLabPlacementIssue } from "./card-placement";
+
+const props = defineProps<{
+  termLabel: string; cutoffLabel: string; closed: boolean; canLockEarly: boolean;
+  labIssues: RequiredLabPlacementIssue[]; lock: () => boolean | Promise<boolean>;
+}>();
+const dialog = useTemplateRef<HTMLDialogElement>("dialog");
+const status = useTemplateRef<HTMLElement>("status");
+const acknowledged = shallowRef(false);
+
+function openWarning() {
+  acknowledged.value = false;
+  dialog.value?.showModal();
+}
+
+async function confirmLock() {
+  if (!props.canLockEarly || !acknowledged.value || props.closed || props.labIssues.length || !(await props.lock())) return;
+  dialog.value?.close();
+  await nextTick();
+  status.value?.focus();
+}
+</script>
+
+<template>
+  <span v-if="closed" ref="status" class="overlay-toggle term-finalize term-locked" tabindex="-1">
+    <WorkspaceNavIcon name="finalize" />
+    Term finalized
+  </span>
+  <button v-else type="button" class="overlay-toggle term-finalize" aria-haspopup="dialog" @click="openWarning">
+    <WorkspaceNavIcon name="finalize" />
+    Finalize
+  </button>
+  <dialog ref="dialog" class="term-lock-dialog" aria-labelledby="term-lock-heading" aria-describedby="term-lock-warning">
+    <form @submit.prevent="confirmLock">
+      <h2 id="term-lock-heading">Finalize academic term</h2>
+      <p>{{ termLabel }} becomes read-only after {{ cutoffLabel }}.</p>
+      <p id="term-lock-warning" v-if="closed">This term is already finalized.</p>
+      <p id="term-lock-warning" v-else-if="canLockEarly">Finalizing makes this term’s cards and schedules read-only for everyone. Any unplaced cards will remain unplaced. You cannot undo this during the current preview session.</p>
+      <p id="term-lock-warning" v-else>Early finalization is available during the term’s final month.</p>
+      <p v-if="labIssues.length && !closed">Required lab time is unplaced. Place every required lab before finalizing.</p>
+      <ul v-if="labIssues.length && !closed" class="term-lab-blockers">
+        <li v-for="({ course, section, group, parts }, index) in labIssues" :key="index">
+          {{ course }} · {{ section }} · {{ group }}<span v-if="parts.length"> · Unplaced {{ parts.length === 1 ? 'part' : 'parts' }} {{ parts.join(', ') }}</span>
+        </li>
+      </ul>
+      <label v-if="canLockEarly && !closed" class="term-lock-confirmation">
+        <input v-model="acknowledged" type="checkbox" required />
+        I understand that this term will become read-only.
+      </label>
+      <div class="term-lock-actions">
+        <button type="button" class="overlay-toggle" autofocus @click="dialog?.close()">
+          <WorkspaceNavIcon name="close" />
+          Cancel
+        </button>
+        <button type="submit" class="overlay-toggle term-lock-confirm" :disabled="!canLockEarly || !acknowledged || closed || !!labIssues.length">
+          <WorkspaceNavIcon name="finalize" />
+          Finalize
+        </button>
+      </div>
+    </form>
+  </dialog>
+</template>
+
+<style scoped>
+.term-finalize {
+  min-height: 44px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.term-finalize:hover,
+.term-locked {
+  background: #eef3e9;
+}
+
+.term-locked {
+  cursor: default;
+}
+
+.term-lock-dialog {
+  width: min(430px, calc(100% - 32px));
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: #fff;
+  pointer-events: auto;
+}
+
+.term-lock-dialog::backdrop {
+  background: #0d241bb0;
+  backdrop-filter: blur(5px);
+}
+
+.term-lock-dialog form {
+  display: grid;
+  gap: 12px;
+}
+
+.term-lock-dialog :is(h2, p) {
+  margin: 0;
+}
+
+.term-lock-dialog h2 {
+  font-size: 18px;
+}
+
+.term-lock-confirmation,
+.term-lock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.term-lock-actions {
+  justify-content: flex-end;
+}
+
+.term-lock-actions .overlay-toggle {
+  min-height: 44px;
+}
+
+.term-lock-confirm:enabled {
+  color: #fff;
+  background: var(--ink);
+}
+
+.term-lock-confirm:disabled {
+  color: #52665a;
+  background: #f2f5ee;
+  cursor: default;
+}
+</style>

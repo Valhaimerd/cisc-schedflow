@@ -1,14 +1,13 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
-import reactHooks from "eslint-plugin-react-hooks";
+import vue from "eslint-plugin-vue";
 import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["vendor/**", "node_modules/**", "public/**", "storage/**", "bootstrap/cache/**", ".next/**"] },
+  { ignores: ["vendor/**", "node_modules/**", "public/**", "storage/**", "bootstrap/cache/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  ...vue.configs["flat/essential"],
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
-  { files: ["resources/**/*.tsx"], plugins: { "react-hooks": reactHooks }, rules: {
-    "react-hooks/rules-of-hooks": "error", "react-hooks/exhaustive-deps": "warn",
-  } },
+  { files: ["**/*.vue"], languageOptions: { parserOptions: { parser: tseslint.parser } } },
 );

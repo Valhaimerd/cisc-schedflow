@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="370" viewBox="0 0 1080 370" role="img" aria-labelledby="title description">
+  <title id="title">CISC SchedFlow architecture</title>
+  <desc id="description">React and Inertia make same-origin requests to Laravel. Laravel connects to hosted Supabase Auth and PostgreSQL through HTTPS.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 7 4 0 8Z" fill="#4b675c"/>
+    </marker>
+  </defs>
+  <style>
+    text { font-family: 'Segoe UI', Arial, sans-serif; fill: #133b2b; }
+    .title { font-size: 28px; font-weight: 700; }
+    .label { font-size: 20px; font-weight: 650; }
+    .detail { font-size: 15px; fill: #40594e; }
+    .small { font-size: 13px; fill: #40594e; }
+    .node { fill: #fff; stroke: #9eb3a7; stroke-width: 1.5; }
+    .edge { fill: none; stroke: #4b675c; stroke-width: 2; marker-end: url(#arrow); }
+  </style>
+  <rect width="1080" height="370" fill="#f5f8f2"/>
+  <text x="32" y="55" class="title">CISC SchedFlow architecture</text>
+
+  <rect x="32" y="168" width="208" height="100" rx="12" class="node"/>
+  <text x="52" y="203" class="label">Browser</text>
+  <text x="52" y="231" class="detail">React and Inertia</text>
+  <text x="52" y="252" class="small">Map, schedules, and forms</text>
+
+  <path d="M240 218H337" class="edge"/>
+  <text x="289" y="205" text-anchor="middle" class="small">Same-origin</text>
+
+  <rect x="340" y="168" width="236" height="100" rx="12" fill="#fff7da" stroke="#b49636" stroke-width="1.5"/>
+  <text x="360" y="203" class="label">Laravel</text>
+  <text x="360" y="231" class="detail">Routes and action validation</text>
+  <text x="360" y="252" class="small">Encrypted server sessions</text>
+
+  <path d="M576 218H690" class="edge"/>
+  <text x="633" y="205" text-anchor="middle" class="small">HTTPS</text>
+  <text x="633" y="239" text-anchor="middle" class="small">User JWT</text>
+
+  <rect x="693" y="90" width="355" height="255" rx="14" fill="#e6efe5" stroke="#7d9c8a" stroke-width="1.5"/>
+  <text x="716" y="126" class="label">Hosted Supabase</text>
+  <rect x="716" y="145" width="146" height="71" rx="9" class="node"/>
+  <text x="730" y="173" class="label">Auth</text>
+  <text x="730" y="196" class="small">Email and password</text>
+  <rect x="877" y="145" width="148" height="71" rx="9" class="node"/>
+  <text x="891" y="173" class="label">Data API</text>
+  <text x="891" y="196" class="small">PostgREST and RPCs</text>
+  <path d="M951 216V247" class="edge"/>
+  <rect x="716" y="250" width="309" height="72" rx="9" class="node"/>
+  <text x="731" y="279" class="label">PostgreSQL</text>
+  <text x="731" y="303" class="detail">Schedules, row policies, and constraints</text>
+</svg>

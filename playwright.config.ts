@@ -12,6 +12,5 @@ export default defineConfig({
     command: "php artisan serve --host=127.0.0.1 --port=8100 --no-reload",
     url: "http://127.0.0.1:8100/up",
     reuseExistingServer: false,
-    env: { SUPABASE_URL: "", SUPABASE_PUBLISHABLE_KEY: "", NEXT_PUBLIC_SUPABASE_URL: "", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "" },
   },
 });

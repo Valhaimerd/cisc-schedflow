@@ -1,0 +1,399 @@
+.room-editor {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+}
+
+.editor-calendar header p {
+  margin: 0;
+  color: #52665a;
+  font-size: 12px;
+}
+
+.editor-calendar h3 {
+  margin: 1px 0 0;
+  font-size: clamp(18px, 2vw, 26px);
+  line-height: 1.2;
+  letter-spacing: -.03em;
+}
+
+.room-editor button:not(.schedule-block),
+.room-editor :is(input, select) {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+.room-editor button:not(.schedule-block) {
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.room-editor button:not(.schedule-block):hover:where(:enabled) {
+  background: #eef3e9;
+}
+
+.room-editor button:disabled {
+  color: #607268;
+  background: #f4f6f2;
+  cursor: default;
+}
+
+.room-editor :is(input, select, h3, h4):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.room-editor :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+
+.editor-navigation {
+  display: none;
+}
+
+.editor-workspace {
+  display: grid;
+  grid-template-columns: clamp(190px, 18vw, 255px) minmax(0, 1fr) clamp(205px, 19vw, 280px);
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+}
+
+.editor-cards {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-cards-with-directory {
+  grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+
+.editor-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.editor-pane h3:not(.editor-timetable-title),
+.editor-pane h4,
+.editor-pane p {
+  margin: 0;
+}
+
+.editor-pane h3:not(.editor-timetable-title) {
+  font-size: 15px;
+}
+
+.room-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+}
+
+.room-picker-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(104px, 1fr);
+  gap: 6px;
+}
+
+.room-editor .room-picker-filters :is(input, select) {
+  padding-inline: 6px;
+}
+
+.room-results {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+  margin: -3px;
+}
+
+.room-results.room-group {
+  align-content: start;
+}
+
+.room-editor button[aria-pressed="true"]:not(.schedule-block) {
+  border-color: #7fa88b;
+  background: #e8f1e6;
+}
+
+.editor-calendar {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.editor-calendar header {
+  container-type: inline-size;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--line);
+}
+
+.editor-context-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.editor-context-row:has(> .exam-week-controls) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+}
+
+.editor-context-row > .exam-week-controls {
+  grid-column: 2;
+  justify-self: center;
+}
+
+.editor-context-row > .schedule-locks {
+  justify-self: end;
+}
+
+@container (max-width: 640px) {
+  .editor-context-row:has(> .exam-week-controls):has(> .schedule-locks) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .editor-context-row:has(> .schedule-locks) > .exam-week-controls {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+}
+
+.editor-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 4px;
+}
+
+.editor-title-row .editor-timetable-title {
+  flex: 1 1 11rem;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.editor-title-row .scope-switch {
+  margin-inline-start: auto;
+}
+
+.room-editor select {
+  padding-inline-end: 4px;
+}
+
+.editor-calendar .editor-empty {
+  margin-top: 5px;
+}
+
+.editor-calendar :deep(.week-scroll) {
+  flex: 1;
+}
+
+.editor-sidebar {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+}
+
+.room-group {
+  display: grid;
+  gap: 4px;
+}
+
+.room-group + .room-group {
+  margin-top: 9px;
+}
+
+.room-group h4 {
+  color: #52665a;
+  font-size: 11px;
+}
+
+.room-group button {
+  text-align: left;
+}
+
+.editor-details {
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+
+.editor-details > h3 {
+  padding-bottom: 8px;
+}
+
+.editor-details h4 {
+  font-size: 13px;
+}
+
+.editor-details p,
+.room-results p {
+  color: #52665a;
+  font-size: 12px;
+}
+
+.editor-details dl {
+  margin: 9px 0 12px;
+}
+
+.editor-details dl div {
+  display: grid;
+  grid-template-columns: 65px 1fr;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+  padding: 5px 0;
+  font-size: 12px;
+}
+
+.editor-details dt {
+  color: #52665a;
+}
+
+.editor-details dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.room-editor .detail-timetable-link:not(.schedule-block) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.placements {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.placements li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-inline-start: 2px solid #80aa8e;
+  background: #f2f6ef;
+  font-size: 11px;
+}
+
+.placements li > div {
+  display: grid;
+}
+
+.room-editor .placements button {
+  min-height: 34px;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.room-editor .placement-error {
+  color: #8d3027;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.room-editor .placement-error:not(:empty) {
+  margin-top: 6px;
+}
+
+.room-editor .show-conflict {
+  min-height: 36px;
+  margin-top: 6px;
+}
+
+.editor-details .placement-hint {
+  margin-top: 8px;
+}
+
+.editor-overlap {
+  display: grid;
+  margin-top: 4px;
+  color: #674508;
+}
+
+@media (pointer: coarse) {
+  .room-editor :is(input, select) {
+    font-size: 16px;
+  }
+
+  .room-editor :is(.placements button, .show-conflict) {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 900px) {
+  .room-editor:not(.external-editor) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .editor-navigation {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 8px 56px 0 8px;
+  }
+
+  .editor-navigation button:not(.schedule-block) {
+    padding-inline: 3px;
+    font-size: 11px;
+  }
+
+  .editor-workspace {
+    padding: 8px;
+  }
+
+  .editor-workspace:not(.external-workspace) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .editor-workspace:not(.external-workspace) .editor-sidebar {
+    display: contents;
+  }
+
+  .editor-workspace:not(.external-workspace) :is(.editor-cards, .editor-sidebar > .editor-pane) {
+    grid-row: 2;
+  }
+
+  .editor-workspace:not(.external-workspace) :is(.editor-cards, .editor-sidebar > .editor-pane):not(.compact-active),
+  .editor-workspace:not(.external-workspace) .editor-calendar:not(.compact-active) > :deep(.week-scroll) {
+    display: none;
+  }
+
+  .editor-workspace:not(.external-workspace) .editor-calendar {
+    grid-row: 1;
+  }
+
+  .editor-workspace:not(.external-workspace) .editor-calendar.compact-active {
+    grid-row: 1 / -1;
+  }
+}

@@ -1,144 +1,92 @@
 # CISC SchedFlow
 
-A classroom and room scheduling system with an interactive 2D building map and role-based access for registrars and instructors.
+CISC SchedFlow serves a public, interactive map of the two-floor CISC building at Central Mindanao University. The [system plan](docs/PRODUCT.md) explains how the workspace supports weekly class schedules and dated assessments.
 
-**Live URL:** To be provided; no Laravel production deployment has been verified.
-
-**API docs:** To be provided; `/api/docs` and a versioned external API are not implemented. The current internal action contract is documented in [Laravel migration notes](docs/LARAVEL-MIGRATION.md#internal-action-contract).
-
-**Team:** SchedFlow
-
-**Section:** BSIT 4C
-
-**Adviser/Instructor:** MR. BUNTOD, RINANTE
+- **Live URL** · Pending verified production deployment
+- **Website routes** · [Architecture](docs/ARCHITECTURE.md#website-routes)
+- **Team** · SchedFlow, BSIT 4C
+- **Adviser/Instructor** · MR. BUNTOD, RINANTE
 
 | Team member | Project role |
 | --- | --- |
 | Magdaraog, Emmanuel B. | Backend Developer |
 | Oinal, Baby Lyn A. | Frontend Developer |
 
-This README follows the required project-submission structure. Replace outstanding details with confirmed information before submission. The implementation partially satisfies the original PDF proposal; see the [audit](docs/PDF-IMPLEMENTATION-AUDIT.md) and [implementation checklist](docs/PDF-IMPLEMENTATION-CHECKLIST.md).
+## Map baseline
 
-## Features (by role)
+Explore both floors, highlight rooms, pan, zoom, and fit the building in view. The floor plans are illustrative. See the [delivery backlog](docs/TASKS.md).
 
-| Role | Available features |
-| --- | --- |
-| **Public visitor** | View published daily schedules and room details; search rooms/subjects; switch floors; pan, zoom and select rooms on the map. |
-| **Registrar** | Sign in; choose approved subjects, sections and existing instructors; create/edit classes and department activities; save drafts; publish/unpublish schedules; review/retry instructor notices when configured. |
-| **Instructor** | Sign in; view their own allocations, including permitted drafts, and published schedules; manage personal display name, password and optional MFA. |
-| **Administrator — setup support** | Configure terms and sections, link confirmed instructor accounts, and activate/deactivate instructor profiles. Scheduling also requires an explicit registrar role. |
+## Architecture
 
-Registrars and instructors share the email/password sign-in form at `/explore?signin=1`. Account roles are verified on the server; users cannot assign themselves permissions. The welcome-page sign-in link opens this form over the map. If authentication is unconfigured, the form stays visible, explains the limitation and disables submission.
-
-Current scheduling checks reject published room/instructor overlaps, excess normal room capacity and invalid academic allocations. Weekly creation expands into at most 150 dated bookings; edits affect one occurrence. Conference Room is selectable and uses a **provisional maximum of 25 people**, pending capacity confirmation.
-
-The PWA provides a manifest, icons and a static offline fallback. Private schedule data and offline writes are not cached. Optional SMS sending requires server configuration and recipient consent; provider acceptance does not confirm delivery.
-
-**Still planned:** full weekly calendars, dedicated room-use request and examination workflows/templates, exam-specific capacities, CSV/PDF exchange, OCR, automated assignment, approval/version history, RAG/assistant inquiries, external integration APIs and application audit logging. Registrar interviews must confirm the remaining parameters and official templates. Room boundaries, equipment and capacities still need authoritative verification.
-
-## Architecture (diagram image)
-
-![CISC SchedFlow architecture: React and Inertia communicate with Laravel; Laravel accesses Supabase using user JWTs and optionally sends messages through HaturikoSMS.](docs/images/architecture.png)
-
-[Editable diagram source](docs/images/architecture.svg) · [Architecture details](docs/ARCHITECTURE.md)
-
-- The browser runs the React/Inertia interface and submits same-origin, CSRF-protected requests to Laravel.
-- Laravel handles routes, validation, role/MFA verification and encrypted server-side sessions. Supabase access/refresh tokens stay on the server.
-- Laravel accesses Supabase Auth, PostgreSQL/PostgREST and existing RPCs with the signed-in user's JWT. Row-level security and database conflict constraints remain authoritative.
-- HaturikoSMS handles configured account-verification messages and schedule-change notices.
-- Vite builds frontend assets. Sessions/cache use Laravel file storage locally; a suitable shared driver is needed for multiple application instances.
-
-Scheduling schema history remains in `supabase/migrations/`. The Laravel conversion preserves the Supabase database and existing accounts; `php artisan migrate` is not the installer for this scheduling schema.
-
-## Tech stack
-
-| Layer | Technology |
-| --- | --- |
-| Backend | Laravel 13, PHP 8.4+, Composer 2 |
-| Frontend | React 19.3.0, Inertia 3, TypeScript, CSS |
-| Assets and development | Vite 8, Node.js 24, npm |
-| Database and authentication | Supabase PostgreSQL, Auth, RLS and RPCs |
-| Building map | Interactive SVG overlays and supplied floor-plan images |
-| Motion | Lenis; pinned GSAP/Lenis CDN scripts on the welcome page |
-| Notifications | HaturikoSMS HTTP API |
-| PWA | Web app manifest and native service worker |
-| Tests | PHPUnit/Laravel HTTP tests, Node tests, ESLint, Playwright |
-
-Exact dependencies are recorded in [composer.json](composer.json), [package.json](package.json) and their committed lockfiles.
+Laravel serves the welcome page and building map through Inertia. Both pages use Vue 3 and TypeScript, built with Vite. Supabase provides the database foundation. [Architecture](docs/ARCHITECTURE.md)
 
 ## Run locally
 
-**Docker Compose status:** this repository does not currently contain a Dockerfile or Compose configuration. `docker compose up` is not a working startup command yet. The supported setup below uses local PHP and Node.js; containerization remains an outstanding submission requirement.
+### Docker preview
 
-Install PHP 8.4+, Composer 2, Node.js 24 and npm. PHP needs the standard Laravel extensions, including cURL, OpenSSL, mbstring, XML and fileinfo.
+With Docker Desktop running, start the app from the repository root:
 
-From the project directory in PowerShell:
+```powershell
+docker compose up --build --detach --wait
+```
+
+Open the [building map](http://127.0.0.1:8080/) or [welcome page](http://127.0.0.1:8080/welcome). The preview uses built assets and listens only on this computer. Run `docker compose stop` to stop it. Set `SCHEDFLOW_PORT` before starting if you need a different port.
+
+The container generates a temporary application key when none is set. The local preview can open the building map without Supabase credentials.
+
+### Local PHP and Node.js
+
+Install PHP 8.4+, Composer 2, Node.js 24, and npm. PHP requires Laravel's standard extensions, including cURL, OpenSSL, mbstring, XML, and fileinfo.
+
+From the repository root in PowerShell, install the dependencies:
+
+```powershell
+composer install
+npm ci
+```
+
+For first-time setup when `.env` is absent:
 
 ```powershell
 Copy-Item .env.example .env
-composer install
-npm ci
 php artisan key:generate
+```
+
+Keep the existing `.env` and application key when restarting. Start Laravel and Vite:
+
+```powershell
 composer run dev
 ```
 
-Open **[http://localhost:8000](http://localhost:8000)** for the welcome page or **[http://localhost:8000/explore](http://localhost:8000/explore)** for the map. Keep the terminal running; Ctrl+C stops the development processes. Vite's port 5173 is the asset server.
+Open the [building map](http://localhost:8000/) or [welcome page](http://localhost:8000/welcome). Ctrl+C stops both processes. If you need a separate Laravel port, run `php artisan serve --port=8001` and `npm run dev` in separate terminals, then open port 8001. Port 5173 serves Vite assets.
 
-For an existing checkout, preserve `.env` and `APP_KEY`; do not repeat the copy/key-generation steps. If port 8000 is occupied, start `php artisan serve --port=8001` and `npm run dev` in separate terminals, then open port 8001.
+### Supabase foundation
 
-Without Supabase configuration, the map uses labeled demo data. Sample bookings are dated **12 November 2026**: open `/explore?date=2026-11-12` to see them. For real accounts/data, configure `.env` and restart Laravel. The former `.env.local` is not automatically loaded.
+The map renders from checked-in floor plans and room definitions and runs without a Supabase connection. The repository keeps its [Supabase configuration](supabase/config.toml), with reset seeding disabled, and [SQL migration history](supabase/migrations/). The cleanup migration has been rehearsed on isolated PostgreSQL. Review the hosted cleanup against the [revised scheduling scope](docs/PRODUCT.md) before confirming the target, affected data, and backup. See the [database cleanup plan](docs/superpowers/plans/2026-11-27-map-only-workspace.md#4-clean-up-the-retired-supabase-setup).
 
-| Environment variable | Purpose |
-| --- | --- |
-| `APP_KEY` | Laravel encryption key generated once during initial setup |
-| `APP_URL` | Application URL; local default is `http://localhost:8000` |
-| `SUPABASE_URL` | Supabase project URL |
-| `SUPABASE_PUBLISHABLE_KEY` | Project publishable key; user JWTs retain RLS |
-| `HATURIKOSMS_API_KEY` | Server-only SMS provider key |
-| `ACCOUNT_SMS_SERVER_SECRET` | Server-only account SMS credential, requiring coordinated database setup |
-| `HATURIKOSMS_SEND_ENABLED` | Enables schedule-change sending only when `true` |
-| `SCHEDULE_PUBLIC_URL` | Public HTTPS schedule-page link used in notices |
+## Test
 
-`HATURIKOSMS_SEND_ENABLED=false` does not disable account-verification SMS. See [account settings and MFA](docs/ACCOUNT-SETTINGS.md) for secret provisioning and verification behavior. Commit only the blank/example configuration, never real credentials.
-
-Existing databases need their reviewed migration history checked before applying changes. New targets need the Supabase SQL migrations through the normal migration workflow. Instructor accounts must be confirmed in Supabase Auth, linked to profiles and explicitly assigned roles. See [academic setup](docs/ACADEMIC-SETUP.md).
-
-## Test (commands for backend, frontend, e2e)
-
-Run after installing Composer/npm dependencies and configuring a local application key.
-
-**Backend:**
-
-```powershell
-composer test
-```
-
-**Frontend lint, shared logic tests and production build:**
+With dependencies installed and a local application key configured:
 
 ```powershell
 npm run lint
 npm test
+composer test
 npm run build
 ```
 
-**End-to-end browser checks:**
+Build assets and stop Vite before running browser tests. Install Chromium once:
 
 ```powershell
 npx playwright install chromium
 npm run test:browser
 ```
 
-Build assets first and stop Vite before browser checks so they use the production bundle. Playwright starts and stops a separate demo server on port 8100 and checks desktop/mobile behavior. On Linux CI, use `npx playwright install --with-deps chromium` to install browser system dependencies.
-
-Latest sign-in verification: **25 Laravel tests, seven Node tests and ten browser checks pass**, with lint and production build passing. Laravel tests mock Supabase/SMS; browser tests use demo mode and send no SMS. These results do not verify live accounts, SMS delivery or production hosting.
-
-SQL policy tests and [the opt-in live-access script](tests/phase34-live.mjs) are separate. Run them only against a confirmed authorized test environment using documented rollback/cleanup procedures; see [development status](docs/DEVELOPMENT-STATUS.md).
+Playwright starts its own Laravel preview on port 8100 and tests desktop and mobile layouts. Linux CI hosts that need browser system libraries can use `npx playwright install --with-deps chromium`. See [verification status](docs/DEVELOPMENT-STATUS.md#verification).
 
 ## Deployment
 
-**Hosting option:** a PHP 8.4+ server or managed Laravel/PHP host, with its document root set to `public/` and Supabase retained as the external database/Auth service. The former Next.js/Vercel configuration does not run this PHP application by itself.
-
-Typical release build commands:
+Use a PHP 8.4+ host with HTTPS and the document root set to `public/`. Build the release assets and install production PHP packages:
 
 ```sh
 composer install --no-dev --optimize-autoloader --no-interaction
@@ -146,57 +94,25 @@ npm ci
 npm run build
 ```
 
-Configure production environment values separately, use HTTPS, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, and a stable `APP_KEY`. Make `storage/` and `bootstrap/cache/` writable and persist session storage appropriately. Keep preview/test writes isolated from production and apply reviewed Supabase migrations separately.
+Set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, the HTTPS `APP_URL`, and a stable `APP_KEY`. Keep `storage/` and `bootstrap/cache/` writable. Persist file sessions and cache across restarts, or configure shared storage when running multiple instances.
 
-The current dependency audit records a development-toolchain advisory; see [migration notes](docs/LARAVEL-MIGRATION.md#verification-and-limits) for the verification limits and dependency status.
+Production hosting, deployment verification, and the live URL remain pending.
 
-## Demo accounts (one per role, sample data only)
+## Documentation and D1–D4 PDFs
 
-**Public demo:** anonymous map access works without accounts when Supabase is unconfigured. This mode does not provide authenticated registrar/instructor access.
+Start with the [documentation index](docs/README.md).
 
-No dedicated sample-only registrar/instructor credentials have been supplied or verified for this submission. Replace the pending entries only after provisioning accounts in an isolated demonstration environment containing sample data.
-
-| Role | Demo email | Demo password | Status |
-| --- | --- | --- | --- |
-| Registrar | To be provided | To be provided | Dedicated sample-only account required |
-| Instructor | To be provided | To be provided | Dedicated sample-only account required |
-
-Both roles use **Sign in to your account** on the welcome page or `/explore?signin=1`. A provisioned registrar receives scheduling/publication tools; an instructor receives their own assignments and published schedules. Administrator provisioning remains a separate setup operation.
-
-Never substitute real staff/instructor credentials for these demo entries. Database provisioning instructions are in [academic setup](docs/ACADEMIC-SETUP.md).
-
-## Documentation (links to D1–D4 PDFs)
-
-The official **D1–D4 PDFs have not been supplied or located in this repository**. Their titles and links must be filled in using the approved deliverables; the table does not assume what each designation means.
-
-| Deliverable | Official title | PDF link/status |
+| Deliverable | Official title | Approved PDF |
 | --- | --- | --- |
-| D1 | To be provided | Pending approved PDF |
-| D2 | To be provided | Pending approved PDF |
-| D3 | To be provided | Pending approved PDF |
-| D4 | To be provided | Pending approved PDF |
-
-Add the approved PDFs to the repository or provide stable access links, then replace the pending entries with actual links.
-
-Available working documentation:
-
-- [PDF implementation audit](docs/PDF-IMPLEMENTATION-AUDIT.md) and [implementation checklist](docs/PDF-IMPLEMENTATION-CHECKLIST.md).
-- [Product](docs/PRODUCT.md), [proposal](docs/CLASS-SCHED-PROPOSAL.md), [delivery plan](docs/PLAN.md) and [task backlog](docs/TASKS.md).
-- [Architecture](docs/ARCHITECTURE.md), [Laravel migration](docs/LARAVEL-MIGRATION.md), [decisions](docs/DECISIONS.md) and [development status](docs/DEVELOPMENT-STATUS.md).
-- [Academic setup](docs/ACADEMIC-SETUP.md), [schedule data](docs/SCHEDULE-DATA.md), [subject catalog](docs/SUBJECT-CATALOG.md) and [account settings/MFA](docs/ACCOUNT-SETTINGS.md).
-- [Planned import/export workflows](docs/IMPORT-EXPORT.md) and [floor-plan naming/reference notes](public/floor-plans/README.md).
-
-These working Markdown documents are not substitutes for the required D1–D4 PDFs.
+| D1 | Pending confirmation | Pending |
+| D2 | Pending confirmation | Pending |
+| D3 | Pending confirmation | Pending |
+| D4 | Pending confirmation | Pending |
 
 ## License and credits
 
-[composer.json](composer.json) declares **MIT**. A standalone project `LICENSE` file and copyright attribution have not yet been supplied; the team must confirm these before submission.
+The [PHP manifest](composer.json) declares MIT. A standalone project license and copyright attribution remain pending confirmation.
 
-Credits:
-
-- Team SchedFlow: Magdaraog, Emmanuel B. (Backend Developer) and Oinal, Baby Lyn A. (Frontend Developer).
-- Instructor: MR. BUNTOD, RINANTE.
-- Laravel, React, Inertia, Vite, Supabase, Lenis, GSAP and Playwright, alongside the other dependencies recorded in the lockfiles.
-- Manrope font by the Manrope Project Authors, distributed with its [SIL Open Font License](public/fonts/Manrope-OFL.txt).
-- HaturikoSMS for SMS integration.
-- Building/floor-plan source attribution and permission: to be confirmed. Current images are illustrative references rather than measured drawings.
+- Team SchedFlow and adviser MR. BUNTOD, RINANTE.
+- Manrope by the Manrope Project Authors, distributed under the [SIL Open Font License](public/fonts/Manrope-OFL.txt).
+- The floor-plan source attribution and permission remain to be confirmed. See the [floor-plan reference](public/floor-plans/README.md).

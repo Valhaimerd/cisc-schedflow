@@ -1,7 +1,7 @@
 {
   "name": "CISC SchedFlow",
   "short_name": "SchedFlow",
-  "description": "Building explorer and published room schedules",
+  "description": "CISC building map and room explorer",
   "start_url": "/explore",
   "display": "standalone",
   "background_color": "#eef2ef",

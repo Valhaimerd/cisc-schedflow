@@ -1,0 +1,2613 @@
+{
+  "definitions": [
+    {
+      "id": "curriculum:gec11",
+      "code": "GEC 11",
+      "name": "Understanding the Self",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:gec12",
+      "code": "GEC 12",
+      "name": "Readings in Philippine History",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:gec13",
+      "code": "GEC 13",
+      "name": "The Contemporary World",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:gec14",
+      "code": "GEC 14",
+      "name": "Mathematics in the Modern World",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:gec15",
+      "code": "GEC 15",
+      "name": "Purposive Communication",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year (provisional)",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:gec16",
+      "code": "GEC 16",
+      "name": "Art Appreciation",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year (provisional)",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:gec17",
+      "code": "GEC 17",
+      "name": "Science, Technology and Society",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:gec18",
+      "code": "GEC 18",
+      "name": "Ethics",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:gec19",
+      "code": "GEC 19",
+      "name": "The Life and Works of Jose Rizal",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:gee11",
+      "code": "GEE 11",
+      "name": "Environmental Science",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:gee15",
+      "code": "GEE 15",
+      "name": "Gender and Society",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:gee16",
+      "code": "GEE 16",
+      "name": "The Entrepreneurial Mind",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year (provisional)",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it51",
+      "code": "IT51",
+      "name": "Computer Architecture",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it51a",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:it51a",
+      "code": "IT51A",
+      "name": "Computer Architecture, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it51",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:it52",
+      "code": "IT 52",
+      "name": "Operating Systems",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it52a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it52a",
+      "code": "IT52A",
+      "name": "Operating System, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it52",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it53",
+      "code": "IT53",
+      "name": "Fundamentals of Networking",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it53a",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:it53a",
+      "code": "IT53A",
+      "name": "Fundamentals of Networking, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it53",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:it54",
+      "code": "IT 54",
+      "name": "Routing and Switching",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it54a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it54a",
+      "code": "IT54A",
+      "name": "Routing and Switching, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it54",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it55",
+      "code": "IT55",
+      "name": "Web Systems and Technologies 1",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it55a",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:it55a",
+      "code": "IT55A",
+      "name": "Web Systems and Technologies 1, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it55",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:it56",
+      "code": "IT 56",
+      "name": "Web Systems and Technology 2",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it56a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it56a",
+      "code": "IT 56A",
+      "name": "Web Systems and Technologies 2, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it56",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it57",
+      "code": "IT 57",
+      "name": "Introduction to Human Computer Interaction",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it57a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it57a",
+      "code": "IT57A",
+      "name": "Introduction to Human Computer Interaction, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it57",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it58",
+      "code": "IT 58",
+      "name": "Emerging Technologies in HCI",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it58a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it58a",
+      "code": "IT58A",
+      "name": "Emerging Technologies in HCI, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it58",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it59",
+      "code": "IT 59",
+      "name": "Software Engineering",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it59a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it59a",
+      "code": "IT59A",
+      "name": "Software Engineering, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it59",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it60",
+      "code": "IT 60",
+      "name": "Information Assurance and Security 1",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it60a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it60a",
+      "code": "IT60A",
+      "name": "Information Assurance and Security 1, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it60",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it61",
+      "code": "IT 61",
+      "name": "Fundamentals of Database Systems",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it61a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it61a",
+      "code": "IT61A",
+      "name": "Fundamentals of Database Systems, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it61",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it62",
+      "code": "IT 62",
+      "name": "Technopreneurship",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it63",
+      "code": "IT 63",
+      "name": "Multimedia Technologies",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it63a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it63a",
+      "code": "IT63A",
+      "name": "Multimedia Technologies, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it63",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it65",
+      "code": "IT 65",
+      "name": "Information Assurance and Security 2",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it65a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it65a",
+      "code": "IT65A",
+      "name": "Information Assurance and Security 2, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it65",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it67",
+      "code": "IT67",
+      "name": "Integrative Programming and Technologies",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it67a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it67a",
+      "code": "IT67A",
+      "name": "Integrative Programming and Technologies, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it67",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it69",
+      "code": "IT 69",
+      "name": "Systems Administration and Maintenance",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it69a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it69a",
+      "code": "IT 69A",
+      "name": "Systems Administration and Maintenance, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it69",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it71",
+      "code": "IT 71",
+      "name": "System Integration and Architecture",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:it71a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it71a",
+      "code": "IT 71A",
+      "name": "Systems Integration and Architecture, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:it71",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it73",
+      "code": "IT 73",
+      "name": "Social and Professional Issues in IT",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it95",
+      "code": "IT 95",
+      "name": "Research Methods for IT",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:it98",
+      "code": "IT 98",
+      "name": "Practicum",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 6,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 360,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it99",
+      "code": "IT99",
+      "name": "IT Trips and Seminars",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 1,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 60,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it100.1",
+      "code": "IT100.1",
+      "name": "IT Capstone Project and Research I",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:it100.2",
+      "code": "IT 100.2",
+      "name": "IT Capstone Project and Research 2",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "4th year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:itcc41",
+      "code": "ITCC 41",
+      "name": "Computer Programming 1",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itcc41a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:itcc41a",
+      "code": "ITCC41A",
+      "name": "Computer Programming 1, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itcc41",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:itcc42",
+      "code": "ITCC42",
+      "name": "Discrete Structures",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itcc43",
+      "code": "ITCC43",
+      "name": "Introduction to Computing",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itcc43a",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:itcc43a",
+      "code": "ITCC43A",
+      "name": "Introduction to Computing, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itcc43",
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:itcc44",
+      "code": "ITCC44",
+      "name": "Computer Programming 2",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itcc44a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itcc44a",
+      "code": "ITCC44A",
+      "name": "Computer Programming 2, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itcc44",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itcc45",
+      "code": "ITCC45",
+      "name": "Computer Programming 3",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itcc45a",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:itcc45a",
+      "code": "ITCC45A",
+      "name": "Computer Programming 3, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itcc45",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:itcc46",
+      "code": "ITCC46",
+      "name": "Information Management",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itcc46a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itcc46a",
+      "code": "ITCC46A",
+      "name": "Information Management, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itcc46",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itcc47",
+      "code": "ITCC47",
+      "name": "Data Structures and Algorithms",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itcc47a",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:itcc47a",
+      "code": "ITCC47A",
+      "name": "Data Structures and Algorithms, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itcc47",
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:itcc48",
+      "code": "ITCC48",
+      "name": "Application Development and Emerging Technologies",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itcc48a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itcc48a",
+      "code": "ITCC48A",
+      "name": "Application Development and Emerging Technologies, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itcc48",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn81",
+      "code": "ITDN 81",
+      "name": "Scaling Networks",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itdn81a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn81a",
+      "code": "ITDN 81A",
+      "name": "Scaling Networks, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itdn81",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn82",
+      "code": "ITDN 82",
+      "name": "Connecting Networks",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itdn82a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn82a",
+      "code": "ITDN 82A",
+      "name": "Connecting Networks, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itdn82",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn83",
+      "code": "ITDN 83",
+      "name": "Internet of Things",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itdn83a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn83a",
+      "code": "ITDN 83A",
+      "name": "Internet of Things, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itdn83",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn84",
+      "code": "ITDN 84",
+      "name": "Network Security",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itdn84a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn84a",
+      "code": "ITDN 84A",
+      "name": "Network Security, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itdn84",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn85",
+      "code": "ITDN 85",
+      "name": "Special Topics and Networking",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "4th year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itdn85a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itdn85a",
+      "code": "ITDN 85A",
+      "name": "Special Topics in Networking, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "4th year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itdn85",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim81",
+      "code": "ITIM 81",
+      "name": "Programming for Data Science and AI",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itim81a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim81a",
+      "code": "ITIM81A",
+      "name": "Programming for Data Science and AI, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itim81",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim82",
+      "code": "ITIM 82",
+      "name": "Big Data Analytics",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itim82a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim82a",
+      "code": "ITIM 82A",
+      "name": "Big Data Analytics, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itim82",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim83",
+      "code": "ITIM 83",
+      "name": "Data Mining",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itim83a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim83a",
+      "code": "ITIM 83A",
+      "name": "Data Mining, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itim83",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim84",
+      "code": "ITIM 84",
+      "name": "Intelligent Systems",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itim84a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim84a",
+      "code": "ITIM 84A",
+      "name": "Intelligent Systems, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itim84",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim85",
+      "code": "ITIM 85",
+      "name": "Special Topics in Information Management",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "4th year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itim85a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itim85a",
+      "code": "ITIM 85A",
+      "name": "Special Topics in Information Management, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "4th year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itim85",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd81",
+      "code": "ITSD 81",
+      "name": "Desktop Application Development",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itsd81a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd81a",
+      "code": "ITSD 81A",
+      "name": "Desktop Application Development, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itsd81",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd82",
+      "code": "ITSD 82",
+      "name": "Web Software Tools",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year or 4th year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itsd82a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd82a",
+      "code": "ITSD 82A",
+      "name": "Web Software Tools, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year or 4th year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itsd82",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd83",
+      "code": "ITSD 83",
+      "name": "Mobile Application Development 1",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itsd83a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd83a",
+      "code": "ITSD 83A",
+      "name": "Mobile Application Development 1, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itsd83",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd84",
+      "code": "ITSD 84",
+      "name": "Mobile Application Development 2",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itsd84a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd84a",
+      "code": "ITSD 84A",
+      "name": "Mobile Application Development 2, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "3rd year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itsd84",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd85",
+      "code": "ITSD 85",
+      "name": "Special Topics in Software Development",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "4th year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "curriculum:itsd85a",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:itsd85a",
+      "code": "ITSD 85A",
+      "name": "Special Topics in Software Development, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 0,
+      "source": "bsit",
+      "sourceYear": "4th year (observed)",
+      "origin": "bsit",
+      "teachingOwner": "cisc",
+      "minutes": 180,
+      "parentSubjectId": "curriculum:itsd85",
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:nstp1",
+      "code": "NSTP1",
+      "name": "National Service Training Program I",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:nstpc1",
+      "code": "NSTPC1",
+      "name": "Civic Welfare Training Service I",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "1st year (provisional)",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "department": "CWTS",
+      "minutes": 180,
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:nstpr1",
+      "code": "NSTPR1",
+      "name": "Reserve Officers’ Training Corps I",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "Unconfirmed",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "department": "ROTC",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:pe31",
+      "code": "PE 31",
+      "name": "PATH-Fit I – Movement Competency Training",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 2,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "department": "PE",
+      "minutes": 120,
+      "evidence": "provisional"
+    },
+    {
+      "id": "curriculum:pe32",
+      "code": "PE 32",
+      "name": "PATH-Fit II – Exercise-Based Fitness Activities",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 2,
+      "source": "bsit",
+      "sourceYear": "1st year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "department": "PE",
+      "minutes": 120,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:pe33",
+      "code": "PE33",
+      "name": "Physical Activities Towards Health and Fitness 3 (PATH-Fit 3)",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 2,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "department": "PE",
+      "minutes": 120,
+      "evidence": "reviewed"
+    },
+    {
+      "id": "curriculum:pe34",
+      "code": "PE 34",
+      "name": "Physical Activities Towards Health and Fitness (PATH-FIT 4)",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 2,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "department": "PE",
+      "minutes": 120,
+      "evidence": "reference"
+    },
+    {
+      "id": "curriculum:stat22",
+      "code": "STAT22",
+      "name": "Elementary Statistics and Probability",
+      "kind": "subject",
+      "programs": [
+        "BSIT"
+      ],
+      "units": 3,
+      "source": "bsit",
+      "sourceYear": "2nd year",
+      "origin": "bsit",
+      "teachingOwner": "external",
+      "external": true,
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "service:abm83",
+      "code": "ABM83",
+      "name": "Desktop Publishing and Web Design",
+      "kind": "subject",
+      "programs": [
+        "BSAM"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "4th year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "service:abm83a",
+      "evidence": "reference"
+    },
+    {
+      "id": "service:abm83a",
+      "code": "ABM83A",
+      "name": "Desktop Publishing and Web Design, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSAM"
+      ],
+      "units": 0,
+      "source": "service",
+      "sourceYear": "4th year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "parentSubjectId": "service:abm83",
+      "evidence": "reference"
+    },
+    {
+      "id": "service:esc31",
+      "code": "ESC31",
+      "name": "Computer Fundamentals and Programming",
+      "kind": "subject",
+      "programs": [
+        "BSCE",
+        "BSME"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "2nd year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "evidence": "provisional"
+    },
+    {
+      "id": "service:esc33",
+      "code": "ESC33",
+      "name": "Computer Programming",
+      "kind": "subject",
+      "programs": [
+        "BSEE"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "2nd year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "service:esc33a",
+      "evidence": "reference"
+    },
+    {
+      "id": "service:esc33a",
+      "code": "ESC33A",
+      "name": "Computer Programming, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSEE"
+      ],
+      "units": 0,
+      "source": "service",
+      "sourceYear": "2nd year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "parentSubjectId": "service:esc33",
+      "assignedCode": true,
+      "evidence": "reference"
+    },
+    {
+      "id": "service:gee13",
+      "code": "GEE 13",
+      "name": "Living in the IT Era",
+      "kind": "subject",
+      "programs": [
+        "ABHIST",
+        "ABPHILO",
+        "ABPOLSCI",
+        "BAELS",
+        "BSA",
+        "BSAM",
+        "BSCHEM",
+        "BSDC",
+        "BSFT",
+        "BSHM",
+        "BSPSYCH",
+        "TM"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "1st or 2nd year by program",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "service:gee22",
+      "code": "GEE 22",
+      "name": "Business Logic",
+      "kind": "subject",
+      "programs": [
+        "BSACCY",
+        "BSIA",
+        "BSMA"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "1st year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 120,
+      "labMinutes": 180,
+      "labComponentId": "service:gee22a",
+      "evidence": "reference"
+    },
+    {
+      "id": "service:gee22a",
+      "code": "GEE22A",
+      "name": "Business Logic, Lab",
+      "kind": "subject",
+      "programs": [
+        "BSACCY",
+        "BSIA",
+        "BSMA"
+      ],
+      "units": 0,
+      "source": "service",
+      "sourceYear": "1st year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "parentSubjectId": "service:gee22",
+      "evidence": "reference"
+    },
+    {
+      "id": "service:it74",
+      "code": "IT 74",
+      "name": "IT Application Tools in Business",
+      "kind": "subject",
+      "programs": [
+        "BSACCY",
+        "BSAIS",
+        "BSIA",
+        "BSMA"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "1st year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "service:oa51",
+      "code": "OA 51",
+      "name": "Keyboarding and Document Processing",
+      "kind": "subject",
+      "programs": [
+        "BSOA"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "1st year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "service:oa52",
+      "code": "OA 52",
+      "name": "Integrated Software Application",
+      "kind": "subject",
+      "programs": [
+        "BSOA"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "1st year",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "service:oa80",
+      "code": "OA 80",
+      "name": "Web Design and Desktop Publishing",
+      "kind": "subject",
+      "programs": [
+        "BSOA"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "4th year in December 2024, 3rd year in October 2026",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "service:tvt53",
+      "code": "TVT 53",
+      "name": "Teaching ICT as an Exploratory Course",
+      "kind": "subject",
+      "programs": [
+        "BTVTEd-FSM",
+        "BTVTEd-GFD"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "Unconfirmed",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "evidence": "reference"
+    },
+    {
+      "id": "service:tvt58",
+      "code": "TVT 58",
+      "name": "Teaching Common Competencies in ICT",
+      "kind": "subject",
+      "programs": [
+        "BTVTEd-FSM",
+        "BTVTEd-GFD"
+      ],
+      "units": 3,
+      "source": "service",
+      "sourceYear": "Unconfirmed",
+      "origin": "other",
+      "teachingOwner": "cisc",
+      "department": "CISC",
+      "minutes": 180,
+      "evidence": "reference"
+    }
+  ],
+  "rules": [
+    {
+      "subjectId": "curriculum:itcc41",
+      "program": "BSIT",
+      "year": 1
+    },
+    {
+      "subjectId": "curriculum:itcc43",
+      "program": "BSIT",
+      "year": 1
+    },
+    {
+      "subjectId": "curriculum:gec11",
+      "program": "BSIT",
+      "year": 1
+    },
+    {
+      "subjectId": "curriculum:gec14",
+      "program": "BSIT",
+      "year": 1
+    },
+    {
+      "subjectId": "curriculum:gec15",
+      "program": "BSIT",
+      "year": 1
+    },
+    {
+      "subjectId": "curriculum:pe31",
+      "program": "BSIT",
+      "year": 1
+    },
+    {
+      "subjectId": "curriculum:gec18",
+      "program": "BSIT",
+      "year": 1
+    },
+    {
+      "subjectId": "curriculum:itcc45",
+      "program": "BSIT",
+      "year": 2
+    },
+    {
+      "subjectId": "curriculum:itcc47",
+      "program": "BSIT",
+      "year": 2
+    },
+    {
+      "subjectId": "curriculum:it51",
+      "program": "BSIT",
+      "year": 2
+    },
+    {
+      "subjectId": "curriculum:it53",
+      "program": "BSIT",
+      "year": 2
+    },
+    {
+      "subjectId": "curriculum:it55",
+      "program": "BSIT",
+      "year": 2
+    },
+    {
+      "subjectId": "curriculum:gec17",
+      "program": "BSIT",
+      "year": 2
+    },
+    {
+      "subjectId": "curriculum:gee11",
+      "program": "BSIT",
+      "year": 2
+    },
+    {
+      "subjectId": "curriculum:pe33",
+      "program": "BSIT",
+      "year": 2
+    },
+    {
+      "subjectId": "curriculum:it57",
+      "program": "BSIT",
+      "year": 3
+    },
+    {
+      "subjectId": "curriculum:it59",
+      "program": "BSIT",
+      "year": 3
+    },
+    {
+      "subjectId": "curriculum:it61",
+      "program": "BSIT",
+      "year": 3
+    },
+    {
+      "subjectId": "curriculum:it63",
+      "program": "BSIT",
+      "year": 3
+    },
+    {
+      "subjectId": "curriculum:it95",
+      "program": "BSIT",
+      "year": 3
+    },
+    {
+      "subjectId": "curriculum:it65",
+      "program": "BSIT",
+      "year": 4
+    },
+    {
+      "subjectId": "curriculum:it67",
+      "program": "BSIT",
+      "year": 4
+    },
+    {
+      "subjectId": "curriculum:it69",
+      "program": "BSIT",
+      "year": 4
+    },
+    {
+      "subjectId": "curriculum:it71",
+      "program": "BSIT",
+      "year": 4
+    },
+    {
+      "subjectId": "curriculum:it73",
+      "program": "BSIT",
+      "year": 4
+    },
+    {
+      "subjectId": "curriculum:it100.2",
+      "program": "BSIT",
+      "year": 4
+    },
+    {
+      "subjectId": "curriculum:nstpc1",
+      "program": "BSIT",
+      "year": 1
+    },
+    {
+      "subjectId": "service:esc31",
+      "program": "BSCE",
+      "year": 2
+    },
+    {
+      "subjectId": "service:esc31",
+      "program": "BSME",
+      "year": 2
+    },
+    {
+      "subjectId": "service:esc33",
+      "program": "BSEE",
+      "year": 2,
+      "sectionIds": [
+        "bsee2a",
+        "bsee2b"
+      ]
+    },
+    {
+      "subjectId": "service:gee22",
+      "program": "BSACCY",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee22",
+      "program": "BSIA",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee22",
+      "program": "BSMA",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "ABHIST",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "BAELS",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "BSCHEM",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "BSFT",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "BSHM",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "BSPSYCH",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "TM",
+      "year": 1
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "ABPOLSCI",
+      "year": 2
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "BSA",
+      "year": 2
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "BSAM",
+      "year": 2
+    },
+    {
+      "subjectId": "service:gee13",
+      "program": "BSDC",
+      "year": 2
+    },
+    {
+      "subjectId": "service:oa80",
+      "program": "BSOA",
+      "year": 3
+    }
+  ],
+  "defaults": {
+    "counts": [
+      3,
+      3,
+      3,
+      3
+    ],
+    "reviewed": true,
+    "offerings": [],
+    "headcounts": {},
+    "programs": [
+      {
+        "code": "ABHIST",
+        "name": "BA History",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "ABPHILO",
+        "name": "BA Philosophy",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "ABPOLSCI",
+        "name": "BA Political Science",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BAELS",
+        "name": "BA English Language Studies",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSA",
+        "name": "BS Agriculture",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSACCY",
+        "name": "BS Accountancy",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSAIS",
+        "name": "BS Accounting Information System",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSAM",
+        "name": "BS Agribusiness Management",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSCE",
+        "name": "BS Civil Engineering",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSCHEM",
+        "name": "BS Chemistry",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSDC",
+        "name": "BS Development Communication",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSEE",
+        "name": "BS Electrical Engineering",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSFT",
+        "name": "BS Food Technology",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSHM",
+        "name": "BS Hospitality Management",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSIA",
+        "name": "BS Internal Auditing",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSMA",
+        "name": "BS Management Accounting",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSME",
+        "name": "BS Mechanical Engineering",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSOA",
+        "name": "BS Office Administration",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BSPSYCH",
+        "name": "BS Psychology",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BTVTEd-FSM",
+        "name": "Bachelor of Technical-Vocational Teacher Education, Food Service Management",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "BTVTEd-GFD",
+        "name": "Bachelor of Technical-Vocational Teacher Education, Garments, Fashion and Design",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      },
+      {
+        "code": "TM",
+        "name": "Tourism (formal code unconfirmed)",
+        "years": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "enabledYears": []
+      }
+    ]
+  },
+  "rooms": [
+    {
+      "id": "g1",
+      "name": "CISC Room 3"
+    },
+    {
+      "id": "g2",
+      "name": "CISC Room 2"
+    },
+    {
+      "id": "g3",
+      "name": "CISC Room 1"
+    },
+    {
+      "id": "g4",
+      "name": "CISC Laboratory 11"
+    },
+    {
+      "id": "g5",
+      "name": "Conference Room"
+    },
+    {
+      "id": "s1",
+      "name": "CISC Laboratory 26"
+    },
+    {
+      "id": "s2",
+      "name": "CISC Laboratory 25"
+    },
+    {
+      "id": "s3",
+      "name": "CISC Laboratory 24"
+    },
+    {
+      "id": "s4",
+      "name": "CISC Laboratory 23"
+    },
+    {
+      "id": "s5",
+      "name": "CISC Laboratory 22"
+    },
+    {
+      "id": "s6",
+      "name": "CISC Laboratory 21"
+    },
+    {
+      "id": "s7",
+      "name": "CISC Training Room"
+    }
+  ]
+}

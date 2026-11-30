@@ -1,6 +1,6 @@
 {
     "$schema":  "https://getcomposer.org/schema.json",
-    "name":  "alayon2026/group-4",
+    "name":  "valhaimerd/cisc-schedflow",
     "type":  "project",
     "description":  "CISC SchedFlow classroom scheduling and building explorer",
     "keywords":  [

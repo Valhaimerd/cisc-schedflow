@@ -1,0 +1,256 @@
+.schedule-panel {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  pointer-events: auto;
+}
+
+.schedule-panel {
+  align-self: start;
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 8px 24px #153c2a14;
+}
+
+.week-panel {
+  grid-area: 1 / 1;
+  isolation: isolate;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  overflow: hidden;
+}
+
+.week-panel :deep(.week-scroll) {
+  flex: 1;
+}
+
+.week-heading {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.sample-label,
+.week-empty,
+.entry-date,
+.entry-time {
+  margin: 0;
+  color: #52665a;
+  font-size: 12px;
+}
+
+.sample-label {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+.schedule-panel h2 {
+  margin: 2px 0;
+  font-size: clamp(17px, 1.5vw, 22px);
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+
+.week-empty {
+  margin-top: 7px;
+}
+
+.viewing-controls {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.viewing-options,
+.viewing-scope-row,
+.week-date-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.viewing-options button,
+.viewing-controls select {
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.viewing-options button[aria-pressed="true"] {
+  border-color: var(--ink);
+  color: #fff;
+  background: var(--ink);
+  font-weight: 750;
+}
+
+.viewing-options button:focus-visible,
+.viewing-controls select:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.viewing-scope-row > select {
+  flex: 1 1 80px;
+  max-width: min(100%, 11rem);
+  margin-inline-start: auto;
+}
+
+@media (pointer: coarse) {
+  .viewing-options button,
+  .viewing-controls select {
+    min-height: 40px;
+  }
+}
+
+.week-controls {
+  flex: 1 1 12.5rem;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  min-width: 0;
+  gap: 6px;
+}
+
+.week-range {
+  flex: 2 1 13rem;
+  margin-inline-start: auto;
+  text-align: end;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.week-controls :is(button, input) {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.week-controls button {
+  padding: 0;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.week-controls button:disabled {
+  color: #7a897f;
+  cursor: default;
+}
+
+.week-controls button:hover:enabled {
+  background: #eef3e9;
+}
+
+.week-controls input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 14px;
+}
+
+.week-controls input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.with-schedule-details {
+  z-index: 2;
+}
+
+.details-panel {
+  position: fixed;
+  z-index: 1;
+  inset: 0 auto auto 0;
+  box-sizing: border-box;
+  visibility: hidden;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  box-shadow: 0 12px 32px #153c2a24;
+}
+
+.details-panel h2 {
+  margin: 4px 0 8px;
+}
+
+.details-panel h2:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.entry-time {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.details-panel dl {
+  margin: 14px 0 0;
+}
+
+.details-panel dl div {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.details-panel dt {
+  color: #52665a;
+  font-size: 12px;
+}
+
+.details-panel dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+@media (max-width: 860px) {
+  .week-panel {
+    grid-column: 1 / -1;
+    width: min(100%, 480px);
+    display: block;
+    overflow: auto;
+  }
+
+  .week-panel :deep(.week-scroll) {
+    overflow: visible;
+  }
+
+  .week-heading {
+    position: sticky;
+    inset-inline-start: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .week-controls {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+
+  .week-controls :is(button, input) {
+    min-height: 44px;
+  }
+
+  .week-controls input {
+    font-size: 16px;
+  }
+
+  .viewing-controls select {
+    font-size: 16px;
+  }
+}

@@ -1,4 +1,4 @@
-const CACHE = "schedflow-shell-v1";
+const CACHE = "schedflow-shell-v2";
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
