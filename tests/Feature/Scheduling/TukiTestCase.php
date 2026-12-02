@@ -28,7 +28,7 @@ abstract class TukiTestCase extends TestCase
         DB::statement('create table scheduling.tuki_messages (chat_id text, ordinal integer, request_id text, role text, content text, metadata text, created_at text, primary key(chat_id, ordinal), unique(chat_id,request_id,role))');
         DB::statement('create table scheduling.tuki_attachments (id text primary key, owner_id text, term_id text,
             chat_id text, name text, media_type text, byte_size integer, fingerprint text,
-            expires_at text, created_at text, sent_request text)');
+            expires_at text, created_at text, sent_request text, storage_backend text default \'local\')');
     }
 
     protected function actor(string $owner = self::OWNER, int $expiry = 300): static
@@ -48,7 +48,7 @@ abstract class TukiTestCase extends TestCase
             chat_id text, request_id text, file_ids text, planning_request text, source_revision integer, proposal_generation integer,
             pending_id text, pending_version integer, status text default \'queued\', completed integer default 0,
             attempts integer default 0, lease_token text, lease_until text, result text, failure text,
-            expires_at text, created_at text, updated_at text, unique(chat_id,request_id))');
+            expires_at text, created_at text, updated_at text, storage_backend text default \'local\', unique(chat_id,request_id))');
     }
 
     protected function base(string $term = self::TERM): string

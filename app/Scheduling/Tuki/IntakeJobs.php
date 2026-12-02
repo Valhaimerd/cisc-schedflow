@@ -35,7 +35,8 @@ class IntakeJobs
             'id' => $id, 'owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat, 'request_id' => $request,
             'file_ids' => json_encode($files, JSON_THROW_ON_ERROR), 'source_revision' => $snapshot->revision,
             'proposal_generation' => $snapshot->proposal_generation, 'pending_id' => $snapshot->pending_id,
-            'pending_version' => $snapshot->pending_version, 'expires_at' => $expires, 'created_at' => now(), 'updated_at' => now(),
+            'pending_version' => $snapshot->pending_version, 'expires_at' => $expires, 'created_at' => AttachmentStorage::databaseNow(), 'updated_at' => AttachmentStorage::databaseNow(),
+            'storage_backend' => AttachmentStorage::backend(),
         ]);
 
         return ['id' => $id, 'status' => 'queued'];
@@ -69,7 +70,8 @@ class IntakeJobs
             'id' => $id, 'file_ids' => '[]', 'planning_request' => json_encode($payload, JSON_THROW_ON_ERROR),
             'source_revision' => $revision, 'proposal_generation' => $snapshot->proposal_generation,
             'pending_id' => $snapshot->pending_id, 'pending_version' => $snapshot->pending_version,
-            'expires_at' => now()->addDay(), 'created_at' => now(), 'updated_at' => now(),
+            'expires_at' => AttachmentStorage::databaseNow()->addDay(), 'created_at' => AttachmentStorage::databaseNow(), 'updated_at' => AttachmentStorage::databaseNow(),
+            'storage_backend' => AttachmentStorage::backend(),
         ]);
 
         return ['id' => $id, 'kind' => 'semester', 'status' => 'queued'];
@@ -83,12 +85,13 @@ class IntakeJobs
     public function retry(string $owner, string $term, string $chat, string $id): array
     {
         abort_unless(config('tuki.worker_available'), 503, self::WORKER_UNAVAILABLE);
+
         return DB::transaction(function () use ($owner, $term, $chat, $id) {
             $query = $this->scope($owner, $term, $chat, $id);
             $job = (clone $query)->lockForUpdate()->first() ?? abort(404);
             abort_unless($job->status === 'failed' && (int) $job->attempts < self::MAX_ATTEMPTS && $this->current($job), 409,
                 $this->isSemester($job) ? self::STALE_PLAN : 'This file review cannot be retried. Send the files again from the current schedule.');
-            $query->update(['status' => 'queued', 'failure' => null, 'completed' => 0, 'updated_at' => now()]);
+            $query->update(['status' => 'queued', 'failure' => null, 'completed' => 0, 'updated_at' => AttachmentStorage::databaseNow()]);
             $job->status = 'queued';
             $job->completed = 0;
 
@@ -111,7 +114,7 @@ class IntakeJobs
             abort_unless($this->current($job), 404);
             $progress = function (int $completed) use ($job) {
                 abort_unless($this->lease($job)->update(['completed' => $completed, 'lease_until' => $this->leaseEnd(),
-                    'updated_at' => now()]), 409);
+                    'updated_at' => AttachmentStorage::databaseNow()]), 409);
             };
             $result = $semester ? $this->planSemester($job, $progress) : app(AttachmentIntake::class)->process($job, $progress);
             abort_unless($this->current($job), 404);
@@ -130,7 +133,8 @@ class IntakeJobs
 
     public function prune(): int
     {
-        $ids = DB::table(self::TABLE)->where('expires_at', '<=', now())->orderBy('expires_at')->limit(100)->pluck('id');
+        $ids = DB::table(self::TABLE)->where('storage_backend', AttachmentStorage::backend())
+            ->where('expires_at', '<=', AttachmentStorage::databaseNow())->orderBy('expires_at')->limit(100)->pluck('id');
 
         return DB::table(self::TABLE)->whereIn('id', $ids)->delete();
     }
@@ -171,8 +175,8 @@ class IntakeJobs
     private function claim(): ?object
     {
         return DB::transaction(function () {
-            $job = DB::table(self::TABLE)->where('expires_at', '>', now())
-                ->where(fn (Builder $queue) => $queue->where('status', 'queued')->orWhere(fn (Builder $interrupted) => $interrupted->where('status', 'running')->where('lease_until', '<=', now())))
+            $job = DB::table(self::TABLE)->where('storage_backend', AttachmentStorage::backend())->where('expires_at', '>', AttachmentStorage::databaseNow())
+                ->where(fn (Builder $queue) => $queue->where('status', 'queued')->orWhere(fn (Builder $interrupted) => $interrupted->where('status', 'running')->where('lease_until', '<=', AttachmentStorage::databaseNow())))
                 ->orderBy('created_at')->orderBy('id')->lock('for update skip locked')->first();
             if ($job === null) {
                 return null;
@@ -182,7 +186,7 @@ class IntakeJobs
             if ((int) $job->attempts === self::MAX_ATTEMPTS) {
                 $job->status = 'failed';
                 $query->update(['status' => 'failed', 'failure' => $this->isSemester($job) ? self::FAILED_PLAN : self::FAILED,
-                    'lease_token' => null, 'lease_until' => null, 'updated_at' => now()]);
+                    'lease_token' => null, 'lease_until' => null, 'updated_at' => AttachmentStorage::databaseNow()]);
 
                 return $job;
             }
@@ -191,7 +195,7 @@ class IntakeJobs
             $job->attempts++;
             $job->lease_token = (string) Str::uuid();
             $query->update(['status' => 'running', 'attempts' => $job->attempts, 'completed' => 0,
-                'lease_token' => $job->lease_token, 'lease_until' => $this->leaseEnd(), 'updated_at' => now()]);
+                'lease_token' => $job->lease_token, 'lease_until' => $this->leaseEnd(), 'updated_at' => AttachmentStorage::databaseNow()]);
 
             return $job;
         });
@@ -200,7 +204,7 @@ class IntakeJobs
     private function finish(object $job, string $status, ?array $result, ?string $issue = null): void
     {
         $update = ['status' => $status, 'result' => $result === null ? null : json_encode($result, JSON_THROW_ON_ERROR),
-            'failure' => $issue, 'lease_token' => null, 'lease_until' => null, 'updated_at' => now()];
+            'failure' => $issue, 'lease_token' => null, 'lease_until' => null, 'updated_at' => AttachmentStorage::databaseNow()];
         if ($status === 'ready') {
             $update['completed'] = $this->isSemester($job) ? 2 : count(self::fileIds($job));
         }
@@ -209,25 +213,25 @@ class IntakeJobs
 
     private function leaseEnd(): Carbon
     {
-        return now()->addSeconds(max(5, config('tuki.intake_lease_seconds', 45)));
+        return AttachmentStorage::databaseNow()->addSeconds(max(5, config('tuki.intake_lease_seconds', 45)));
     }
 
     private function lease(object $job): Builder
     {
         return DB::table(self::TABLE)->where(['id' => $job->id, 'status' => 'running', 'lease_token' => $job->lease_token])
-            ->where('lease_until', '>', now())->where('expires_at', '>', now());
+            ->where('lease_until', '>', AttachmentStorage::databaseNow())->where('expires_at', '>', AttachmentStorage::databaseNow());
     }
 
     private function scope(string $owner, string $term, string $chat, string $id): Builder
     {
         return DB::table(self::TABLE)->where(['id' => $id, 'owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat])
-            ->where('expires_at', '>', now());
+            ->where('storage_backend', AttachmentStorage::backend())->where('expires_at', '>', AttachmentStorage::databaseNow());
     }
 
     private function uploads(string $owner, string $term, string $chat, array $ids): Builder
     {
         return DB::table(Attachments::TABLE)->where(['owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat])
-            ->where('expires_at', '>', now())->whereIn('id', $ids);
+            ->where('storage_backend', AttachmentStorage::backend())->where('expires_at', '>', AttachmentStorage::databaseNow())->whereIn('id', $ids);
     }
 
     private function snapshot(string $owner, string $term): ?object

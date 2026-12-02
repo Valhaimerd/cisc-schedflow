@@ -3,11 +3,10 @@
 namespace App\Scheduling\Tuki;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class AttachmentIntake
 {
-    public function __construct(private Attachments $attachments, private TextIntake $text, private PdfIntake $pdf) {}
+    public function __construct(private Attachments $attachments, private AttachmentStorage $storage, private TextIntake $text, private PdfIntake $pdf) {}
 
     public function process(object $job, callable $onFile): array
     {
@@ -16,11 +15,8 @@ class AttachmentIntake
         $purpose = FileRequest::purpose($caption ?? '');
         foreach (IntakeJobs::fileIds($job) as $id) {
             $file = $this->attachments->find($job->owner_id, $job->term_id, $job->chat_id, $id);
-            $path = Storage::disk('local')->path(Attachments::path($id));
-            abort_unless(is_file($path) && filesize($path) === (int) $file->byte_size
-                && @hash_file('sha256', $path) === $file->fingerprint, 404);
             $files[] = ['attachment' => Attachments::metadata($file), 'fingerprint' => $file->fingerprint, 'purpose' => $purpose,
-                'findings' => $this->findings($file, $path)];
+                'findings' => $this->storage->withLocalPath($file, fn (string $path) => $this->findings($file, $path))];
             $onFile(count($files));
         }
 
@@ -40,8 +36,8 @@ class AttachmentIntake
     private function cachedPdf(object $file): ?array
     {
         // Reuse recent owner-scoped findings for these exact bytes. The queue already expires its results.
-        $jobs = DB::table(IntakeJobs::TABLE)->where(['owner_id' => $file->owner_id, 'status' => 'ready'])
-            ->where('expires_at', '>', now())->orderByDesc('updated_at')->limit(8)->cursor();
+        $jobs = DB::table(IntakeJobs::TABLE)->where(['owner_id' => $file->owner_id, 'status' => 'ready', 'storage_backend' => $file->storage_backend])
+            ->where('expires_at', '>', AttachmentStorage::databaseNow())->orderByDesc('updated_at')->limit(8)->cursor();
         foreach ($jobs as $job) {
             foreach (json_decode($job->result, true, flags: JSON_THROW_ON_ERROR)['files'] ?? [] as $prior) {
                 $findings = $prior['findings'] ?? [];

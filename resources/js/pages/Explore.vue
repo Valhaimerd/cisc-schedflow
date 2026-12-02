@@ -52,7 +52,7 @@ import {
 } from "../explore/preview-schedule";
 
 defineOptions({ name: "BuildingExplorer" });
-const props = defineProps<{ liveScheduling?: boolean; tukiEnabled?: boolean; tukiWorkerAvailable?: boolean }>();
+const props = defineProps<{ liveScheduling?: boolean; tukiEnabled?: boolean; tukiWorkerAvailable?: boolean; tukiAttachmentMaxKib?: number }>();
 const workspace = useTemplateRef<HTMLElement>("workspace");
 let releaseScroll: (() => void) | undefined;
 
@@ -1542,6 +1542,7 @@ function clearRoomFromMap() {
           :term-id="liveTerm.id" :term-label="termLabel" :csrf="csrf" :view="editorMode ? 'draft' : 'published'"
           :selection="tukiSelection" :writable="editorMode" :prepare-write="prepareTukiWrite"
           :worker-available="tukiWorkerAvailable"
+          :attachment-max-kib="tukiAttachmentMaxKib"
           :intake-available="editorAvailable && !termControlsBlocked && !transferApplying && !liveTerm.closed"
           :draft-version="schedules.editorVersions.get(liveTerm.id)" :top-control="weeklyToggle"
           @proposal-changed="refreshTukiDraft" @switch-term="switchTukiTerm" @select-card="tukiSelection = $event"
