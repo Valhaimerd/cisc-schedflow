@@ -6,14 +6,13 @@ export type TukiAttachment = { id: string; name: string; type: string; size: num
 type Upload = { key: string; name: string; extension: string; error: string };
 
 const maxFiles = 4;
-const maxSize = 8 * 1024 * 1024;
 
 export function attachmentLabel(type: string) {
   return ({ "application/pdf": "PDF", "text/csv": "CSV", "text/plain": "TXT" } as Record<string, string>)[type] ?? "File";
 }
 
 export function useTukiAttachments(options: {
-  path: string; current: Ref<{ id: string } | undefined>; csrf: () => string;
+  path: string; current: Ref<{ id: string } | undefined>; csrf: () => string; maxKib: () => number;
   staged: Ref<Record<string, TukiAttachment[]>>;
   change: (chat: string, update: (files: TukiAttachment[]) => TukiAttachment[]) => void;
   onError: (reason: unknown) => void;
@@ -39,13 +38,14 @@ export function useTukiAttachments(options: {
   async function add(files: FileList | File[]) {
     const chat = options.current.value?.id;
     if (!chat || busy.value) return;
+    const maxKib = options.maxKib();
     let room = maxFiles - staged.value.length;
     const accepted: { upload: Upload; file: File }[] = [];
     const batch = Array.from(files).slice(0, maxFiles + 1).map(file => {
       const extension = file.name.match(/\.(pdf|txt|csv)$/i)?.[1].toUpperCase() ?? "File";
       let error = "";
       if (extension === "File") error = "Choose a PDF, TXT, or CSV file.";
-      else if (file.size > maxSize) error = "Choose a file up to 8 MB.";
+      else if (file.size > maxKib * 1024) error = `Choose a file up to ${maxKib / 1024} MiB.`;
       else if (file.size === 0) error = "Choose a file with content.";
       else if (room === 0) error = "You can attach up to four files.";
       const upload = { key: crypto.randomUUID(), name: file.name, extension, error };

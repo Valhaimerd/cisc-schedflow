@@ -15,7 +15,7 @@ import TukiReviewDialog from "./TukiReviewDialog.vue";
 const props = defineProps<{
   termId: string; termLabel: string; csrf: string; view: "draft" | "published"; selection: { id: string; label: string } | null;
   draftVersion?: EditorVersion; writable?: boolean; prepareWrite?: () => Promise<number | null>; intakeAvailable?: boolean; workerAvailable?: boolean;
-  topControl?: HTMLElement | null;
+  topControl?: HTMLElement | null; attachmentMaxKib?: number;
 }>();
 const emit = defineEmits<{ expired: []; proposalChanged: []; switchTerm: [termId: string]; reviewIntake: [source: IntakeTransfer]; selectCard: [card: { id: string; label: string }] }>();
 const launcher = useTemplateRef<HTMLButtonElement>("launcher");
@@ -28,7 +28,7 @@ const transcript = useTemplateRef<HTMLElement>("transcript");
 const history = useTukiHistory(props, () => emit("expired"));
 const { chats, current, messages, earlier, more, busy, error, drafts } = history;
 const attachments = useTukiAttachments({ path: history.path, current, csrf: () => props.csrf,
-  staged: history.staged, change: history.changeAttachments, onError: history.fail });
+  maxKib: () => props.attachmentMaxKib ?? 8192, staged: history.staged, change: history.changeAttachments, onError: history.fail });
 const { uploads, busy: attaching, removing } = attachments;
 const attachedFiles = computed(() => props.workerAvailable === false ? [] : attachments.staged.value);
 const launcherExpanded = shallowRef(false);

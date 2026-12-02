@@ -4,7 +4,6 @@ namespace App\Scheduling\Tuki;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -16,6 +15,13 @@ class Attachments
     public const MAX_FILES = 4;
 
     public const MAX_KIB = 8192;
+
+    public function __construct(private AttachmentStorage $storage) {}
+
+    public static function maxKib(): int
+    {
+        return AttachmentStorage::backend() === 'supabase' ? 4096 : self::MAX_KIB;
+    }
 
     public function upload(string $owner, string $term, string $chat, UploadedFile $file): array
     {
@@ -35,8 +41,9 @@ class Attachments
 
         $id = (string) Str::uuid();
         $hash = hash('sha256', $content);
+        $attemptedWrite = false;
         try {
-            return DB::transaction(function () use ($id, $owner, $term, $chat, $name, $type, $content, $hash) {
+            return DB::transaction(function () use ($id, $owner, $term, $chat, $name, $type, $content, $hash, &$attemptedWrite) {
                 DB::table('scheduling.tuki_chats')->where(['id' => $chat, 'owner_id' => $owner, 'term_id' => $term])
                     ->lockForUpdate()->first() ?? abort(404);
                 $staged = $this->scope($owner, $term, $chat)->whereNull('sent_request');
@@ -47,14 +54,21 @@ class Attachments
                 abort_if($staged->count() >= self::MAX_FILES, 422, 'Remove an attachment before adding another. A chat draft can hold four files.');
                 $file = ['id' => $id, 'owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat, 'name' => $name,
                     'media_type' => $type, 'byte_size' => strlen($content), 'fingerprint' => $hash,
-                    'expires_at' => now()->addDays(7), 'created_at' => now()];
-                abort_unless(Storage::disk('local')->put(self::path($id), $content), 503, 'The file could not be stored. Try again.');
+                    'expires_at' => now()->addDays(7), 'created_at' => now(), 'storage_backend' => AttachmentStorage::backend()];
+                $attemptedWrite = true;
+                abort_unless($this->storage->put($id, $content), 503, 'The file could not be stored. Try again.');
                 DB::table(self::TABLE)->insert($file);
 
                 return self::metadata((object) $file);
             });
         } catch (Throwable $exception) {
-            Storage::disk('local')->delete(self::path($id));
+            if ($attemptedWrite) {
+                try {
+                    $this->storage->delete($id);
+                } catch (Throwable) {
+                    // The hosted retention sweep also covers objects left behind by interrupted uploads.
+                }
+            }
 
             throw $exception;
         }
@@ -105,30 +119,26 @@ class Attachments
 
     public function purge(): int
     {
-        $deleted = 0;
-        DB::table(self::TABLE)->where('expires_at', '<=', now())->orderBy('expires_at')->orderBy('id')->limit(100)
-            ->pluck('id')->each(function (string $id) use (&$deleted) {
-                DB::transaction(function () use ($id, &$deleted) {
-                    $file = DB::table(self::TABLE)->where('id', $id)->where('expires_at', '<=', now())->lockForUpdate()->first();
-                    if ($file) {
-                        $this->erase($id);
-                        $deleted++;
-                    }
-                });
-            });
+        return DB::transaction(function () {
+            $ids = DB::table(self::TABLE)->where('storage_backend', AttachmentStorage::backend())
+                ->where('expires_at', '<=', now())->orderBy('expires_at')->orderBy('id')->limit(100)
+                ->lock('for update skip locked')->pluck('id')->all();
+            abort_unless($this->storage->deleteMany($ids), 503, 'Expired uploads could not be removed.');
 
-        return $deleted;
+            return DB::table(self::TABLE)->whereIn('id', $ids)->delete();
+        });
     }
 
     private function erase(string $id): void
     {
-        abort_unless(Storage::disk('local')->delete(self::path($id)), 503, 'The attachment could not be removed. Try again.');
+        abort_unless($this->storage->delete($id), 503, 'The attachment could not be removed. Try again.');
         DB::table(self::TABLE)->where('id', $id)->delete();
     }
 
     private function scope(string $owner, string $term, string $chat)
     {
-        return DB::table(self::TABLE)->where(['owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat])->where('expires_at', '>', now());
+        return DB::table(self::TABLE)->where(['owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat,
+            'storage_backend' => AttachmentStorage::backend()])->where('expires_at', '>', now());
     }
 
     public static function metadata(object $file): array

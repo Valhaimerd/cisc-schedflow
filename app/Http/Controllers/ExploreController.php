@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Scheduling\Tuki\Attachments;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -15,6 +16,7 @@ class ExploreController extends Controller
             'liveScheduling' => (bool) config('scheduling.enabled'),
             'tukiEnabled' => (bool) config('tuki.enabled'),
             'tukiWorkerAvailable' => (bool) config('tuki.worker_available'),
+            'tukiAttachmentMaxKib' => Attachments::maxKib(),
         ]);
     }
 }

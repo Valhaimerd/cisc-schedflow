@@ -5,8 +5,11 @@ namespace Tests\Feature\Scheduling;
 use App\Scheduling\Tuki\CardOperations;
 use App\Scheduling\Tuki\IntakeJobs;
 use App\Scheduling\Tuki\Proposals;
+use Illuminate\Encryption\Encrypter;
+use Illuminate\Http\Client\Request as StorageRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -62,9 +65,31 @@ class TukiImportTest extends TukiTestCase
         ], ['Accept' => 'application/json'])->assertCreated()->json('attachment.id');
         $jobId = $this->postJson($path.'/messages', ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'text' => $caption, 'attachmentIds' => [$attachmentId]])
             ->assertOk()->json('reply.metadata.intakeJob.id');
-        $this->assertTrue(app(IntakeJobs::class)->workOnce());
+        if (config('tuki.storage') === 'supabase') {
+            $this->get($path.'/attachments/'.$attachmentId)->assertOk()
+                ->assertHeader('Cache-Control', 'no-store, private')->assertContent($content);
+            config(['tuki.storage' => 'local']);
+            $this->assertFalse(app(IntakeJobs::class)->workOnce());
+            config(['tuki.storage' => 'supabase']);
+            $this->postJson('/internal/tuki/work')->assertNotFound();
+            $headers = $this->workerHeaders('work');
+            $this->postJson('/internal/tuki/prune', [], $headers)->assertNotFound();
+            $this->postJson('/internal/tuki/work', [], $headers)->assertNoContent();
+            $this->postJson('/internal/tuki/work', [], $headers)->assertNotFound();
+        } else {
+            $this->assertTrue(app(IntakeJobs::class)->workOnce());
+        }
 
         return compact('chatId', 'jobId', 'attachmentId');
+    }
+
+    private function workerHeaders(string $task): array
+    {
+        $timestamp = now()->timestamp;
+        $nonce = (string) Str::uuid();
+
+        return ['X-Tuki-Timestamp' => (string) $timestamp, 'X-Tuki-Nonce' => $nonce,
+            'X-Tuki-Signature' => hash_hmac('sha256', "$task:$timestamp:$nonce", 'test-worker-token')];
     }
 
     private function review(array $intake, array $edits = [])
@@ -131,6 +156,49 @@ class TukiImportTest extends TukiTestCase
         $this->assertDatabaseCount('scheduling.releases', 0);
     }
 
+    public function test_hosted_worker_prunes_only_its_expired_objects_and_retries_failed_deletes(): void
+    {
+        config(['tuki.storage' => 'supabase', 'tuki.worker_token' => 'test-worker-token', 'tuki.storage_key' => 'sb_secret_fixture',
+            'scheduling.supabase_url' => 'https://storage.example']);
+        $chat = (string) Str::uuid();
+        $this->postJson($this->base().'/chats', ['id' => $chat])->assertOk();
+        $old = now()->subDays(8);
+        $local = (string) Str::uuid();
+        $hosted = (string) Str::uuid();
+        $orphan = (string) Str::uuid();
+        $fresh = (string) Str::uuid();
+        DB::statement("attach database ':memory:' as storage");
+        DB::statement('create table storage.objects (bucket_id text, name text, created_at text)');
+        foreach ([$hosted => $old, $orphan => $old, $fresh => now()] as $id => $created) {
+            DB::table('storage.objects')->insert(['bucket_id' => 'tuki-uploads', 'name' => $id, 'created_at' => $created]);
+        }
+        foreach ([$local => 'local', $hosted => 'supabase'] as $id => $storage) {
+            DB::table('scheduling.tuki_attachments')->insert(['id' => $id, 'chat_id' => $chat, 'owner_id' => self::OWNER,
+                'term_id' => self::TERM, 'expires_at' => now()->subHour(), 'storage_backend' => $storage]);
+        }
+        $api = 'https://storage.example/storage/v1/object/tuki-uploads';
+        Http::preventStrayRequests();
+        $available = false;
+        Http::fake([$api => function (StorageRequest $request) use (&$available) {
+            if (! $available) {
+                return Http::response([], 503);
+            }
+            DB::table('storage.objects')->whereIn('name', $request->data()['prefixes'])->delete();
+
+            return Http::response([]);
+        }]);
+        $this->postJson('/internal/tuki/prune', [], $this->workerHeaders('prune'))->assertServiceUnavailable();
+        $this->assertDatabaseHas('scheduling.tuki_attachments', ['id' => $hosted]);
+        $available = true;
+        $this->postJson('/internal/tuki/prune', [], $this->workerHeaders('prune'))->assertNoContent();
+        $this->assertDatabaseMissing('scheduling.tuki_attachments', ['id' => $hosted]);
+        $this->assertDatabaseHas('scheduling.tuki_attachments', ['id' => $local]);
+        [$failure, $expired, $orphans] = Http::recorded()->map(fn ($pair) => $pair[0]->data()['prefixes'])->all();
+        $this->assertSame([$hosted], $failure);
+        $this->assertSame([$hosted], $expired);
+        $this->assertSame([$orphan], $orphans);
+    }
+
     private function rehearsalDraft(): array
     {
         DB::table('scheduling.term_faculty')->where('id', 'teacher-a')->update(['name' => 'Ari Demo']);
@@ -146,14 +214,38 @@ class TukiImportTest extends TukiTestCase
 
     public static function sampleCases(): array
     {
-        return [['pdf', 'approve'], ['txt', 'approve'], ['txt', 'decline']];
+        return [['pdf', 'approve', 'local'], ['txt', 'approve', 'local'], ['txt', 'decline', 'local'],
+            ['pdf', 'approve', 'supabase'], ['txt', 'approve', 'supabase']];
     }
 
     #[DataProvider('sampleCases')]
-    public function test_sample_builds_missing_card_and_stages_both_meetings(string $format, string $decision): void
+    public function test_sample_builds_missing_card_and_stages_both_meetings(string $format, string $decision, string $storage): void
     {
+        config(['tuki.storage' => $storage, 'tuki.worker_token' => 'test-worker-token', 'tuki.storage_key' => 'sb_secret_fixture',
+            'scheduling.supabase_url' => 'https://storage.example']);
         $original = $this->rehearsalDraft();
         $sample = fn ($ext) => file_get_contents(base_path("output/pdf/tuki-timetable/weekly-timetable.$ext"));
+        if ($storage === 'supabase') {
+            $objects = [];
+            $key = Encrypter::generateKey('AES-256-GCM');
+            config(['tuki.attachment_key' => base64_encode($key)]);
+            Http::preventStrayRequests();
+            Http::fake(['https://storage.example/storage/v1/object/*' => function (StorageRequest $request) use (&$objects, $sample, $key) {
+                $this->assertTrue($request->hasHeader('apikey', 'sb_secret_fixture'));
+                $id = basename($request->url());
+                if ($request->method() === 'POST') {
+                    $ciphertext = $request->body();
+                    $this->assertContains((new Encrypter($key, 'AES-256-GCM'))->decryptString($ciphertext), [$sample('pdf'), $sample('txt')]);
+                    $this->assertNotContains($ciphertext, [$sample('pdf'), $sample('txt')]);
+                    $objects[$id] = $ciphertext;
+
+                    return Http::response(['Key' => 'tuki-uploads/'.$id]);
+                }
+                $this->assertStringContainsString('/authenticated/tuki-uploads/', $request->url());
+
+                return Http::response($objects[$id]);
+            }]);
+        }
         $caption = 'Put this on the timetable and build whatever is missing.';
         $source = $this->intake("weekly.$format", $sample($format), caption: $caption);
         $rows = $this->review($source)->assertOk()->json();

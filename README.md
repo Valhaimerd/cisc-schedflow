@@ -98,7 +98,7 @@ Set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, the H
 
 For the Vercel container setup, use the [three-role deployment guide](docs/stage3/VERCEL.md).
 
-The live Vercel container serves the workspace. Use the [production deployment guide](docs/stage3/VERCEL.md) for its database, runtime settings, and role checks. The local Docker app and worker also support private file intake and whole-semester planning.
+The live Vercel container serves the workspace. Use the [production deployment guide](docs/stage3/VERCEL.md) for its database, runtime settings, role checks and on-demand Tuki worker. The local Docker app and worker also support private file intake and whole-semester planning.
 
 ## Documentation and D1–D4 PDFs
 

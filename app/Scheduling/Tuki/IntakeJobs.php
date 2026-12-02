@@ -36,6 +36,7 @@ class IntakeJobs
             'file_ids' => json_encode($files, JSON_THROW_ON_ERROR), 'source_revision' => $snapshot->revision,
             'proposal_generation' => $snapshot->proposal_generation, 'pending_id' => $snapshot->pending_id,
             'pending_version' => $snapshot->pending_version, 'expires_at' => $expires, 'created_at' => now(), 'updated_at' => now(),
+            'storage_backend' => AttachmentStorage::backend(),
         ]);
 
         return ['id' => $id, 'status' => 'queued'];
@@ -70,6 +71,7 @@ class IntakeJobs
             'source_revision' => $revision, 'proposal_generation' => $snapshot->proposal_generation,
             'pending_id' => $snapshot->pending_id, 'pending_version' => $snapshot->pending_version,
             'expires_at' => now()->addDay(), 'created_at' => now(), 'updated_at' => now(),
+            'storage_backend' => AttachmentStorage::backend(),
         ]);
 
         return ['id' => $id, 'kind' => 'semester', 'status' => 'queued'];
@@ -83,6 +85,7 @@ class IntakeJobs
     public function retry(string $owner, string $term, string $chat, string $id): array
     {
         abort_unless(config('tuki.worker_available'), 503, self::WORKER_UNAVAILABLE);
+
         return DB::transaction(function () use ($owner, $term, $chat, $id) {
             $query = $this->scope($owner, $term, $chat, $id);
             $job = (clone $query)->lockForUpdate()->first() ?? abort(404);
@@ -130,7 +133,8 @@ class IntakeJobs
 
     public function prune(): int
     {
-        $ids = DB::table(self::TABLE)->where('expires_at', '<=', now())->orderBy('expires_at')->limit(100)->pluck('id');
+        $ids = DB::table(self::TABLE)->where('storage_backend', AttachmentStorage::backend())
+            ->where('expires_at', '<=', now())->orderBy('expires_at')->limit(100)->pluck('id');
 
         return DB::table(self::TABLE)->whereIn('id', $ids)->delete();
     }
@@ -171,7 +175,7 @@ class IntakeJobs
     private function claim(): ?object
     {
         return DB::transaction(function () {
-            $job = DB::table(self::TABLE)->where('expires_at', '>', now())
+            $job = DB::table(self::TABLE)->where('storage_backend', AttachmentStorage::backend())->where('expires_at', '>', now())
                 ->where(fn (Builder $queue) => $queue->where('status', 'queued')->orWhere(fn (Builder $interrupted) => $interrupted->where('status', 'running')->where('lease_until', '<=', now())))
                 ->orderBy('created_at')->orderBy('id')->lock('for update skip locked')->first();
             if ($job === null) {
@@ -221,13 +225,13 @@ class IntakeJobs
     private function scope(string $owner, string $term, string $chat, string $id): Builder
     {
         return DB::table(self::TABLE)->where(['id' => $id, 'owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat])
-            ->where('expires_at', '>', now());
+            ->where('storage_backend', AttachmentStorage::backend())->where('expires_at', '>', now());
     }
 
     private function uploads(string $owner, string $term, string $chat, array $ids): Builder
     {
         return DB::table(Attachments::TABLE)->where(['owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat])
-            ->where('expires_at', '>', now())->whereIn('id', $ids);
+            ->where('storage_backend', AttachmentStorage::backend())->where('expires_at', '>', now())->whereIn('id', $ids);
     }
 
     private function snapshot(string $owner, string $term): ?object
