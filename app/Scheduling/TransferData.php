@@ -108,10 +108,13 @@ class TransferData
         return $tables;
     }
 
-    public static function tables(object $term, array $datasets, array $rows, bool $template, bool $workbook): array
+    public static function tables(object $term, array $datasets, array $rows, bool $template, bool $workbook, ?string $sourceContext = null): array
     {
         $tables = [];
         $metadata = ['schema_version' => self::VERSION, 'term_id' => $term->id, 'source_revision' => (string) $term->revision];
+        if ($sourceContext !== null) {
+            $metadata['source_context'] = $sourceContext;
+        }
         if ($workbook) {
             $tables['metadata'] = ['columns' => array_keys($metadata), 'rows' => [$metadata]];
             if ($template) {
@@ -184,7 +187,8 @@ class TransferData
                 }
                 abort_if(isset($headings[$field]), 422, "Two columns in $name map to $field.");
                 $headings[$field] = $original;
-                if (! isset($columns[$field]) && ! in_array($field, ['term_id', 'schema_version', 'source_revision', 'location', 'subject', 'section', 'uid', 'recurrence', 'excluded_dates', 'end_time', 'date', 'series_start', 'series_until', 'duration_minutes'], true)) {
+                if (! isset($columns[$field]) && ! in_array($field, ['term_id', 'schema_version', 'source_revision', 'source_context', 'location', 'subject', 'section', 'uid', 'recurrence', 'excluded_dates', 'end_time', 'date', 'series_start', 'series_until', 'duration_minutes'], true)
+                    && ! (isset($table['evidence']) && in_array($field, ['subject_code', 'assessment_type'], true))) {
                     $warnings[] = "Unmapped column $original in $name.";
                 }
             }
@@ -200,6 +204,7 @@ class TransferData
                 if (isset($rows[$key])) {
                     $key .= '#'.($i + 1);
                 }
+                $evidence = $table['evidence'][$i] ?? null;
                 $fields = array_replace($fields, array_map(fn ($value) => trim((string) $value), Arr::only($edits[$key] ?? [], self::COLUMNS[$dataset])));
                 $values = array_replace(array_fill_keys(self::COLUMNS[$dataset], ''), Arr::only($fields, self::COLUMNS[$dataset]));
                 $revision = $fields['source_revision'] ?? $bookRevision;
@@ -213,6 +218,10 @@ class TransferData
                 $rows[$key] = ['key' => $key, 'dataset' => $dataset, 'row' => $coord, 'values' => $values,
                     'calendar' => Arr::only($fields, ['uid', 'end_time', 'series_start', 'series_until', 'excluded_dates', 'duration_minutes']),
                     'issue' => $table['issues'][$i] ?? null, 'older' => $older];
+                if ($evidence !== null) {
+                    $rows[$key]['evidence'] = $evidence;
+                    $rows[$key]['anchors'] = Arr::only($fields, ['subject_code', 'section', 'assessment_type']);
+                }
             }
         }
 

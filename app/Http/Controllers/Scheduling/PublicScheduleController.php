@@ -6,6 +6,7 @@ use App\Scheduling\AcademicHorizon;
 use App\Scheduling\FacultyAccess;
 use App\Scheduling\FacultyRelease;
 use App\Scheduling\PublishTerm;
+use App\Scheduling\Tuki\Proposals;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -58,6 +59,11 @@ class PublicScheduleController
             'faculty' => FacultyAccess::publicActor($faculty)];
         if ($registrar) {
             $result['editor'] = ['revision' => (int) $row->revision, 'term' => AcademicHorizon::status($row)];
+            $proposals = app(Proposals::class);
+            $pending = $proposals->pending(RegistrarSessionController::requireRegistrar($request), $term);
+            if ($pending) {
+                $result['editor']['proposal'] = $proposals->context($pending);
+            }
         }
 
         return response()->json($result);

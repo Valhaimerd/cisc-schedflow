@@ -2,6 +2,7 @@
 
 namespace App\Scheduling;
 
+use App\Scheduling\Tuki\IntakeTransfer;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -12,24 +13,31 @@ class TransferDataImport
     public function __construct(private ClassCatalog $catalog, private ClassSetupWrites $setup, private DraftRules $rules, private TransferDataChanges $changes) {}
 
     /** The caller owns the transaction. A preview always rolls this work back. */
-    public function evaluate(object $term, array $input, ?array $selected = null, ?array $source = null): array
+    public function evaluate(object $term, array $input, ?array $selected = null, ?array $source = null, ?array $working = null): array
     {
-        $state = $this->setup->state($term, includeStandardCards: true);
-        $catalog = $this->catalog->forTerm($term, $state['setup']);
+        $state = $working ?? $this->setup->state($term, includeStandardCards: true);
+        $catalog = $this->catalog->forTerm($term, $state['setup'], $state['subjectEffects'] ?? []);
         $existing = TransferData::rows($state, $catalog);
-        $rows = TransferDataRows::classify($input, $existing, $term->id);
+        $rows = TransferDataRows::classify(IntakeTransfer::resolveCards($input, $existing), $existing, $term->id);
         if ($source !== null) {
-            TransferDataSource::compare($term, $rows, $existing, $source);
+            TransferDataSource::compare($term, $rows, $existing, $source, $state['transferEffects'] ?? []);
         }
         $entries = array_column($state['entries'], null, 'id');
         $cards = array_column($state['cards'], null, 'id');
         foreach ($rows as $key => $row) {
-            if ($row['status'] !== 'unchanged' || empty($row['calendar']['uid'])) {
+            if ($row['status'] !== 'unchanged' || ! str_ends_with($row['dataset'], '_placements')) {
                 continue;
             }
+            $event = $row['calendar'];
+            $duration = (string) ($event['duration_minutes'] ?? '');
             try {
-                $entry = $entries[$row['after']['id']];
-                $this->calendar($term, $entry, $cards[$entry['cardId']], $row['calendar'], $state);
+                if ($duration !== '') {
+                    $this->changes->placement($row['after'], $row['dataset'] === 'assessment_placements', $cards, $entries, $duration);
+                }
+                if (! empty($event['uid'])) {
+                    $entry = $entries[$row['after']['id']];
+                    $this->calendar($term, $entry, $cards[$entry['cardId']], $event, $state);
+                }
             } catch (ValidationException|HttpExceptionInterface $e) {
                 self::block($rows, $key, $e);
             }
@@ -62,7 +70,12 @@ class TransferDataImport
                 $known = array_column($catalog['references'], null, 'id')[$v['id']] ?? null;
                 abort_if($known && ! TransferData::externalSubject($known), 422, 'Only Class Builder subject definitions are editable here.');
                 abort_if($known && empty($known['custom']) && ! empty($known['labComponentId']) !== ($v['has_lab'] === 'yes'), 422, 'This curriculum definition specifies its laboratory.');
-                $this->setup->subject($term, $state, $subject, false);
+                if ($working === null) {
+                    $this->setup->subject($term, $state, $subject, false);
+                } else {
+                    $state = $this->setup->previewSubject($term, $state, $subject, false);
+                    $catalog = $this->catalog->forTerm($term, $state['setup'], $state['subjectEffects'] ?? []);
+                }
             } catch (HttpExceptionInterface|ValidationException $e) {
                 self::block($rows, $key, $e);
             }
@@ -76,7 +89,7 @@ class TransferDataImport
         if (! $scheduleKeys) {
             return ['rows' => $rows, 'state' => $state];
         }
-        $catalog = $this->catalog->forTerm($term, $state['setup']);
+        $catalog = $this->catalog->forTerm($term, $state['setup'], $state['subjectEffects'] ?? []);
         $commands = $this->scheduleInputs($term, $state, $catalog, $scheduleKeys, $rows);
         if ($commands) {
             try {

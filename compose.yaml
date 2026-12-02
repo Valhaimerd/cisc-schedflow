@@ -3,6 +3,7 @@ name: cisc-schedflow
 services:
   app:
     build: .
+    image: ${SCHEDFLOW_IMAGE:-cisc-schedflow-app}
     ports:
       - "127.0.0.1:${SCHEDFLOW_PORT:-8080}:8000"
     env_file:
@@ -10,9 +11,29 @@ services:
         required: false
     environment:
       APP_URL: "http://127.0.0.1:${SCHEDFLOW_PORT:-8080}"
+    volumes:
+      - tuki-files:/app/storage/app/private/tuki
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
       interval: 3s
       timeout: 3s
       retries: 10
       start_period: 5s
+
+  tuki-worker:
+    profiles: [tuki]
+    image: ${SCHEDFLOW_IMAGE:-cisc-schedflow-app}
+    command: ["php", "artisan", "tuki:work-intake"]
+    env_file:
+      - path: .env.docker
+        required: false
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - tuki-files:/app/storage/app/private/tuki
+    restart: on-failure
+    mem_limit: 256m
+
+volumes:
+  tuki-files:

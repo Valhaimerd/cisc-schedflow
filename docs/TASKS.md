@@ -2,6 +2,14 @@
 
 The [frontend implementation plan](superpowers/plans/2026-11-28-class-scheduler-assistant-frontend.md) groups the first Class Schedule release into three frontend phases. The [workspace UI notes](WORKSPACE-UI.md) describe the existing room editor and the new walkthrough controls.
 
+## Stage 4 release rehearsal · 3 December 2026
+
+Disposable PostgreSQL and live Chromium verified that a registrar can recover and adjust a Tuki proposal, retry approval after an interruption, and release the approved draft with Publish. The local report records the builder-save slowdown under concurrent semester planning and the outstanding hosted Development and Gemini rehearsals. [Release verification and readiness](stage4/RELEASE-VERIFICATION.md)
+
+## Stage 4 file intake and proposal review · 3 December 2026
+
+Tuki can process PDF, TXT and CSV attachments through a recoverable local worker. Source evidence survives corrections in the shared Import / Export review and remains available in the proposal. The registrar selects rows, can make further adjustments in the ordinary builders, and decides the proposal. Approval commits the private draft and any transfer receipts. Publish remains the separate guest and faculty release. [Assignment evidence and next batch](stage4/DELIVERY-RECORD.md)
+
 ## Stage 3 workspace review · 1 December 2026
 
 Guest and faculty printing and registrar import review now share the center panel. Desktop and phone review led to a single accessible file picker, narrower footer spacing and repeated-reference corrections that retain individual overrides. A class-and-quiz workbook was exercised through two real release revisions on disposable PostgreSQL. The official Development container served a published room timetable. See the [Stage 3 checks, screenshots and open acceptance items](stage3/VERIFICATION.md).

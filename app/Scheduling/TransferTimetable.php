@@ -2,6 +2,7 @@
 
 namespace App\Scheduling;
 
+use App\Scheduling\Tuki\Proposals;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -9,7 +10,7 @@ class TransferTimetable
 {
     public function __construct(private ClassCatalog $catalog) {}
 
-    public function read(object $term, array $query, bool $registrar, ?object $faculty): array
+    public function read(object $term, array $query, bool $registrar, ?object $faculty, ?object $proposal = null): array
     {
         $source = $query['source'] ?? 'published';
         $scope = $query['scope'] ?? 'venue';
@@ -17,9 +18,11 @@ class TransferTimetable
         $mode = $query['mode'] ?? 'schedule';
         $format = $query['format'] ?? 'preview';
         $week = isset($query['week']) ? CarbonImmutable::parse($query['week']) : null;
-        abort_if(! $registrar && ($source === 'draft' || $scope === 'all' || $mode === 'all'
+        abort_if(! $registrar && ($source !== 'published' || $scope === 'all' || $mode === 'all'
             || count($keys) > 1 || ! in_array($format, ['preview', 'options'], true)), 403);
         abort_if($scope === 'faculty' && ! $faculty && ! $registrar, 403);
+        abort_if($source === 'pending' && $proposal === null, 404);
+        abort_if($proposal && (int) $proposal->base_revision !== (int) $term->revision, 409, 'The saved draft changed. Refresh the pending Tuki review before exporting.');
         [$year] = AcademicHorizon::current(now());
         $withinHorizon = $term->academic_year_start >= $year - 1 && $term->academic_year_start <= $year + 1;
         abort_unless($withinHorizon, 404);
@@ -35,9 +38,13 @@ class TransferTimetable
         }
         $release = $source === 'published' ? PublishTerm::latestRelease($term->id, $columns) : null;
         abort_unless($registrar || (new AcademicHorizon)->isPublic($term) || ($faculty && $release), 404);
-        $version = $source === 'draft' ? (string) $term->revision : $release?->id;
+        $version = match ($source) {
+            'pending' => Proposals::versionToken($proposal),
+            'draft' => (string) $term->revision,
+            default => $release?->id,
+        };
         abort_if(isset($query['version']) && $query['version'] !== $version, 409, 'The timetable changed. Refresh the preview before downloading.');
-        $context = $source === 'draft' ? $this->draft($term) : $this->released($release, $registrar || $faculty !== null);
+        $context = $source === 'published' ? $this->released($release, $registrar || $faculty !== null) : $this->draft($term, $proposal);
         $calendar = $context['calendar'] ?? [];
         $starts = $calendar['startsOn'] ?? $release->approved_start ?? $term->starts_on;
         $ends = $calendar['endsOn'] ?? $release->approved_end ?? $term->ends_on;
@@ -103,6 +110,9 @@ class TransferTimetable
         $preview = ['term' => array_replace($status, ['startsOn' => $starts, 'endsOn' => $ends]), 'source' => $source,
             'version' => $version, 'publishedAt' => $release?->published_at, 'mode' => $mode, 'week' => $query['week'] ?? null,
             'options' => $options, 'groups' => $groups, 'entryCount' => count($selected)];
+        if ($proposal) {
+            $preview['proposalVersion'] = (int) $proposal->version;
+        }
         if ($format === 'ics') {
             $dates = $calendar['nonTeachingDates'] ?? DB::table('scheduling.term_non_teaching_dates')->where('term_id', $term->id)->pluck('date')->all();
 
@@ -112,9 +122,9 @@ class TransferTimetable
         return [$preview, array_values($selected), [], []];
     }
 
-    private function draft(object $term): array
+    private function draft(object $term, ?object $proposal): array
     {
-        $raw = DB::table('scheduling.drafts')->where('term_id', $term->id)->value('state');
+        $raw = $proposal?->candidate ?? DB::table('scheduling.drafts')->where('term_id', $term->id)->value('state');
         $draft = $raw ? json_decode($raw, true, flags: JSON_THROW_ON_ERROR) : [];
         $entries = $draft['entries'] ?? [];
         $people = DB::table('scheduling.term_faculty')->where('term_id', $term->id)->get(['id', 'name']);

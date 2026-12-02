@@ -35,14 +35,7 @@ class PlacementConflicts
         foreach ($entries as $index => $left) {
             for ($i = 0; $i < $index; $i++) {
                 $right = $entries[$i];
-                if ($left['mode'] !== $right['mode'] || $left['day'] !== $right['day']
-                    || $left['start'] >= $right['end'] || $right['start'] >= $left['end']) {
-                    continue;
-                }
-                if (! empty($left['date']) && ! empty($right['date']) && $left['date'] !== $right['date']) {
-                    continue;
-                }
-                $conflict = self::resource($left, $right);
+                $conflict = self::between($left, $right);
                 if ($conflict !== null) {
                     $date = $right['date'] ?? $left['date'] ?? null;
                     $day = $date ? CarbonImmutable::parse($date, AcademicHorizon::TIMEZONE)->format('l, M j, Y')
@@ -52,6 +45,17 @@ class PlacementConflicts
                 }
             }
         }
+    }
+
+    public static function between(array $left, array $right): ?string
+    {
+        if ($left['mode'] !== $right['mode'] || $left['day'] !== $right['day']
+            || $left['start'] >= $right['end'] || $right['start'] >= $left['end']
+            || (! empty($left['date']) && ! empty($right['date']) && $left['date'] !== $right['date'])) {
+            return null;
+        }
+
+        return self::resource($left, $right);
     }
 
     private static function time(float $hour): string

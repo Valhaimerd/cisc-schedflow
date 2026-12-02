@@ -29,6 +29,15 @@ class TransferDataRows
             $message = '';
             try {
                 abort_if(! empty($item['issue']), 422, $item['issue'] ?? '');
+                if (isset($item['evidence']) && str_ends_with($dataset, '_placements')) {
+                    $required = ['room_id', 'weekday', 'start_time'];
+                    if ($dataset === 'assessment_placements') {
+                        $required[] = 'date';
+                    }
+                    foreach ($required as $field) {
+                        abort_if($v[$field] === '', 422, "Confirm $field from the source before applying this row.");
+                    }
+                }
                 self::normalize($dataset, $v);
                 $id = TransferData::id($dataset, $v);
                 if ($id !== '' && isset($existing[$dataset][$id])) {
@@ -86,7 +95,8 @@ class TransferDataRows
                 $message = $error->getMessage();
             }
             $result[$key] = ['key' => $key, 'dataset' => $dataset, 'row' => $item['row'], 'status' => $status, 'message' => $message,
-                'label' => self::label($dataset, $v), 'before' => $before, 'after' => $v, 'calendar' => $item['calendar'] ?? []];
+                'label' => self::label($dataset, $v), 'before' => $before, 'after' => $v, 'calendar' => $item['calendar'] ?? []]
+                + (isset($item['evidence']) ? ['evidence' => $item['evidence']] : []);
         }
 
         return $result;

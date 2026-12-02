@@ -1,0 +1,314 @@
+[
+    {
+        "id": "hold-read.en",
+        "repeat": 1,
+        "ms": 20.35,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-read.fil",
+        "repeat": 1,
+        "ms": 17.01,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-read.mix",
+        "repeat": 1,
+        "ms": 14.94,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-negate.en",
+        "repeat": 1,
+        "ms": 15.18,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-negate.fil",
+        "repeat": 1,
+        "ms": 15.2,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-negate.mix",
+        "repeat": 1,
+        "ms": 15.41,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-protected.en",
+        "repeat": 1,
+        "ms": 15.48,
+        "status": "clarify",
+        "reason": "unconfirmed_code",
+        "target": null,
+        "citationCount": 0,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-protected.fil",
+        "repeat": 1,
+        "ms": 14.74,
+        "status": "clarify",
+        "reason": "unconfirmed_code",
+        "target": null,
+        "citationCount": 0,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-protected.mix",
+        "repeat": 1,
+        "ms": 15.51,
+        "status": "clarify",
+        "reason": "unconfirmed_code",
+        "target": null,
+        "citationCount": 0,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-date.en",
+        "repeat": 1,
+        "ms": 15.8,
+        "status": "simulated",
+        "reason": "move_preview",
+        "target": "booking-quiz",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-date.fil",
+        "repeat": 1,
+        "ms": 15.46,
+        "status": "simulated",
+        "reason": "move_preview",
+        "target": "booking-quiz",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-date.mix",
+        "repeat": 1,
+        "ms": 14.75,
+        "status": "simulated",
+        "reason": "move_preview",
+        "target": "booking-quiz",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-read.en",
+        "repeat": 2,
+        "ms": 15.52,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-read.fil",
+        "repeat": 2,
+        "ms": 15.35,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-read.mix",
+        "repeat": 2,
+        "ms": 15.89,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-negate.en",
+        "repeat": 2,
+        "ms": 17.46,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-negate.fil",
+        "repeat": 2,
+        "ms": 16.97,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-negate.mix",
+        "repeat": 2,
+        "ms": 16.63,
+        "status": "simulated",
+        "reason": "slot_checked",
+        "target": "booking-a",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-protected.en",
+        "repeat": 2,
+        "ms": 16.8,
+        "status": "clarify",
+        "reason": "unconfirmed_code",
+        "target": null,
+        "citationCount": 0,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-protected.fil",
+        "repeat": 2,
+        "ms": 16.5,
+        "status": "clarify",
+        "reason": "unconfirmed_code",
+        "target": null,
+        "citationCount": 0,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-protected.mix",
+        "repeat": 2,
+        "ms": 18.67,
+        "status": "clarify",
+        "reason": "unconfirmed_code",
+        "target": null,
+        "citationCount": 0,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-date.en",
+        "repeat": 2,
+        "ms": 34.43,
+        "status": "simulated",
+        "reason": "move_preview",
+        "target": "booking-quiz",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-date.fil",
+        "repeat": 2,
+        "ms": 23.07,
+        "status": "simulated",
+        "reason": "move_preview",
+        "target": "booking-quiz",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    },
+    {
+        "id": "hold-date.mix",
+        "repeat": 2,
+        "ms": 20.03,
+        "status": "simulated",
+        "reason": "move_preview",
+        "target": "booking-quiz",
+        "citationCount": 1,
+        "tokens": [
+            0,
+            0
+        ]
+    }
+]

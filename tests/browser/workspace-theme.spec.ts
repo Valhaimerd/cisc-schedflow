@@ -5,12 +5,11 @@ test("theme preference follows the device and persists after a manual switch", a
   await page.goto("/explore");
   const light = page.getByRole("button", { name: "Switch to light mode" });
   const dark = page.getByRole("button", { name: "Switch to dark mode" });
-  const gecko = page.getByRole("button", { name: "Tiko the gecko" });
+  const gecko = page.getByRole("button", { name: "Open Tuki chat" });
   const root = page.locator("html");
   await expect(light).toBeVisible();
   await expect(light.locator("svg")).toHaveAttribute("data-icon", "sun");
-  await expect(gecko).toBeDisabled();
-  await expect(gecko.locator("svg")).toHaveAttribute("stroke", "currentColor");
+  await expect(gecko).toHaveCount(0);
   await page.emulateMedia({ colorScheme: "light" });
   await expect(dark).toBeVisible();
   await page.emulateMedia({ colorScheme: "dark" });
@@ -20,8 +19,7 @@ test("theme preference follows the device and persists after a manual switch", a
   if (!isMobile) await expect(dark).toBeFocused();
   await expect(dark.locator("svg")).toHaveAttribute("data-icon", "moon");
   await expect(dark.locator("xpath=preceding-sibling::*[1]")).toHaveText("About SchedFlow");
-  await expect(dark.locator("xpath=following-sibling::*[1]")).toHaveAccessibleName("Tiko the gecko");
-  await expect(gecko).toHaveCSS("color", await dark.evaluate(button => getComputedStyle(button).color));
+
   await page.route("**/build/assets/*.js", (route) => route.abort());
   await page.reload();
   await expect(root).toHaveAttribute("data-theme", "light");
@@ -37,7 +35,7 @@ test("theme preference follows the device and persists after a manual switch", a
   if (isMobile) {
     await page.setViewportSize({ width: 320, height: 680 });
     await expect(dark).toBeInViewport();
-    await expect(gecko).toBeInViewport();
+    await expect(gecko).toHaveCount(0);
     await expect(academicTermPicker(page)).toBeInViewport();
     await page.setViewportSize({ width: 760, height: 360 });
     await expect(dark).toBeInViewport();

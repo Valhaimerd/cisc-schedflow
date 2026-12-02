@@ -132,7 +132,7 @@ class TransferDataChanges
         abort_unless($card && ($card['mode'] === 'exam') === $exam, 422, 'Choose a matching card ID or include that card in the import.');
         $part = $r['part'] === '' ? 0 : filter_var($r['part'], FILTER_VALIDATE_INT);
         abort_unless($part !== false && isset($card['parts'][$part]), 422, 'Choose an existing card part (first part is 0).');
-        abort_if($duration !== '' && (float) $duration !== (float) $card['parts'][$part], 422, 'The calendar event duration differs from the card part.');
+        abort_if($duration !== '' && (float) $duration !== (float) $card['parts'][$part], 422, 'The source duration differs from the card part.');
         $day = filter_var($r['weekday'], FILTER_VALIDATE_INT);
         abort_unless($day >= 1 && $day <= 7, 422, 'Choose weekday 1–7 (Monday–Sunday).');
         abort_unless(preg_match('/^(\d{2}):(00|30)$/D', $r['start_time'], $time), 422, 'Enter a half-hour start time in HH:mm format.');

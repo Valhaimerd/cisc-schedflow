@@ -11,10 +11,13 @@ class ScheduleReleaseController
 {
     public function review(Request $request, string $term, PublishTerm $release): JsonResponse
     {
-        RegistrarSessionController::requireRegistrar($request);
+        $registrar = RegistrarSessionController::requireRegistrar($request);
         abort_unless(Str::isUuid($term), 404);
 
-        return response()->json($release->review($term));
+        $query = $request->validate(['source' => 'sometimes|in:draft,pending']);
+
+        return response()->json($release->review($term, $registrar, $query['source'] ?? 'draft'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function publish(Request $request, string $term, PublishTerm $release): JsonResponse

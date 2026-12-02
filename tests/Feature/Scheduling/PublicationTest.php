@@ -116,6 +116,58 @@ class PublicationTest extends TestCase
         DB::table('scheduling.drafts')->insert(['term_id' => self::TERM, 'state' => json_encode($draft)]);
     }
 
+    public function test_pending_timetable_and_editable_exports_are_separate_from_the_saved_draft_and_release(): void
+    {
+        $this->storeTransferFixture();
+        $saved = DB::table('scheduling.drafts')->value('state');
+        $candidate = json_decode($saved, true);
+        $candidate['entries'][0]['start'] = 11;
+        $candidate['entries'][0]['end'] = 14;
+        $proposal = 'a6731091-5853-44f0-95dc-ad570dae3eb3';
+        DB::statement('create table scheduling.tuki_proposals (id text, owner_id text, term_id text, version integer, base_revision integer, status text, candidate text)');
+        DB::table('scheduling.tuki_proposals')->insert(['id' => $proposal, 'owner_id' => self::REGISTRAR, 'term_id' => self::TERM,
+            'version' => 2, 'base_revision' => 4, 'status' => 'pending', 'candidate' => json_encode($candidate)]);
+        $timetable = $this->termUrl.'/transfer/timetable?scope=venue&keys[]=g3';
+        $data = $this->termUrl.'/transfer/data?datasets[]=class_placements';
+        $this->getJson($timetable.'&source=pending')->assertForbidden();
+        $this->getJson($data.'&format=summary&source=pending')->assertUnauthorized();
+        $this->signIn();
+        $token = "proposal-$proposal-v2";
+        foreach (['published' => 9, 'draft' => 10, 'pending' => 11] as $source => $start) {
+            $endpoint = $timetable."&source=$source";
+            $version = $this->getJson($endpoint)->assertOk()->assertJsonPath('groups.0.entries.0.start', $start)->json('version');
+            $csv = $this->get($endpoint."&format=csv&version=$version")->assertOk()->streamedContent();
+            $this->assertStringContainsString(sprintf('%02d:00', $start), $csv);
+        }
+        $this->getJson($timetable.'&source=pending')->assertOk()->assertJsonPath('version', $token)->assertJsonPath('proposalVersion', 2);
+        $this->getJson($timetable.'&source=pending&format=csv&version=4')->assertConflict();
+        $this->getJson($data.'&format=summary&source=pending')->assertOk()->assertJsonPath('version', $token);
+        $this->getJson($data.'&format=csv&source=pending&version=4')->assertConflict();
+        $editable = $this->get($data.'&format=csv&source=pending&version='.$token)->assertOk()->streamedContent();
+        $this->assertStringContainsString('11:00', $editable);
+        $this->assertStringContainsString('Pending Tuki review', $editable);
+        $pendingCalendar = $this->get($timetable.'&source=pending&format=ics&version='.$token)->assertOk()->streamedContent();
+        $publishedCalendar = $this->get($timetable.'&source=published&format=ics')->assertOk()->streamedContent();
+        $this->assertStringContainsString('X-WR-CALNAME:Pending Tuki review', $pendingCalendar);
+        $this->assertNotSame(str($publishedCalendar)->after('UID:')->before("\r\n")->value(),
+            str($pendingCalendar)->after('UID:')->before("\r\n")->value());
+        $this->getJson($this->termUrl.'/release?source=pending')->assertOk()->assertJsonPath('changes.0.before.start', 9)
+            ->assertJsonPath('changes.0.after.start', 11)->assertJsonPath('canClearEdits', false);
+        $this->getJson($this->termUrl.'/release')->assertOk()->assertJsonPath('changes.0.after.start', 10)->assertJsonPath('canClearEdits', false);
+        $this->postJson($this->termUrl.'/release', ['expectedRevision' => 4])->assertConflict();
+
+        DB::table('scheduling.tuki_proposals')->where('id', $proposal)->update(['version' => 3]);
+        $this->getJson($timetable.'&source=pending&format=csv&version='.$token)->assertConflict();
+        $this->getJson($data.'&source=pending&format=csv&version='.$token)->assertConflict();
+
+        DB::table('scheduling.tuki_proposals')->where('id', $proposal)->update(['owner_id' => $proposal]);
+        $this->getJson($timetable.'&source=pending')->assertNotFound();
+        $this->getJson($data.'&source=pending&format=summary')->assertNotFound();
+        $this->getJson($this->termUrl.'/release?source=pending')->assertNotFound();
+        $this->assertSame($saved, DB::table('scheduling.drafts')->value('state'));
+        $this->assertDatabaseCount('scheduling.releases', 1);
+    }
+
     public function test_dated_assessments_use_the_calendar_day_and_selected_version_bounds_in_every_timetable_format(): void
     {
         $this->storeTransferFixture();
@@ -158,6 +210,7 @@ class PublicationTest extends TestCase
     public function test_standard_cards_are_private_term_drafts_and_removals_persist(): void
     {
         config(['scheduling.standard_cards' => true]);
+        DB::table('scheduling.term_faculty')->where('term_id', self::TERM)->update(['cisc' => true]);
         $this->signIn();
         $snapshot = $this->getJson($this->termUrl.'/editor')->assertOk()->json();
         $cards = collect($snapshot['cards']);
@@ -166,6 +219,12 @@ class PublicationTest extends TestCase
         $this->assertTrue($lecture['standardTemplate']);
         $this->assertSame('', $lecture['instructor']);
         $this->assertSame(['curriculum:it51a'], $lecture['requiredLabComponentIds']);
+        $lab = $cards->firstWhere(fn ($card) => ($card['lab']['lectureId'] ?? '') === $lecture['id']);
+        $this->assertSame('IT51A', $lab['label'] ?? null);
+        $this->assertSame([180], $lab['parts']);
+        $this->assertSame('BSIT 2A', $lab['section']);
+        $this->assertTrue($lab['standardTemplate']);
+        $this->assertSame('', $lab['instructor']);
         $this->assertTrue($external['externalSubject']);
         $this->assertArrayNotHasKey('externalVenue', $external);
         $this->assertTrue($cards->contains(fn ($card) => $card['label'] === 'ESC33' && $card['section'] === 'BSEE 2A'));
@@ -175,6 +234,16 @@ class PublicationTest extends TestCase
         $this->assertNull($bsee[0]['students']);
         $this->getJson($this->termUrl.'/weekly')->assertJsonCount(0, 'entries');
         $this->getJson($this->termUrl.'/release')->assertJsonPath('unplacedCards', 0);
+        $missingFaculty = $snapshot['cards'];
+        foreach ($missingFaculty as &$card) {
+            if ($card['id'] === $lecture['id']) {
+                $card['instructor'] = 'Fixture Instructor';
+            }
+        }
+        unset($card);
+        $this->postJson($this->termUrl.'/commands', ['expectedRevision' => $snapshot['revision'], 'action' => 'schedule',
+            'input' => ['cards' => $missingFaculty, 'entries' => []]])->assertUnprocessable()
+            ->assertJsonPath('message', 'Assign an instructor to every lab before completing the class.');
         $releaseId = $this->postJson($this->termUrl.'/release', ['expectedRevision' => $snapshot['revision']])->assertCreated()->json('releaseId');
 
         $this->postJson($this->termUrl.'/commands', ['expectedRevision' => $snapshot['revision'], 'action' => 'schedule', 'input' => [
@@ -189,6 +258,55 @@ class PublicationTest extends TestCase
         $this->getJson($this->termUrl.'/release')->assertJsonPath('hasScheduleEdits', false);
         $this->postJson($this->termUrl.'/commands', ['expectedRevision' => $revision, 'action' => 'clear-unpublished',
             'input' => ['publishedReleaseId' => $releaseId]])->assertOk()->assertJsonPath('cards', $retained);
+
+        $current = $this->getJson($this->termUrl.'/editor')->assertOk()->json();
+        $assigned = $current['cards'];
+        foreach ($assigned as &$card) {
+            if (in_array($card['id'], [$lecture['id'], $lab['id']], true)) {
+                $card['instructor'] = 'Fixture Instructor';
+            }
+        }
+        unset($card);
+        $completed = $this->postJson($this->termUrl.'/commands', ['expectedRevision' => $current['revision'], 'action' => 'schedule',
+            'input' => ['cards' => $assigned, 'entries' => []]])->assertOk()->json('cards');
+        $completedGroup = collect($completed)->whereIn('id', [$lecture['id'], $lab['id']])->keyBy('id');
+        $this->assertSame(['Fixture Instructor', 'Fixture Instructor'], $completedGroup->pluck('instructor')->all());
+        $this->assertFalse($completedGroup->contains(fn ($card) => $card['standardTemplate'] ?? false));
+        $this->assertSame($lecture['id'], $completedGroup[$lab['id']]['lab']['lectureId']);
+    }
+
+    public function test_a_year_only_laboratory_course_can_create_templates_in_either_regular_semester(): void
+    {
+        config(['scheduling.standard_cards' => true]);
+        $secondYear = config('scheduling-standard.1.BSIT.2');
+        config(['scheduling-standard.1.BSIT.2' => array_values(array_diff($secondYear, ['it53']))]);
+        $this->signIn();
+        $state = $this->getJson($this->termUrl.'/editor')->assertOk()->json();
+        $this->assertSame(['BSIT 2A', 'BSIT 2B', 'BSIT 2C'], array_column(array_filter($state['cards'], fn ($card) => $card['label'] === 'IT53A'), 'section'));
+
+        DB::table('scheduling.terms')->where('id', self::TERM)->update(['semester' => 2]);
+        DB::table('scheduling.drafts')->where('term_id', self::TERM)->delete();
+        $state = $this->getJson($this->termUrl.'/editor')->assertOk()->json();
+        $this->assertSame(['BSIT 2A', 'BSIT 2B', 'BSIT 2C'], array_column(array_filter($state['cards'], fn ($card) => $card['label'] === 'IT53A'), 'section'));
+        $this->assertFalse(collect($state['cards'])->contains(fn ($card) => $card['label'] === 'IT51A'));
+    }
+
+    public function test_existing_standard_cards_get_missing_labs_without_recreating_removed_lectures(): void
+    {
+        config(['scheduling.standard_cards' => true]);
+        $this->signIn();
+        $first = $this->getJson($this->termUrl.'/editor')->assertOk()->json();
+        $stored = json_decode(DB::table('scheduling.drafts')->where('term_id', $first['term']['id'])->value('state'), true);
+        $stored['standardCardsProvisioned'] = true;
+        $stored['cards'] = array_values(array_filter($stored['cards'], fn ($card) => empty($card['lab']) && $card['label'] !== 'IT51'));
+        $this->storeDraft($stored);
+
+        $next = $this->getJson($this->termUrl.'/editor')->assertOk()->json();
+        $cards = collect($next['cards']);
+        $lecture = $cards->firstWhere(fn ($card) => $card['label'] === 'IT53' && $card['section'] === 'BSIT 2B');
+        $this->assertTrue($cards->contains(fn ($card) => ($card['lab']['lectureId'] ?? '') === $lecture['id'] && $card['label'] === 'IT53A'));
+        $this->assertFalse($cards->contains(fn ($card) => in_array($card['label'], ['IT51', 'IT51A'])));
+        $this->getJson($this->termUrl.'/editor')->assertOk()->assertJsonPath('revision', $next['revision'])->assertJsonPath('cards', $next['cards']);
     }
 
     public function test_standard_card_can_be_completed_as_an_internal_class(): void

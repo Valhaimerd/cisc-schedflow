@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onDeactivated, shallowRef, useTemplateRef, watch } from "vue";
 import { assessmentDateLabel, scheduleRoomName, timeRange, weekDays, type PreviewEntry } from "./preview-schedule";
-import { scheduleRequest, WorkspaceError, type EditorTerm, type ScheduleReleaseReview } from "./schedule-workspace-api";
+import { scheduleRequest, WorkspaceError, type EditorTerm, type EditorVersion, type ScheduleReleaseReview } from "./schedule-workspace-api";
 import WorkspaceNavIcon from "./WorkspaceNavIcon.vue";
 import WorkspacePanelStatus from "./WorkspacePanelStatus.vue";
 import { dialogBackdrop } from "./dialog-backdrop";
@@ -10,6 +10,7 @@ type Publication = { termId: string; revision: number; releaseId: string; create
 const props = defineProps<{
   termId: string; termLabel: string; csrf: string; disabled: boolean; loadingSnapshot?: boolean;
   revision?: number; releaseId?: string | null; checkFreshness: (force?: boolean) => Promise<boolean>;
+  proposal?: EditorVersion["proposal"];
 }>();
 const emit = defineEmits<{ published: [result: Publication]; cleared: [draft: EditorTerm]; expired: [] }>();
 const launcher = useTemplateRef<HTMLButtonElement>("launcher");
@@ -23,12 +24,14 @@ const saving = shallowRef(false);
 const backdrop = dialogBackdrop(close, () => loading.value || saving.value);
 const clearing = shallowRef(false);
 let reviewRequest: AbortController | undefined;
-const reviewKey = computed(() => JSON.stringify([props.termId, props.revision, props.releaseId]));
+const reviewKey = computed(() => JSON.stringify([props.termId, props.revision, props.releaseId, props.proposal?.id, props.proposal?.version]));
+const launcherLabel = computed(() => props.proposal ? "Review publication readiness" : "Publish");
 let acceptedKey: string | undefined;
 
-const canPublish = computed(() => !!review.value && !review.value.blockers.length
-  && review.value.revision !== review.value.published?.revision && !loading.value && !saving.value && !props.disabled);
-const canClear = computed(() => !!review.value?.canClearEdits && review.value.hasScheduleEdits && !loading.value && !saving.value && !props.disabled);
+const actionsAllowed = computed(() => !props.proposal && !review.value?.proposal && !loading.value && !saving.value && !props.disabled);
+const canPublish = computed(() => actionsAllowed.value && !!review.value && !review.value.blockers.length
+  && review.value.revision !== review.value.published?.revision);
+const canClear = computed(() => actionsAllowed.value && !!review.value?.canClearEdits && review.value.hasScheduleEdits);
 const changeKinds = ["added", "changed", "removed"] as const;
 const changeLabels = { added: "+ Added", changed: "↔ Changed", removed: "− Removed" };
 const changeOrder = { removed: 0, changed: 1, added: 2 };
@@ -97,7 +100,7 @@ function compareMeetings(before: PreviewEntry, after: PreviewEntry) {
     .filter((field) => field === "day" || field === "time" || field === "venue" || previous[field] !== next[field]);
   return [
     { label: "Currently public", values: previous },
-    { label: "After publishing", values: next },
+    { label: review.value?.source === "pending" ? "Pending Tuki review" : "After publishing", values: next },
   ].map(({ label, values }) => ({
     label,
     fields: fields.map((field) => ({ value: values[field], changed: previous[field] !== next[field] })),
@@ -124,7 +127,8 @@ async function loadReview(force = false, check = true) {
     if (request.signal.aborted) return;
     const key = reviewKey.value;
     if (!force && acceptedKey === key && review.value) return;
-    const candidate = await scheduleRequest<ScheduleReleaseReview>(`terms/${props.termId}/release`, { signal: request.signal });
+    const source = props.proposal ? "?source=pending" : "";
+    const candidate = await scheduleRequest<ScheduleReleaseReview>(`terms/${props.termId}/release${source}`, { signal: request.signal });
     if (request.signal.aborted) return;
     if (reviewKey.value !== key) {
       void loadReview();
@@ -132,6 +136,7 @@ async function loadReview(force = false, check = true) {
     }
     review.value = candidate;
     acceptedKey = candidate.revision === props.revision
+      && candidate.proposal?.id === props.proposal?.id && candidate.proposal?.version === props.proposal?.version
       && (props.releaseId === undefined || props.releaseId === (candidate.published?.id ?? null)) ? key : undefined;
   } catch (error) {
     if (!request.signal.aborted) {
@@ -220,18 +225,19 @@ async function confirm() {
 </script>
 
 <template>
-  <button ref="launcher" type="button" class="overlay-toggle workspace-icon-control publish-launcher" aria-label="Publish" aria-haspopup="dialog"
+  <button ref="launcher" type="button" class="overlay-toggle workspace-icon-control publish-launcher" :aria-label="launcherLabel" aria-haspopup="dialog"
     :disabled="disabled" :data-loading="loadingSnapshot || loading || undefined" @click="open">
-    <WorkspaceNavIcon name="publish" label="Publish" />
+    <WorkspaceNavIcon name="publish" :label="launcherLabel" />
   </button>
   <dialog ref="dialog" class="publish-dialog" aria-labelledby="publish-heading" v-on="backdrop" @cancel.prevent="cancel">
     <div class="publish-layout">
       <header>
-        <h2 id="publish-heading">{{ clearing ? "Clear unpublished edits?" : "Review and publish" }}</h2>
+        <h2 id="publish-heading">{{ clearing ? "Clear unpublished edits?" : proposal ? launcherLabel : "Review and publish" }}</h2>
         <p class="publish-meta">{{ termLabel }}</p>
         <p v-if="review && !clearing" class="publish-revisions">
           {{ review.published ? `Public revision ${review.published.revision}` : "First publication" }}
-          <span aria-hidden="true"> → </span> Draft revision {{ review.revision }}
+          <span aria-hidden="true"> → </span>
+          {{ review.source === "pending" ? `Pending Tuki review · version ${review.proposal?.version}` : `Draft revision ${review.revision}` }}
         </p>
       </header>
       <div class="publish-body">
@@ -292,7 +298,7 @@ async function confirm() {
             <p v-if="review.unplacedCards" class="publish-private">
               <strong>Stays private</strong> <span>{{ review.unplacedCards }} unplaced {{ review.unplacedCards === 1 ? "card" : "cards" }}</span>
             </p>
-            <p v-if="!review.canClearEdits" class="publish-meta">Clear edits requires an editable term and a restorable published draft.</p>
+            <p v-if="!review.canClearEdits && !review.proposal" class="publish-meta">Clear edits requires an editable term and a restorable published draft.</p>
           </template>
         </template>
         <button v-else type="button" class="overlay-toggle publish-retry" @click="issue = ''; loadReview(true)">Retry</button>
@@ -368,6 +374,7 @@ async function confirm() {
 .publish-private { padding-top: 9px; border-top: 1px solid var(--line); }
 .publish-private span { margin-inline-start: 6px; color: var(--publish-muted); }
 .publish-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
+.publish-actions button:disabled { background: var(--app-disabled); color: var(--app-disabled-text); cursor: default; }
 .publish-clear { margin-inline-end: auto; }
 .publish-clear:enabled { color: var(--publish-negative); }
 .publish-primary:enabled { background: var(--app-action); color: var(--app-on-action); }

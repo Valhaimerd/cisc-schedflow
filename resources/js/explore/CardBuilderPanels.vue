@@ -11,7 +11,7 @@ import {
   catalogDetails, catalogItemOrigin, catalogItemSource, catalogKinds, catalogLabels, catalogSourceLabels, catalogSummary, resolveCatalogInput,
   type CatalogItem, type CatalogKind, type CatalogSourceFilter,
 } from "./card-builder-catalog";
-import { builtCardFilterLabels, cardMatchesFilter, duplicateCardNotice, hasMatchingCard, indexPlacedParts, type CardFilter } from "./card-placement";
+import { builtCardFilterLabels, cardEditSnapshot, cardMatchesFilter, duplicateCardNotice, hasMatchingCard, indexPlacedParts, type CardFilter } from "./card-placement";
 import { inactiveSectionIssue, isCiscServiceSubject, resolveClassOffering, type ClassCatalog } from "./class-builder";
 import { classFacultySubjectProblem, hasCiscClassDetails, instructorNames, isCiscSubject, isMappedRoom, resolveExternalVenue, sectionNames } from "./class-schedule/external-resources";
 import { resourceKey, sameResource, updateExternalPlacements } from "./class-schedule/external-schedule";
@@ -36,6 +36,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   locate: [entry: ScheduledEntry, trigger: HTMLElement];
+  selectCard: [selection: { id: string; label: string } | null];
   showLeft: [];
   showRight: [];
   close: [side: "left" | "right"];
@@ -73,6 +74,7 @@ const labFaculty = shallowRef<(Faculty | undefined)[]>([]);
 const groupIds = shallowRef<string[]>([]);
 const facultyTarget = shallowRef<number | undefined>();
 const editingId = shallowRef<string | null>(null);
+const editSnapshot = shallowRef("");
 const selectedId = shallowRef<string | null>(null);
 const dragged = shallowRef<{ item: CatalogItem; source: "catalog" | "draft"; lab?: number } | null>(null);
 const catalogSearch = useTemplateRef<HTMLInputElement>("catalogSearch");
@@ -148,6 +150,7 @@ const pendingCards = computed(() => activeSave.value?.term === props.term ? acti
 const pendingIds = computed(() => new Set(pendingCards.value.map(({ id }) => id)));
 const displayedCards = computed(() => [...pendingCards.value, ...shownCards.value.filter(({ id }) => !pendingIds.value.has(id))]);
 const selectedCard = computed(() => shownCards.value.find((card) => card.id === selectedId.value));
+watch(selectedCard, (card) => emit("selectCard", card ? { id: card.id, label: [card.label, card.section].filter(Boolean).join(" · ") } : null));
 const selectedLecture = computed(() => {
   const card = selectedCard.value;
   return card?.lab ? builtCards.value.find(({ id }) => id === card.lab?.lectureId) : card;
@@ -159,6 +162,13 @@ const removing = shallowRef<{ id: string; term: number; group: boolean } | null>
 const removingGroupId = computed(() => removing.value?.term === props.term ? removing.value.id : "");
 watch(selectedId, () => { removeError.value = ""; });
 const editingCard = computed(() => builtCards.value.find(({ id }) => id === editingId.value));
+const staleEditIssue = computed(() => {
+  if (!editSnapshot.value || activeSave.value || draftTerm.value !== props.term) return "";
+  const card = editingCard.value;
+  if (!card) return "This class group was removed while you were editing. Cancel this edit to continue.";
+  return editSnapshot.value === cardEditSnapshot([card, ...labsFor(card.id)])
+    ? "" : "This class group changed while you were editing. Reopen it to use the latest details.";
+});
 const editHasPlacements = computed(() => !!editingCard.value && hasPlacements(editingCard.value.id));
 const editingSourceLocked = computed(() => !!editingCard.value && groupLocked(editingCard.value.id));
 const editBlocked = computed(() => editingSourceLocked.value || (editHasPlacements.value && (!editingCard.value || !canEditPlacements(editingCard.value.id))));
@@ -241,6 +251,7 @@ function facultyProblemFor(instructor: string) {
 const facultySubjectProblem = computed(() => facultyProblemFor(draftDetails.value.instructor));
 const draftProblem = computed(() => {
   if (draftHasComponents.value && draftTerm.value !== props.term) return "Return to the term where you started this card.";
+  if (staleEditIssue.value) return staleEditIssue.value;
   if (duplicatePair(draftDetails.value.section, draftDetails.value.subject, chosenSubject.value?.id)) return duplicateCardNotice;
   const sectionIssue = inactiveSectionIssue(props.classCatalog, draftDetails.value.section);
   if (sectionIssue && !sameResource(editingCard.value?.section ?? "", draftDetails.value.section)) return sectionIssue;
@@ -259,6 +270,9 @@ const draftProblem = computed(() => {
   if (facultySubjectProblem.value) return facultySubjectProblem.value;
   const invalidLab = labFacultyProblems.value.findIndex(Boolean);
   if (invalidLab >= 0) return `Lab ${invalidLab + 1}. ${labFacultyProblems.value[invalidLab]}`;
+  if (subject?.labMinutes && draftDetails.value.section && labInstructors.value.some((name) => !name)) {
+    return "Assign an instructor to every lab before completing the class.";
+  }
   const candidate = draftCards.value[0];
   if (!candidate) return "";
   if (!keepsSubject && subject && draftDetails.value.section && !chosenSection.value) return "Choose an active section for this catalog subject.";
@@ -350,6 +364,7 @@ function catalogDuplicate(item: CatalogItem) {
 
 function clearDraft() {
   draftTerm.value = props.term;
+  editSnapshot.value = "";
   saveError.value = "";
   draft.value = {};
   draftRoom.value = "";
@@ -535,7 +550,7 @@ function makeDraftCards(): PreviewCard[] {
 }
 
 async function saveDraft() {
-  if (activeSave.value || removing.value) return;
+  if (activeSave.value || removing.value || staleEditIssue.value) return;
   for (const kind of catalogKinds) promote(kind);
   labFaculty.value.forEach((_, index) => promote("faculty", index));
   if (!canBuild.value) return;
@@ -574,6 +589,7 @@ async function editCard(id: string) {
   clearDraft();
   const { faculty, subject, section } = card.components;
   const labs = labsFor(card.id);
+  editSnapshot.value = cardEditSnapshot([card, ...labs]);
   const course = props.classCatalog.references.find(({ id }) => id === subject);
   const savedSubject: Subject | undefined = card.externalSubject || course ? {
     ...course, id: subject, kind: "subject", name: card.subject, code: card.label, programs: course?.programs ?? [],
@@ -595,7 +611,7 @@ async function editCard(id: string) {
   draftRoom.value = card.roomId ?? "";
   draftVenue.value = card.externalVenue?.name ?? (card.roomId && !needsRoom.value ? scheduleRoomName(card.roomId) : "");
   if (typedSubject.value) draftMinutes.value = totalMinutes(card);
-  if (card.standardTemplate && savedSubject?.labMinutes) {
+  if (card.standardTemplate && savedSubject?.labMinutes && !labs.length) {
     labFaculty.value = [undefined];
     manualDraft.labs = [""];
     groupIds.value = [`${card.id}-lab-1`];

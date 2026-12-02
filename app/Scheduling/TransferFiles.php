@@ -100,9 +100,9 @@ final class TransferFiles
         }
     }
 
-    public function downloadCalendar(array $entries, string $startsOn, string $endsOn, array $nonTeachingDates, string $filename, array $suspensions = [], string $termId = ''): Response
+    public function downloadCalendar(array $entries, string $startsOn, string $endsOn, array $nonTeachingDates, string $filename, array $suspensions = [], string $termId = '', ?string $reviewLabel = null, ?string $reviewVersion = null): Response
     {
-        $text = (new TransferCalendar)->write($entries, $startsOn, $endsOn, $nonTeachingDates, $suspensions, $termId);
+        $text = (new TransferCalendar)->write($entries, $startsOn, $endsOn, $nonTeachingDates, $suspensions, $termId, $reviewLabel, $reviewVersion);
 
         return response()->streamDownload(static function () use ($text) {
             echo $text;
@@ -134,7 +134,13 @@ final class TransferFiles
         return preg_match("/^(?:'|[\t\r\n]|[\\p{Z}\\s]*[=+@-])/u", $value) ? "'".$value : $value;
     }
 
-    private function csv(string $path, string $dataset): array
+    /** Preserve surplus cells for the registrar to map in a chat intake review. */
+    public function intakeCsv(string $path): array
+    {
+        return $this->csv($path, 'intake', true)['intake'];
+    }
+
+    private function csv(string $path, string $dataset, bool $intake = false): array
     {
         if ($dataset === '') {
             $this->invalid('Choose the dataset for this CSV.');
@@ -172,6 +178,15 @@ final class TransferFiles
                 if ($cells > self::MAX_CELLS || $rowNumber > self::MAX_ROWS + 1) {
                     $this->invalid('Choose a smaller file with up to 5,000 records and 100,000 cells.');
                 }
+                if ($intake && $table['columns']) {
+                    for ($i = count($table['columns']); $i < count($values); $i++) {
+                        $column = 'Column '.self::columnLetter($i);
+                        while (in_array($column, $table['columns'], true)) {
+                            $column .= '*';
+                        }
+                        $table['columns'][] = $column;
+                    }
+                }
                 $this->append($table, $values, $rowNumber, null, $count);
             }
         } finally {
@@ -182,6 +197,11 @@ final class TransferFiles
         }
 
         return [$dataset => $table];
+    }
+
+    public static function columnLetter(int $offset): string
+    {
+        return ($offset >= 26 ? chr(64 + intdiv($offset, 26)) : '').chr(65 + $offset % 26);
     }
 
     private function workbook(string $path): array

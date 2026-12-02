@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import type { EditorVersion } from "../../resources/js/explore/schedule-workspace-api";
 import { expect, test } from "./workspace-test";
 
 const term = { id: "transfer-test", year: 2026, semester: 1, startsOn: "2026-08-01", endsOn: "2026-12-31", confirmed: true, closed: false };
@@ -14,21 +15,22 @@ async function evidence(page: Page, filename: string) {
   await mkdir(directory, { recursive: true });
   await page.screenshot({ path: join(directory, filename) });
 }
-async function workspace(page: Page, role: "guest" | "faculty" | "registrar", published = true) {
+async function workspace(page: Page, role: "guest" | "faculty" | "registrar", published = true, editor: EditorVersion = { revision: 6 }, tuki = false) {
   const faculty = role === "faculty" ? { id: "f1" } : null;
   const registrar = role === "registrar";
   await page.route("**/explore", async (route) => {
     const response = await route.fetch();
-    await route.fulfill({ response, body: (await response.text()).replace('"liveScheduling":false', '"liveScheduling":true') });
+    const body = (await response.text()).replace('"liveScheduling":false', '"liveScheduling":true');
+    await route.fulfill({ response, body: tuki ? body.replace('"tukiEnabled":false', '"tukiEnabled":true') : body });
   });
   await page.route("**/schedules/terms", (route) => route.fulfill({ json: { current: term, terms: [term], registrar, faculty, facultyEnabled: true } }));
   const guests = { ...meeting, instructor: undefined, instructorId: undefined };
   const entries = published ? [faculty || registrar ? meeting : guests] : [];
   await page.route("**/schedules/terms/*/weekly?*", (route) => route.fulfill({ json: { termId: term.id, releaseId: published ? "release-1" : null, entries } }));
   await page.route("**/schedules/terms/*/versions", (route) => route.fulfill({ json: { registrar, faculty, termId: term.id, publicAvailable: true,
-    releaseId: published ? "release-1" : null, editor: registrar ? { revision: 6, term } : undefined } }));
+    releaseId: published ? "release-1" : null, editor: registrar ? { ...editor, term } : undefined } }));
   await page.route("**/schedules/terms/*/faculty-requirements", (route) => route.fulfill({ json: { preferences: [], requests: [], faculty: [], terms: [] } }));
-  await page.route("**/schedules/terms/*/editor", (route) => route.fulfill({ json: { term, revision: 6, entries, cards: [],
+  await page.route("**/schedules/terms/*/editor", (route) => route.fulfill({ json: { term, ...editor, entries, cards: [],
     setup: { counts: [1, 1, 1, 1], headcounts: {}, offerings: [], programs: [] },
     catalog: { authoritative: true, subjects: [], faculty: [], references: [], sections: [], offerings: [], programCodes: [] },
     nonTeachingDates: [], suspensions: [], locked: false, externalLocked: false } }));
@@ -555,4 +557,145 @@ test("registrar retains a review, skips a blocked row, rechecks a stale draft an
   await expect(panel(page).getByText("1 applied, 1 skipped, 0 unchanged. Draft revision 6.")).toBeVisible();
   expect(applies).toEqual([{ reviewId: "review-1", selected: ["class_placements:2"], updates: [] },
     { reviewId: "review-2", selected: ["class_placements:2"], updates: [] }]);
+});
+
+test("manual import pins its review to the pending proposal and asks again after a version change", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Editing requires a supported wide viewport");
+  const id = "a4b7a47d-01a0-4aed-bc65-f4810ced4aa4";
+  const editor: EditorVersion = { revision: 6, proposal: { id, version: 1 } };
+  await workspace(page, "registrar", true, editor);
+  const first = "class_placements:2";
+  const second = "class_placements:3";
+  let reviews = 0;
+  let applies = 0;
+  await page.route("**/transfer/review", (route) => {
+    reviews += 1;
+    const data = route.request().postData()!;
+    expect(data).toContain('name="proposal"');
+    expect(data).toContain(JSON.stringify(editor.proposal));
+    if (reviews === 2) {
+      expect(data).toContain(JSON.stringify({ [first]: { room_id: "g3" } }));
+      expect(data).not.toContain(JSON.stringify([second]));
+    }
+    return route.fulfill({ json: { reviewId: `pending-${reviews}`, expectedRevision: 6, proposal: editor.proposal, warnings: [],
+      sheets: [{ name: "class_placements", count: 2 }], columns: { class_placements: ["room_id"] }, rows: [
+        { key: first, dataset: "class_placements", row: 2, label: "BSIT 3C · IT 95", status: "ready", message: "", before: null, after: { room_id: "g1" } },
+        { key: second, dataset: "class_placements", row: 3, label: "BSIT 2A · IT 51", status: "update", message: "", before: { room_id: "g1" }, after: { room_id: "g2" } },
+      ] } });
+  });
+  await page.route("**/transfer/apply", (route) => {
+    applies += 1;
+    expect(route.request().postDataJSON()).toEqual({ reviewId: "pending-2", proposal: { id, version: 2 }, selected: [first, second], updates: [second] });
+    editor.proposal = { id, version: 3 };
+    return route.fulfill({ json: { applied: 2, skipped: 0, unchanged: 0, revision: 6, proposal: editor.proposal } });
+  });
+  const mode = page.getByRole("switch", { name: /Editor Mode/i });
+  await mode.click();
+  await expect(mode).toBeChecked();
+  await toggle(page).click();
+  await panel(page).getByRole("button", { name: "Import", exact: true }).click();
+  await panel(page).getByLabel("Import file").setInputFiles({ name: "class-placements.csv", mimeType: "text/csv", buffer: Buffer.from("room_id\ng1\ng2\n") });
+  await panel(page).getByRole("button", { name: "Review changes" }).click();
+  await expect(panel(page).getByText("Pending Tuki review · version 1", { exact: true })).toBeVisible();
+  const update = panel(page).getByRole("checkbox", { name: /Row 3/ });
+  await update.check();
+  await expect(panel(page).getByRole("button", { name: "Apply to pending review" })).toBeEnabled();
+  await panel(page).getByRole("combobox", { name: /^Show/ }).selectOption("all");
+  const row = panel(page).locator(".transfer-review-row").first();
+  await row.getByText("Compare values", { exact: true }).click();
+  await row.getByRole("textbox", { name: "room_id" }).fill("g3");
+  editor.proposal = { id, version: 2 };
+  await page.clock.fastForward(65000);
+  await expect(panel(page).getByText("The pending review changed. Review this file again.")).toBeVisible();
+  await expect(panel(page).getByText("class-placements.csv", { exact: true })).toBeVisible();
+  await expect(row.getByRole("textbox", { name: "room_id" })).toHaveValue("g3");
+  expect(applies).toBe(0);
+  await panel(page).getByRole("button", { name: "Review again" }).click();
+  await expect(panel(page).getByText("Pending Tuki review · version 2", { exact: true })).toBeVisible();
+  await expect(update).not.toBeChecked();
+  await update.check();
+  await panel(page).getByRole("button", { name: "Apply to pending review" }).click();
+  await expect(panel(page).getByText("2 applied, 0 skipped, 0 unchanged. Saved to Pending Tuki review · version 3.")).toBeVisible();
+  expect(applies).toBe(1);
+});
+
+test("chat CSV evidence uses the normal import review and stages once after correcting a shifted column", async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 680 });
+  const editor: EditorVersion = { revision: 6 };
+  await workspace(page, "registrar", true, editor, true);
+  const chat = { id: "c41fbea4-484e-426d-a646-3b1609cebbaf", title: "Timetable evidence" };
+  const jobId = "a41fbea4-484e-426d-a646-3b1609cebbaf";
+  const attachmentId = "bc3856c0-e0f4-4934-9fbf-0203d5187b4c";
+  const ref = { chatId: chat.id, jobId, attachmentId };
+  const key = "class_placements:2";
+  const rowEvidence = { kind: "csv", name: "rooms.csv", row: 2,
+    cells: { room_id: "A", "Column E": "E" }, raw: { room_id: "", "Column E": "Room 3" } };
+  let reviews = 0;
+  let staged = 0;
+  await page.route("**/tuki/chats?*", route => route.fulfill({ json: { hasMore: false, chats: [chat] } }));
+  await page.route(`**/tuki/chats/${chat.id}`, route => route.fulfill({ json: { chat, hasEarlier: false, messages: [{
+    ordinal: 2, requestId: jobId, role: "assistant", content: "Processing was requested.", metadata: { intakeJob: { id: jobId, status: "queued" } },
+  }] } }));
+  await page.route(`**/tuki/chats/${chat.id}/intake-jobs/${jobId}`, route => route.fulfill({ json: { job: { id: jobId, status: "ready", result: { files: [
+    { attachment: { id: attachmentId, name: "rooms.csv" }, findings: { kind: "csv", rowCount: 1, table: { columns: ["room_id", "Column E"] } } },
+    { attachment: { id: "2c3856c0-e0f4-4934-9fbf-0203d5187b4c", name: "notes.txt" }, findings: { kind: "txt", rowCount: 0, message: "No timetable rows found." } },
+  ] } } } }));
+  await page.route("**/tuki/proposals", route => route.fulfill({ json: { history: [], pending: editor.proposal && {
+    ...editor.proposal, chatId: chat.id, termId: term.id, status: "pending", changes: [], adjustments: [],
+  } } }));
+  await page.route("**/transfer/review", route => {
+    reviews += 1;
+    const data = route.request().postData()!;
+    expect(data).toContain(JSON.stringify(ref));
+    expect(data).not.toContain('name="file"');
+    if (reviews === 2) {
+      expect(data).toContain(JSON.stringify({ class_placements: { room_id: "", "Column E": "room_id" } }));
+      expect(data).toContain(JSON.stringify({ [key]: { room_id: "g1" } }));
+    }
+    return route.fulfill({ json: { reviewId: `chat-import-${reviews}`, expectedRevision: 6, intake: ref, warnings: [],
+      sheets: [{ name: "class_placements", count: 1 }], columns: { class_placements: ["room_id"] }, rows: [
+        { key, dataset: "class_placements", row: 2, label: "IT 95 · BSIT 3C", status: reviews === 1 ? "blocked" : "ready",
+          message: reviews === 1 ? "Choose the correct venue." : "", before: null, after: { room_id: reviews === 1 ? "" : "g1" }, evidence: rowEvidence },
+      ] } });
+  });
+  await page.route("**/transfer/apply", route => {
+    staged += 1;
+    expect(route.request().postDataJSON()).toEqual({ reviewId: "chat-import-2", selected: [key], updates: [] });
+    editor.proposal = { id: "4c3856c0-e0f4-4934-9fbf-0203d5187b4c", version: 1 };
+    return route.fulfill({ json: { applied: 1, skipped: 0, unchanged: 0, revision: 6, staged: true, proposal: editor.proposal } });
+  });
+  const launch = page.getByRole("button", { name: "Open Tuki chat" });
+  await launch.click();
+  await expect(page.getByRole("list", { name: "File findings" }).getByText("rooms.csv")).toBeVisible();
+  if (isMobile) {
+    await expect(page.getByRole("button", { name: "Review rows from rooms.csv" })).toHaveCount(0);
+    return;
+  }
+  await page.getByRole("button", { name: "Review rows from rooms.csv" }).press("Enter");
+  await expect(panel(page).getByRole("heading", { name: "Import / Export" })).toBeFocused();
+  await expect(panel(page).getByRole("button", { name: "Import", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel(page).getByLabel("Import file")).toHaveCount(0);
+  await expect(panel(page).getByRole("button", { name: "Review changes" })).toBeDisabled();
+  await panel(page).getByRole("combobox", { name: /^CSV contains/ }).selectOption("class_placements");
+  await panel(page).getByRole("button", { name: "Review changes" }).click();
+  await expect(panel(page).getByText("Source · rooms.csv · Row 2")).toBeVisible();
+  await panel(page).getByText("Source · rooms.csv · Row 2").click();
+  await expect(panel(page).getByText("E · Column E")).toBeVisible();
+  await expect(panel(page).getByText("Room 3", { exact: true })).toBeVisible();
+  await panel(page).getByText("Map column headings", { exact: true }).click();
+  await panel(page).getByLabel("File heading").fill("room_id");
+  await panel(page).getByRole("button", { name: "Ignore column" }).click();
+  await panel(page).getByLabel("File heading").fill("Column E");
+  await panel(page).getByLabel("Template heading").fill("room_id");
+  await panel(page).getByRole("button", { name: "Map heading" }).click();
+  await panel(page).getByText("Review and correct", { exact: true }).click();
+  await panel(page).getByRole("textbox", { name: "room_id", exact: true }).fill("g1");
+  await panel(page).getByRole("button", { name: "Review again" }).click();
+  await panel(page).getByRole("button", { name: "Stage for Tuki review" }).click();
+  await expect(panel(page).getByText("1 applied, 0 skipped, 0 unchanged. Staged for Tuki review · version 1.")).toBeVisible();
+  expect(staged).toBe(1);
+  await panel(page).getByRole("button", { name: "Close Import / Export" }).click();
+  await launch.click();
+  await expect(page.getByText("Approve or decline the pending Tuki proposal before staging more rows.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review rows from rooms.csv" })).toHaveCount(0);
 });

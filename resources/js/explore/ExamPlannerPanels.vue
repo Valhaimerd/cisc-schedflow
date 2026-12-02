@@ -27,6 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [side: "left" | "center" | "right"]; show: [side: "left" | "right"];
   locate: [entry: ScheduledEntry, trigger: HTMLElement];
+  selectCard: [selection: { id: string; label: string } | null];
 }>();
 
 const builder = useTemplateRef<InstanceType<typeof ExamCardBuilder>>("builder");
@@ -67,6 +68,7 @@ const displayedCards = computed(() => {
   return card ? [card, ...shownCards.value.filter(({ id }) => id !== card.id)] : shownCards.value;
 });
 const selectedCard = computed(() => shownCards.value.find(({ id }) => id === selectedId.value));
+watch(selectedCard, (card) => emit("selectCard", card ? { id: card.id, label: [card.label, card.section].filter(Boolean).join(" · ") } : null));
 const selectedPlaced = computed(() => !!selectedCard.value && placedParts.value.has(selectedCard.value.id));
 const selectedSourceLocked = computed(() => !!selectedCard.value && props.lockedCardIds.has(selectedCard.value.id));
 const removeIssue = computed(() => selectedCard.value ? props.cardRemovalIssue(selectedCard.value.id) : "");

@@ -2,6 +2,7 @@
 
 namespace App\Scheduling;
 
+use App\Scheduling\Tuki\Proposals;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -11,20 +12,42 @@ class PublishTerm
 {
     public function __construct(private TermWrites $writes) {}
 
-    public function review(string $termId): array
+    public function review(string $termId, ?string $registrarId = null, string $source = 'draft'): array
     {
-        return $this->writes->locked($termId, function (object $term) {
+        $snapshots = $this->inspectVersions($termId, $registrarId);
+
+        return $snapshots[$source] ?? abort(404, 'This term has no pending Tuki proposal.');
+    }
+
+    public function inspectVersions(string $termId, ?string $owner): array
+    {
+        return $this->writes->locked($termId, function (object $term) use ($owner) {
+            $proposals = app(Proposals::class);
+            $pending = $owner === null ? null : $proposals->pending($owner, $term->id);
             $draft = $this->draft($term);
-            $candidate = $this->candidate($term, $draft);
             $published = self::latestRelease($term->id);
             $checkpoint = isset($published->draft_checkpoint) ? json_decode($published->draft_checkpoint, true, flags: JSON_THROW_ON_ERROR) : null;
             $publicEntries = $published ? json_decode($published->entries, true, flags: JSON_THROW_ON_ERROR) : [];
+            $release = $published ? ['id' => $published->id, 'revision' => (int) $published->working_revision] : null;
+            $compare = function (array $state, string $source) use ($term, $pending, $checkpoint, $publicEntries, $release) {
+                $candidate = $this->candidate($term, $state);
+                if ($pending !== null) {
+                    array_unshift($candidate['blockers'], 'Approve or decline the pending Tuki proposal before publishing.');
+                }
 
-            return $candidate + [
-                'published' => $published ? ['id' => $published->id, 'revision' => (int) $published->working_revision] : null,
-                'changes' => $this->changes($publicEntries, $candidate['entries']),
-                'canClearEdits' => $checkpoint !== null && ! AcademicHorizon::status($term)['closed'],
-                'hasScheduleEdits' => $checkpoint !== null && $this->comparableSchedule($checkpoint) != $this->comparableSchedule($draft),
+                return $candidate + [
+                    'source' => $source,
+                    'proposal' => $pending ? ['id' => $pending->id, 'version' => (int) $pending->version] : null,
+                    'published' => $release,
+                    'changes' => $this->changes($publicEntries, $candidate['entries']),
+                    'canClearEdits' => $pending === null && $checkpoint !== null && ! AcademicHorizon::status($term)['closed'],
+                    'hasScheduleEdits' => $checkpoint !== null && $this->comparableSchedule($checkpoint) != $this->comparableSchedule($state),
+                ];
+            };
+
+            return [
+                'draft' => $compare($draft, 'draft'),
+                'pending' => $pending ? $compare(Proposals::decode($pending->candidate), 'pending') : null,
             ];
         });
     }
@@ -32,6 +55,7 @@ class PublishTerm
     public function publish(string $termId, int $revision, string $registrarId): array
     {
         return $this->writes->locked($termId, function (object $term) use ($revision, $registrarId) {
+            app(Proposals::class)->guard($registrarId, $term->id);
             abort_if((int) $term->revision !== $revision, 409, 'This term changed after review. Review the latest revision before publishing.');
             $existing = DB::table('scheduling.releases')->where(['term_id' => $term->id, 'working_revision' => $revision])->value('id');
             if ($existing !== null) {
@@ -169,6 +193,7 @@ class PublishTerm
     private function validMeeting(array $entry, array $card, object $term): bool
     {
         return $entry['mode'] === $card['mode'] && trim($entry['subject']) !== '' && trim($entry['roomLabel'] ?? '') !== ''
+            && empty($card['standardTemplate']) && (empty($card['lab']) || trim($card['instructor']) !== '')
             && isset($card['parts'][$entry['part']]) && $entry['day'] >= 0 && $entry['day'] <= 6
             && $entry['start'] >= 7 && $entry['end'] <= 19 && fmod($entry['start'], 0.5) === 0.0
             && abs(($entry['end'] - $entry['start']) * 60 - $card['parts'][$entry['part']]) < 0.001

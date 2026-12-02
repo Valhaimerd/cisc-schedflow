@@ -11,6 +11,9 @@ class ExploreController extends Controller
     {
         Inertia::clearHistory();
 
-        return Inertia::render('Explore', ['liveScheduling' => (bool) config('scheduling.enabled')]);
+        return Inertia::render('Explore', [
+            'liveScheduling' => (bool) config('scheduling.enabled'),
+            'tukiEnabled' => (bool) config('tuki.enabled'),
+        ]);
     }
 }

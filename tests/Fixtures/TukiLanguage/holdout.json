@@ -1,0 +1,99 @@
+[
+  {
+    "id": "hold-read",
+    "acceptance": "007-A",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "feasibility",
+      "target": "booking-a",
+      "fields": {
+        "day": 1,
+        "start": 9.5,
+        "roomId": "g3"
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Is the current room available Tuesday at 9:30 AM for this class?",
+      "fil": "Bakante kaya ang silid sa Martes nang 9:30 AM para sa klaseng ito?",
+      "mix": "Free kaya ang room nito on Tuesday at 9:30 AM?"
+    }
+  },
+  {
+    "id": "hold-negate",
+    "acceptance": "007-B",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "feasibility",
+      "target": "booking-a",
+      "fields": {
+        "day": 1,
+        "start": 9.5,
+        "roomId": "g3",
+        "prohibitMove": true
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Check Tuesday at 9:30 AM; don't move the lecture.",
+      "fil": "Patingin lang kung bakante sa Martes nang 9:30 AM; huwag ilipat ang lektura.",
+      "mix": "Check lang kung available Tuesday 9:30 AM; wag galawin yung lecture."
+    }
+  },
+  {
+    "id": "hold-protected",
+    "acceptance": "007-C",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "clarify",
+      "target": null,
+      "fields": {
+        "asTyped": "IT 59",
+        "suggestCodes": [
+          "IT 95"
+        ]
+      },
+      "clarify": "subject",
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Please move the IT 59 lecture to Tuesday.",
+      "fil": "Pakilipat naman ng IT 59 sa Martes.",
+      "mix": "Sa Tuesday na yung IT 59, paki-move."
+    }
+  },
+  {
+    "id": "hold-date",
+    "acceptance": "007-D",
+    "context": {
+      "selection": "quiz-a"
+    },
+    "expected": {
+      "intent": "move",
+      "target": "booking-quiz",
+      "fields": {
+        "date": "2026-12-03",
+        "start": 13
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Please reschedule the quiz for tomorrow at 1 PM.",
+      "fil": "Pakilipat bukas ng ala-una ng hapon ang pagsusulit.",
+      "mix": "Bukas na lang yung quiz at 1 PM, paki-move."
+    }
+  }
+]

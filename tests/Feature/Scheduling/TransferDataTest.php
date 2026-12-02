@@ -5,8 +5,10 @@ namespace Tests\Feature\Scheduling;
 use App\Scheduling\TransferCalendar;
 use App\Scheduling\TransferData;
 use App\Scheduling\TransferFiles;
+use App\Scheduling\Tuki\Proposals;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class TransferDataTest extends TestCase
@@ -71,6 +73,8 @@ class TransferDataTest extends TestCase
         $this->assertDatabaseHas('scheduling.transfer_batches', ['id' => $review['reviewId'], 'review' => null]);
         $again = $this->review('programs', "code,name\nDEMO,Example program\n")->assertOk()->assertJsonPath('rows.0.status', 'unchanged')->json();
         $this->postJson(self::URL.'/apply', ['reviewId' => $again['reviewId'], 'selected' => []])->assertOk()->assertJsonPath('revision', 2);
+        $this->pendingImportFixture();
+        $this->postJson(self::URL.'/apply', $body)->assertExactJson($result);
     }
 
     public function test_stale_review_and_blocked_rows_preserve_the_draft(): void
@@ -183,6 +187,90 @@ class TransferDataTest extends TestCase
         $this->assertSame(['p1'], array_column($draft['entries'], 'id'));
         $this->assertSame(['lecture', 'quiz'], array_column($draft['cards'], 'id'));
         $this->assertDatabaseHas('scheduling.transfer_sources', ['issuer' => 'dept x', 'version' => 'r2']);
+    }
+
+    public function test_pending_manual_import_pins_consent_and_commits_partial_and_complete_effects_once(): void
+    {
+        $this->signIn();
+        $this->seedWorkbook();
+        $proposal = $this->pendingImportFixture();
+        $partialFile = "id,card_id,part,room_id,weekday,start_time\np1,lecture,0,g3,1,10:00\n";
+        $review = $this->review('class_placements', $partialFile, ['proposal' => json_encode($proposal)])
+            ->assertOk()->assertJsonPath('proposal.version', 1)->json();
+        $this->assertSame('update', $review['rows'][0]['status']);
+        $request = ['reviewId' => $review['reviewId'], 'selected' => [$key = $review['rows'][0]['key']], 'proposal' => $proposal];
+        $this->postJson(self::URL.'/apply', $request)->assertUnprocessable();
+        $request['updates'] = [$key];
+        $receipt = $this->postJson(self::URL.'/apply', $request)->assertOk()->assertJsonPath('proposal.version', 2)->json();
+        $this->postJson(self::URL.'/apply', $request)->assertExactJson($receipt);
+        $this->postJson(self::URL.'/apply', array_replace($request, ['selected' => []]))->assertConflict();
+        $this->assertDatabaseHas('scheduling.transfer_batches', ['id' => $review['reviewId'], 'result' => null]);
+        $this->assertEquals([9, 9], array_column(json_decode(DB::table('scheduling.drafts')->value('state'), true)['entries'], 'start'));
+
+        $source = ['issuer' => 'Department fixture', 'dataset' => 'class_placements', 'venue' => 'g3',
+            'version' => 'r1', 'previousVersion' => '', 'complete' => true];
+        $complete = $this->review('class_placements', $partialFile, ['source' => $source, 'proposal' => json_encode($receipt['proposal'])])
+            ->assertOk()->assertJsonPath('rows.0.status', 'unchanged')->json();
+        $this->postJson(self::URL.'/apply', ['reviewId' => $complete['reviewId'], 'selected' => [], 'proposal' => $receipt['proposal']])
+            ->assertOk()->assertJsonPath('proposal.version', 3);
+        $this->assertDatabaseCount('scheduling.transfer_sources', 0);
+
+        $source['previousVersion'] = 'r1';
+        $source['version'] = 'r2';
+        $withdrawal = $this->review('class_placements', "id,card_id,part,room_id,weekday,start_time\n",
+            ['source' => $source, 'proposal' => json_encode(['id' => $proposal['id'], 'version' => 3])])
+            ->assertOk()->assertJsonPath('rows.0.status', 'blocked')->json();
+        $this->assertStringContainsString('Built Assessment Card', $withdrawal['rows'][0]['message']);
+        $reviewUrl = '/schedules/terms/'.self::TERM.'/tuki/proposals';
+        $this->getJson($reviewUrl)->assertOk()->assertJsonPath('pending.transfers.0.actor', 'registrar');
+        DB::table('scheduling.transfer_batches')->where('id', $review['reviewId'])->delete();
+        $this->postJson(self::URL.'/apply', $request)->assertExactJson($receipt);
+        $this->postJson(self::URL.'/apply', array_replace($request, ['proposal' => $receipt['proposal']]))->assertConflict();
+        $decision = ['requestId' => (string) Str::uuid(), 'version' => 3, 'decision' => 'approve'];
+        $this->postJson($reviewUrl.'/'.$proposal['id'].'/decision', $decision)->assertOk()->assertJsonPath('receipt.revision', 3);
+        $this->postJson($reviewUrl.'/'.$proposal['id'].'/decision', $decision)->assertOk()->assertJsonPath('receipt.revision', 3);
+        $this->assertDatabaseHas('scheduling.transfer_sources', ['version' => 'r1', 'batch_id' => $complete['reviewId']]);
+        $this->assertSame(3, DB::table('scheduling.transfer_batches')->whereNotNull('result')->count());
+        $this->postJson(self::URL.'/apply', $request)->assertExactJson($receipt);
+        $draft = json_decode(DB::table('scheduling.drafts')->value('state'), true);
+        $this->assertArrayNotHasKey('transferEffects', $draft);
+        $this->assertEquals([10, 9], array_column($draft['entries'], 'start'));
+    }
+
+    public function test_stale_candidate_transfer_cannot_apply_and_decline_discards_all_effects(): void
+    {
+        $this->signIn();
+        $this->seedWorkbook();
+        $proposal = $this->pendingImportFixture();
+        $file = "code,name,units,has_lab\nDEMO,Fixture subject,3,no\n";
+        $request = ['proposal' => json_encode($proposal)];
+        $a = $this->review('subjects', $file, $request)->assertOk()->json();
+        $b = $this->review('subjects', $file, $request)->assertOk()->json();
+        $body = ['selected' => [$a['rows'][0]['key']], 'proposal' => $proposal];
+        $before = DB::table('scheduling.subject_revisions')->count();
+        $this->postJson(self::URL.'/apply', $body + ['reviewId' => $a['reviewId']])->assertOk()->assertJsonPath('proposal.version', 2);
+        $this->postJson(self::URL.'/apply', $body + ['reviewId' => $b['reviewId']])->assertConflict();
+        $this->assertSame($before, DB::table('scheduling.subject_revisions')->count());
+        $this->postJson('/schedules/terms/'.self::TERM.'/tuki/proposals/'.$proposal['id'].'/decision',
+            ['requestId' => (string) Str::uuid(), 'version' => 2, 'decision' => 'decline'])->assertOk()->assertJsonPath('receipt.revision', 2);
+        $this->assertSame($before, DB::table('scheduling.subject_revisions')->count());
+        $this->assertDatabaseHas('scheduling.transfer_batches', ['id' => $a['reviewId'], 'result' => null]);
+        $this->assertDatabaseCount('scheduling.transfer_sources', 0);
+    }
+
+    private function pendingImportFixture(): array
+    {
+        config(['tuki.enabled' => true]);
+        DB::statement("create table scheduling.tuki_proposals (generation integer primary key, id text unique, owner_id text, term_id text,
+            chat_id text, status text, version integer, base_revision integer, baseline text, initial text, candidate text, command text, adjustments text,
+            created_at text, decision_request text, decision_version integer, decision_receipt text, decided_at text)");
+        $id = (string) Str::uuid();
+        $draft = DB::table('scheduling.drafts')->value('state');
+        DB::table(Proposals::TABLE)->insert(['generation' => 1, 'id' => $id, 'owner_id' => self::ACTOR, 'term_id' => self::TERM,
+            'chat_id' => (string) Str::uuid(), 'status' => 'pending', 'version' => 1, 'base_revision' => 2,
+            'baseline' => $draft, 'initial' => $draft, 'candidate' => $draft, 'command' => '{}', 'adjustments' => '[]', 'created_at' => now()]);
+
+        return ['id' => $id, 'version' => 1];
     }
 
     public function test_calendar_round_trip_and_partial_series_is_flagged_even_when_times_match(): void

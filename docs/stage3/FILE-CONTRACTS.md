@@ -62,6 +62,8 @@ Each route is under `/schedules/terms/{term}/transfer`. The term is its database
 
 For a complete departmental placement file, send the optional `source` object with `issuer`, exact `venue` ID, placement `dataset`, new `version`, `previousVersion` and `complete=true`. The first release has an empty previous version. Subsequent releases must match the last accepted version for that scope. The review includes missing previously owned placements as explicit withdrawals. An existing assessment dependency can block a withdrawal. A scope change requires a separate review. [Scope comparison and receipts](../../app/Scheduling/TransferDataSource.php)
 
+Within an owned pending Tuki proposal, send `proposal` as `{ id, version }` in manual review and apply requests. Apply uses the version the registrar actually reviewed. The response returns the new proposal version. Source ownership and receipts become canonical with proposal approval. For a chat file, send `intake` as `{ chatId, jobId, attachmentId }` in place of `file`. The job must be owned, ready and current. The desk can correct and select partial rows using the same fields and update consent. Applying changed rows stages a new Tuki proposal and returns `staged: true` and its `proposal` token. Rows that already match return `staged: false`. An existing proposal must be decided before staging new chat findings. [Stage 4 intake](../stage4/AI-AND-EVIDENCE.md#from-pdf-or-incomplete-csv-to-actual-cards)
+
 ### Recovery at the panel
 
 | Response | What the registrar does |

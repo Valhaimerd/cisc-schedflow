@@ -6,16 +6,18 @@ import { mondayOf, timeRange, weekDays, type PreviewEntry, type TimetableMode } 
 import SearchablePicker from "./SearchablePicker.vue";
 import TransferPrint from "./TransferPrint.vue";
 import { downloadTransfer, fixturePreview, transferRequest, transferUrl, transferVersionLabel, type ResourceScope, type TransferMode,
-  type TransferOption, type TransferPreview, type TransferSelection } from "./transfer-files";
-import { WorkspaceError } from "./schedule-workspace-api";
+  type TransferOption, type TransferPreview, type TransferSelection, type TransferSource } from "./transfer-files";
+import { WorkspaceError, type EditorVersion } from "./schedule-workspace-api";
 
 const props = defineProps<{
   active: boolean; termId?: string; live: boolean; term: PreviewTerm & TermDateBounds; termLabel: string;
   registrar: boolean; facultyId?: string; editor: boolean; initial: TransferSelection; mode: TimetableMode;
   fixtureEntries: PreviewEntry[]; releaseId?: string | null; draftRevision?: number; pendingBuilder: boolean;
+  proposal?: EditorVersion["proposal"];
 }>();
 const emit = defineEmits<{ expired: [] }>();
-const source = shallowRef<"published" | "draft">(props.registrar && props.editor ? "draft" : "published");
+const source = shallowRef<TransferSource>(props.registrar && props.editor ? "draft" : "published");
+const builderUncommitted = computed(() => props.pendingBuilder && source.value !== "published");
 const mode = shallowRef<TransferMode>(props.mode);
 const scope = shallowRef<ResourceScope | "all">(props.initial.scope);
 const keys = ref<string[]>(props.initial.key ? [props.initial.key] : []);
@@ -37,6 +39,7 @@ const scopeLabels = { venue: "Room / Venue", section: "Section", faculty: "Facul
 let download: AbortController | undefined;
 onUnmounted(() => download?.abort());
 watch(() => props.editor, (editing) => { source.value = props.registrar && editing ? "draft" : "published"; });
+watch(() => props.proposal, (proposal) => { if (!proposal && source.value === "pending") source.value = "draft"; });
 watch(() => props.mode, (value) => { mode.value = value; });
 watch(() => props.initial, (value) => {
   scope.value = value.scope;
@@ -65,8 +68,9 @@ const query = computed(() => {
   if (mode.value !== "schedule" && !wholeTerm.value && day.value) params.set("week", mondayOf(day.value));
   return params;
 });
-const requestKey = computed(() => [props.active, props.termId, query.value.toString(), retry.value, props.pendingBuilder,
-  source.value === "draft" ? props.draftRevision : props.releaseId]);
+const requestKey = computed(() => [props.active, props.termId, query.value.toString(), retry.value, builderUncommitted.value,
+  source.value === "published" ? props.releaseId : props.draftRevision,
+  source.value === "pending" ? props.proposal?.id : null, source.value === "pending" ? props.proposal?.version : null]);
 watch(() => source.value, () => { options.value = emptyOptions(); });
 watch(requestKey, async (_, __, cleanup) => {
   const controller = new AbortController();
@@ -74,7 +78,7 @@ watch(requestKey, async (_, __, cleanup) => {
   report.value = undefined;
   issue.value = "";
   loading.value = false;
-  if (!props.active || (source.value === "draft" && props.pendingBuilder)) return;
+  if (!props.active || builderUncommitted.value) return;
   if (!props.live) {
     const data = fixturePreview(props.fixtureEntries, props.term, mode.value, scope.value, keys.value, query.value.get("week") ?? "");
     options.value = data.options;
@@ -111,7 +115,7 @@ watch(requestKey, async (_, __, cleanup) => {
 const actions = { print: "Print timetable", xlsx: "Download Excel", csv: "Download CSV", ics: "Download calendar" };
 const ready = computed(() => !!report.value?.version && report.value.groups.length > 0 && !loading.value && !downloading.value);
 const summary = computed(() => {
-  if (props.pendingBuilder && source.value === "draft") return "Close the builder to save its changes before exporting.";
+  if (builderUncommitted.value) return "Close the builder to save its changes before exporting.";
   if (loading.value) return "Loading timetable…";
   if (report.value && !report.value.version) return "No published timetable yet.";
   if (!keys.value.length && scope.value !== "all") return `Choose a ${scope.value === "venue" ? "room or venue" : scope.value === "faculty" ? "faculty member" : "section"}.`;
@@ -146,7 +150,7 @@ async function output() {
         <select v-model="mode"><option value="schedule">Class Schedule</option><option value="exam">Reserved Schedule</option><option value="all">Class and Reserved</option></select>
       </label>
       <label v-if="registrar" class="transfer-field">Version
-        <select v-model="source"><option value="published">Published</option><option value="draft">Current edits</option></select>
+        <select v-model="source"><option value="published">Published</option><option value="draft">Saved draft</option><option v-if="proposal" value="pending">Pending Tuki review</option></select>
       </label>
     </div>
     <div class="transfer-form-row">

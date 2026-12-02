@@ -38,6 +38,7 @@ const props = defineProps<{
   lockedCardIds: ReadonlySet<string>;
   duplicateCardIds: ReadonlySet<string>;
   termClosed: boolean;
+  reviewPending?: boolean;
   examWeek: string;
   examDateBounds: TermDateBounds;
   calendar?: TermDateBounds & { confirmed: boolean };
@@ -579,7 +580,7 @@ defineExpose({ locatePlacement });
             <p>{{ timetableContext }} · {{ termLabel }}</p>
             <AssessmentWeekControls v-if="mode === 'exam'" :model-value="examWeek" :bounds="examDateBounds"
               @update:model-value="emit('updateExamWeek', $event)" />
-            <ScheduleLock v-if="isRoomView" :locked="locked" :external-sources-locked="externalSourcesLocked" :term-closed="termClosed"
+            <ScheduleLock v-if="isRoomView" :locked="locked" :external-sources-locked="externalSourcesLocked" :term-closed="termClosed" :review-pending="reviewPending"
               @toggle="emit('toggleLock')" @toggle-external="emit('toggleExternalLock')" />
           </div>
           <div class="editor-title-row">

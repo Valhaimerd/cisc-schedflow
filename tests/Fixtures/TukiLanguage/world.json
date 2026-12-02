@@ -1,0 +1,72 @@
+{
+  "clock": "2026-12-02T23:58:00+08:00",
+  "zone": "Asia/Manila",
+  "revision": 8,
+  "termId": "10000000-0000-4000-8000-000000000001",
+  "covers": [
+    "2026-08-01",
+    "2026-12-31"
+  ],
+  "rooms": {
+    "g3": "CISC Room 3",
+    "g2": "CISC Room 2"
+  },
+  "cards": [
+    {
+      "id": "lecture-a",
+      "booking": "booking-a",
+      "code": "IT 95",
+      "section": "BSIT 2A",
+      "mode": "schedule",
+      "roomId": "g3",
+      "day": 0,
+      "start": 10,
+      "end": 12
+    },
+    {
+      "id": "lecture-b",
+      "booking": "booking-b",
+      "code": "IT 95",
+      "section": "BSIT 2B",
+      "mode": "schedule",
+      "roomId": "g2",
+      "day": 0,
+      "start": 13,
+      "end": 15
+    },
+    {
+      "id": "lab-a",
+      "booking": "booking-lab",
+      "code": "IT 95A",
+      "section": "BSIT 2A",
+      "mode": "schedule",
+      "roomId": "g3",
+      "day": 2,
+      "start": 10,
+      "end": 13
+    },
+    {
+      "id": "quiz-a",
+      "booking": "booking-quiz",
+      "code": "IT 95",
+      "section": "BSIT 2A",
+      "mode": "exam",
+      "roomId": "g3",
+      "day": 4,
+      "start": 10,
+      "end": 11
+    },
+    {
+      "id": "lecture-c",
+      "booking": "booking-c",
+      "code": "IT 53",
+      "section": "BSIT 2A",
+      "mode": "schedule",
+      "roomId": "g2",
+      "day": 4,
+      "start": 14,
+      "end": 16
+    }
+  ],
+  "labAlias": "two B"
+}

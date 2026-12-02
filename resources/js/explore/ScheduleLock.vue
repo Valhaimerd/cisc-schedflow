@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ locked: boolean; externalSourcesLocked: boolean; termClosed: boolean }>();
+defineProps<{ locked: boolean; externalSourcesLocked: boolean; termClosed: boolean; reviewPending?: boolean }>();
 const emit = defineEmits<{ toggle: []; toggleExternal: [] }>();
 </script>
 
@@ -8,14 +8,14 @@ const emit = defineEmits<{ toggle: []; toggleExternal: [] }>();
     <button
       type="button"
       :aria-pressed="externalSourcesLocked"
-      :disabled="termClosed"
+      :disabled="termClosed || reviewPending"
       @click="emit('toggleExternal')"
     >Lock external sources</button>
     <button
       type="button"
       aria-label="Schedule lock"
       :aria-pressed="locked"
-      :disabled="termClosed"
+      :disabled="termClosed || reviewPending"
       @click="emit('toggle')"
     >{{ termClosed ? "Term locked" : locked ? "Schedule locked" : "Lock schedule" }}</button>
   </div>

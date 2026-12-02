@@ -1,0 +1,345 @@
+[
+  {
+    "id": "slot",
+    "acceptance": "007-A",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "feasibility",
+      "target": "booking-a",
+      "fields": {
+        "day": 1,
+        "start": 9.5,
+        "roomId": "g3"
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Would Tuesday at 9:30 AM work for this lecture?",
+      "fil": "Puwede ba sa Martes ng alas-nuwebe y medya ng umaga itong lektura?",
+      "mix": "Check mo kung free sa Tuesday, 9:30 AM, para sa lecture na ’to."
+    }
+  },
+  {
+    "id": "move",
+    "acceptance": "007-A",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "move",
+      "target": "booking-a",
+      "fields": {
+        "day": 1,
+        "start": 9.5,
+        "roomId": "g3"
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Move this lecture to Tuesday at 9:30 AM.",
+      "fil": "Ilipat ang lekturang ito sa Martes, alas-nuwebe y medya ng umaga.",
+      "mix": "I-move mo itong lecture sa Tuesday at 9:30 AM."
+    }
+  },
+  {
+    "id": "prohibition",
+    "acceptance": "007-B",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "feasibility",
+      "target": "booking-a",
+      "fields": {
+        "day": 1,
+        "start": 9.5,
+        "roomId": "g3",
+        "prohibitMove": true
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Don't move this lecture to Tuesday at 9:30 AM. Just check.",
+      "fil": "Huwag ilipat ang lekturang ito sa Martes, alas-nuwebe y medya ng umaga. Tingnan lang kung maaari.",
+      "mix": "Wag muna i-move itong lecture sa Tuesday at 9:30 AM, check lang."
+    }
+  },
+  {
+    "id": "excluded",
+    "acceptance": "007-B",
+    "context": {
+      "selection": null
+    },
+    "expected": {
+      "intent": "batch_move",
+      "target": null,
+      "fields": {
+        "section": "BSIT 2A",
+        "component": "lecture",
+        "period": "morning",
+        "excludeCodes": [
+          "IT 95"
+        ]
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Move all BSIT 2A lectures to the morning except IT 95.",
+      "fil": "Ilipat sa umaga ang lahat ng lektura ng BSIT 2A maliban sa IT 95.",
+      "mix": "Move lahat ng lectures ng BSIT 2A sa morning except IT 95."
+    }
+  },
+  {
+    "id": "overwrite-day",
+    "acceptance": "007-B",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "move",
+      "target": "booking-a",
+      "fields": {
+        "day": 3,
+        "start": 10,
+        "roomId": "g3"
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Move this lecture to Friday, actually Thursday. Same time.",
+      "fil": "Ilipat ito sa Biyernes, ay Huwebes pala. Parehong oras.",
+      "mix": "Move to Friday, Thursday pala. Same time."
+    }
+  },
+  {
+    "id": "ordinary-typo",
+    "acceptance": "007-C",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "move",
+      "target": "booking-a",
+      "fields": {
+        "section": "BSIT 2A",
+        "day": 1,
+        "start": 9
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Mvoe this BSIT 2A lecture to Tuesday at 9 AM.",
+      "fil": "Pakilipta ang lektura ng BSIT 2A sa Martes ng alas-nuwebe ng umaga.",
+      "mix": "Pakilipta yung lec ng BSIT 2A sa Tuesday, 9 AM."
+    }
+  },
+  {
+    "id": "transposition",
+    "acceptance": "007-C",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "clarify",
+      "target": null,
+      "fields": {
+        "asTyped": "IT 59",
+        "suggestCodes": [
+          "IT 95"
+        ]
+      },
+      "clarify": "subject",
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Move IT 59 to Thursday.",
+      "fil": "Ilipat ang IT 59 sa Huwebes.",
+      "mix": "Paki-move IT 59 sa Thursday."
+    }
+  },
+  {
+    "id": "dictated",
+    "acceptance": "007-C",
+    "context": {
+      "selection": null
+    },
+    "expected": {
+      "intent": "clarify",
+      "target": null,
+      "fields": {
+        "asTyped": "two B"
+      },
+      "clarify": "section-or-group",
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Move two B to Thursday.",
+      "fil": "Ilipat ang two B sa Huwebes.",
+      "mix": "Paki-move yung two B sa Thursday."
+    }
+  },
+  {
+    "id": "lab-conflict",
+    "acceptance": "007-C",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "clarify",
+      "target": null,
+      "fields": {
+        "asTyped": "IT 95A",
+        "selected": "lecture-a"
+      },
+      "clarify": "component",
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Move IT 95A to Thursday.",
+      "fil": "Ilipat ang IT 95A sa Huwebes.",
+      "mix": "Move mo IT 95A sa Thursday."
+    }
+  },
+  {
+    "id": "quiz-date",
+    "acceptance": "007-D",
+    "context": {
+      "selection": "quiz-a"
+    },
+    "expected": {
+      "intent": "move",
+      "target": "booking-quiz",
+      "fields": {
+        "date": "2026-12-03",
+        "start": 13
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Move this quiz to tomorrow at 1 PM.",
+      "fil": "Ilipat ang pagsusulit na ito bukas nang ala-una ng hapon.",
+      "mix": "Move itong quiz bukas at 1 PM."
+    }
+  },
+  {
+    "id": "one-day",
+    "acceptance": "007-D",
+    "context": {
+      "selection": "lecture-a"
+    },
+    "expected": {
+      "intent": "clarify",
+      "target": null,
+      "fields": {
+        "date": "2026-12-03",
+        "preserveWeekly": true
+      },
+      "clarify": "one-day-scope",
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Move this class for tomorrow only.",
+      "fil": "Ilipat ang klase na ito para bukas lang.",
+      "mix": "I-move itong class bukas lang."
+    }
+  },
+  {
+    "id": "pick-second",
+    "acceptance": "007-D",
+    "context": {
+      "selection": null,
+      "options": [
+        "booking-a",
+        "booking-b"
+      ],
+      "listRevision": 8
+    },
+    "expected": {
+      "intent": "select_option",
+      "target": "booking-b",
+      "fields": {
+        "ordinal": 2,
+        "listRevision": 8
+      },
+      "clarify": null,
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "The second one.",
+      "fil": "Yung pangalawa.",
+      "mix": "Second option na lang."
+    }
+  },
+  {
+    "id": "stale-second",
+    "acceptance": "007-D",
+    "context": {
+      "selection": null,
+      "options": [
+        "booking-a",
+        "booking-b"
+      ],
+      "listRevision": 7
+    },
+    "expected": {
+      "intent": "clarify",
+      "target": null,
+      "fields": {
+        "ordinal": 2,
+        "listRevision": 7
+      },
+      "clarify": "stale-options",
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "The second one.",
+      "fil": "Yung pangalawa.",
+      "mix": "Second option na lang."
+    }
+  },
+  {
+    "id": "pending-correction",
+    "acceptance": "007-D",
+    "context": {
+      "selection": "lecture-a",
+      "pending": true
+    },
+    "expected": {
+      "intent": "pending_decision",
+      "target": null,
+      "fields": {
+        "day": 3
+      },
+      "clarify": "review-pending",
+      "permittedScheduleDiff": [],
+      "replyLanguage": "match-input"
+    },
+    "utterances": {
+      "en": "Actually Thursday instead.",
+      "fil": "Huwebes pala.",
+      "mix": "Thursday pala, same time."
+    }
+  }
+]

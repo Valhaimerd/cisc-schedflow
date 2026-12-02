@@ -1,0 +1,112 @@
+[
+    {
+        "id": "clean-rotated",
+        "repeat": 1,
+        "ms": 976.82,
+        "expectedRows": 2,
+        "observedRows": 2,
+        "correctRows": 2,
+        "heldRows": 0,
+        "missedRows": 0,
+        "source": "page"
+    },
+    {
+        "id": "ambiguous-venue",
+        "repeat": 1,
+        "ms": 924.97,
+        "expectedRows": 2,
+        "observedRows": 2,
+        "correctRows": 0,
+        "heldRows": 2,
+        "missedRows": 0,
+        "source": "page"
+    },
+    {
+        "id": "reordered-csv",
+        "repeat": 1,
+        "ms": 25.79,
+        "expectedRows": 2,
+        "observedRows": 2,
+        "correctRows": 2,
+        "heldRows": 0,
+        "missedRows": 0,
+        "source": "cells"
+    },
+    {
+        "id": "two-text-intervals",
+        "repeat": 1,
+        "ms": 38.66,
+        "expectedRows": 2,
+        "observedRows": 2,
+        "correctRows": 2,
+        "heldRows": 0,
+        "missedRows": 0,
+        "source": "line"
+    },
+    {
+        "id": "instruction-prose",
+        "repeat": 1,
+        "ms": 25.93,
+        "expectedRows": 0,
+        "observedRows": 0,
+        "correctRows": 0,
+        "heldRows": 0,
+        "missedRows": 0,
+        "source": null
+    },
+    {
+        "id": "clean-rotated",
+        "repeat": 2,
+        "ms": 32.38,
+        "expectedRows": 2,
+        "observedRows": 2,
+        "correctRows": 2,
+        "heldRows": 0,
+        "missedRows": 0,
+        "source": "page"
+    },
+    {
+        "id": "ambiguous-venue",
+        "repeat": 2,
+        "ms": 24.09,
+        "expectedRows": 2,
+        "observedRows": 2,
+        "correctRows": 0,
+        "heldRows": 2,
+        "missedRows": 0,
+        "source": "page"
+    },
+    {
+        "id": "reordered-csv",
+        "repeat": 2,
+        "ms": 27.4,
+        "expectedRows": 2,
+        "observedRows": 2,
+        "correctRows": 2,
+        "heldRows": 0,
+        "missedRows": 0,
+        "source": "cells"
+    },
+    {
+        "id": "two-text-intervals",
+        "repeat": 2,
+        "ms": 22.51,
+        "expectedRows": 2,
+        "observedRows": 2,
+        "correctRows": 2,
+        "heldRows": 0,
+        "missedRows": 0,
+        "source": "line"
+    },
+    {
+        "id": "instruction-prose",
+        "repeat": 2,
+        "ms": 25.75,
+        "expectedRows": 0,
+        "observedRows": 0,
+        "correctRows": 0,
+        "heldRows": 0,
+        "missedRows": 0,
+        "source": null
+    }
+]

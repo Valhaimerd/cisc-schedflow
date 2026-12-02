@@ -87,7 +87,7 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
     if (!(error instanceof WorkspaceError && error.status === 401)) return false;
     onExpired();
     return true;
-  }, (data, id, current) => data.term.id === id && (!current || data.revision >= current.revision));
+  }, (data, id, current) => data.term.id === id && !olderEditor(data, current));
   const releases = shallowReactive(new Map<string, string | null>());
   const sessionGeneration = shallowRef(0);
   const checkedAt = new Map<string, number>();
@@ -109,7 +109,7 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
 
   function acceptEditor(draft: EditorTerm) {
     const current = editor.state(draft.term.id).data;
-    if (current && current.revision > draft.revision) return;
+    if (olderEditor(draft, current)) return;
     cancelVersionCheck();
     editor.accept(draft.term.id, draft);
   }
@@ -172,4 +172,10 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
     published, editor, ensurePublished, ensureEditor, acceptEditor, invalidatePublished, invalidateLaterEditors,
     resetPrivate, revalidate, cancelVersionCheck, sessionGeneration, releases,
   };
+}
+
+function olderEditor(incoming: EditorTerm, current?: EditorTerm) {
+  if (!current) return false;
+  return incoming.revision < current.revision || (!!current.proposal && incoming.proposal?.id === current.proposal.id
+    && incoming.proposal.version < current.proposal.version);
 }

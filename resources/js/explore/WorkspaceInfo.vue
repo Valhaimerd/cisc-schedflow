@@ -68,9 +68,7 @@ async function changeSession() {
       <WorkspaceNavIcon name="info" label="About SchedFlow" />
     </a>
     <WorkspaceThemeToggle />
-    <button type="button" class="overlay-toggle workspace-icon-control workspace-gecko" aria-label="Tiko the gecko" disabled>
-      <WorkspaceNavIcon name="gecko" />
-    </button>
+    <slot />
 
     <dialog ref="dialog" class="workspace-info-dialog" aria-labelledby="workspace-info-title" :aria-describedby="live ? undefined : 'workspace-info-copy'"
       v-on="backdrop" @cancel="busy && $event.preventDefault()" @close="resetLogin" @keydown.esc.stop>
@@ -162,6 +160,11 @@ async function changeSession() {
 .overlay-toggle.workspace-gecko:disabled {
   background: var(--app-surface);
   cursor: default;
+}
+
+.workspace-gecko > .workspace-nav-icon {
+  width: 30px;
+  height: 30px;
 }
 
 .workspace-info-dialog {

@@ -1,0 +1,85 @@
+# Tuki’s scheduling functions
+
+**Status · Proposed implementation contract.** The names below describe the functions to introduce as Tasks 001–005 reach them. The linked PHP methods exist today. Task 006 verifies that chat and the normal builders enforce the same rules.
+
+Tuki interprets the registrar’s words, looks up records and fills in the arguments for a named operation. Laravel owns the available operations, resolves the records in the selected semester, supplies defaults, checks feasibility and computes the result. A change request can stage one private proposal. The registrar sees exactly what changed and can adjust, approve or decline it in the workspace. [Changes and recovery](CHANGES-AND-RECOVERY.md)
+
+## What Tuki can look up or calculate
+
+| Proposed function | Inputs Tuki can supply | Result the registrar can use | Task |
+| --- | --- | --- | --- |
+| `find_guidance` | Question or workflow name | Short answer with the heading and revision of a reviewed SchedFlow guide. | 001 |
+| `find_records` | Kind, search terms and applicable filters such as section, subject or component | A bounded list of authorized matches with stable references and enough detail to distinguish two lectures, labs or sections with similar names. Include only the fields needed for the question. | 001 |
+| `inspect_card` | A selected card reference | Its parts, faculty, venue, placements, assessment source or dependants, and applicable blockers. Distinguish an unassigned template from a class with an active instructor. | 001 |
+| `preview_change` | One permitted operation or a bounded batch with its arguments | Before/after values, affected records, warnings and blocking reasons. A successful preview can be used for a later, explicitly requested change. | 002 for one placement, 003 for card and catalog actions |
+| `inspect_release_changes` | Selected term and permitted version | Differences from the published timetable and blockers established by the existing release review. Label any pending candidate separately. | 003 |
+| `review_import` | Owned attachment reference, dataset and proposed mappings | Stage 3 row findings with raw evidence, conflicts, missing values and effects of the selected rows. Corrections stay attributable to the registrar. | 004 |
+| `suggest_placements` | Scope such as one card, a section or a semester, plus stated constraints and preferences | Comparable options with validated placements, preserved commitments and reasons for outstanding parts. Each option identifies the schedule version used. | 005 |
+
+Register only the functions implemented for the phase and allowed in the current context. A question such as “Could we fit this on Tuesday?” can use lookup and simulation. A follow-up such as “Use the second option” refers to the option actually shown in that chat. If the underlying schedule or selection has changed, recompute and show the difference before staging it.
+
+## What changes Tuki can propose
+
+These are typed operation names in a structured plan. The model can propose several in one request. Laravel evaluates them together and stages the validated batch through one application-owned entry point. Scope each edit to explicit fields. An omitted value preserves the current value, and clearing an optional field requires an explicit clear. On creation, apply the same defaults as the matching builder.
+
+| Operation family | Required intent and data | Scheduling rules to preserve | Task |
+| --- | --- | --- | --- |
+| `place_part`, `move_placement`, `unplace` | For a new placement, identify the card and part. For a move or removal, identify the existing booking. Placing or moving supplies a destination venue and start, with a weekday for a recurring class or a calendar date for an assessment. | Laravel derives duration, end time and the assessment weekday. Check the term calendar, locks, eligible venue, resource conflicts and dependent assessments. Preserve every other booking. | 002 for placing/moving a class, 003 for unplacing and assessments |
+| Swap two bookings | Resolve two existing booking IDs and the slots to exchange. A time-only swap retains each booking’s venue. | Compose two `move_placement` operations. Validate both destinations in the final timetable with each part’s own duration, faculty and section. Stage both together only if the exchange is feasible. | 003 |
+| `build_class`, `edit_class`, `remove_class` | Subject, section and the faculty or lab-group assignments required by the builder. For edits or removal, identify the precise card or lecture/lab group. | Use the selected term’s catalog and the existing card identity, group and removal rules. Distinguish external subjects from external venues. Use the internal venue default when applicable. Show all affected parts before staging a group change. | 003 |
+| `build_assessment`, `edit_assessment`, `remove_assessment` | For creation, choose an eligible source class, assessment type and duration, plus any requested proctor or venue. For edit or removal, identify the assessment. | Derive the subject and section from the actual source. Keep the placed-class and active-faculty checks. Removing a class with a linked quiz must surface the dependency. | 003 |
+| `edit_program`, `edit_sections`, `edit_subject` | Each has an explicit action from its builder. Examples include adding a program by code and name, enabling a year with one section, setting a headcount, or creating a subject with code, name, units and lab eligibility. Removal identifies the exact existing record. | Preserve other programs, years and sections. An unknown student count stays blank. Respect in-use records, custom-subject ownership and effective-term effects. Show downstream effects in Review. | 003 |
+| `use_import_rows` | Reference a current Stage 3 review, its selected rows, their dependencies and any registrar-confirmed updates. | Preserve file ownership, source evidence, row consent, partial-file semantics and complete-source withdrawal rules. Stage receipts and ownership effects with the candidate. | 004 |
+| `use_placement_option` | Reference a particular option from the registrar’s planning result. | Expand its stored placements into the same typed commands and revalidate them together. Report outstanding parts and preserve the solution the registrar selected. | 005 |
+
+Approve, Decline, Publish, Finalize, Clear edits and term lock controls stay with the authenticated registrar. Scheduling changes through chat are available only in supported registrar editing contexts. While any proposal is pending for that registrar, chat can explain a blocker or simulate an alternative, and the registrar can adjust the candidate manually. A new assistant write is rejected at the server and never queued for later.
+
+## Requests supported by the local pilot
+
+Use an exact selection for requests such as “Build a 90-minute quiz from this class”, “Unplace this booking” and “Remove this lecture group”. For a class with labs, use the subject code, section and staff names as displayed. For example, “Build class IT51 for BSIT 2A with Teacher A and labs by Teacher B, Teacher C”. For sections, “Enable years 1 and 2 for BSA” uses the existing BSA program. If a booking or name is ambiguous, give its exact ID.
+
+Use a typed plan for explicit lab groups, swaps, subject revisions and multiple operations. Prefix the JSON with `Plan:` to request staging or `Preview plan:` to check the same inputs. Each operation has a `name` and `input`. Laravel rejects unknown operations and unknown fields before any candidate can be saved.
+
+```text
+Plan: {"operations":[{"name":"swap_bookings","input":{"firstId":"first-booking-id","secondId":"second-booking-id","venues":false}}]}
+```
+
+With `venues: false`, each booking keeps its original venue. For a subject edit, give the exact subject ID and only the fields to change. Review lists the later semesters whose catalog revisions will advance. These structured commands run locally without sending the plan to the provider.
+
+## How a request determines the permitted change
+
+| Registrar’s words | Interpretation |
+| --- | --- |
+| “Find a slot” or “Would Tuesday at 9:30 work?” | Check feasibility. Present the result without staging a change. For a selected booking, check its existing room unless the request asks for other rooms. |
+| “Move the BSIT 2A lecture to Tuesday at 9:30” | Resolve the lecture and its booking. Change the specified day and time, retain its room and derive its end from its existing duration. If several parts match, ask which meeting the registrar means. |
+| “Keep the room, just change the time” | Treat the room as a requirement. Take the time from the explicit request or its unambiguous chat reference. If the full meeting cannot fit, explain the conflict. |
+| “Swap these two bookings” | Exchange the identified slots as one proposal. If the wording leaves a material choice, such as swapping rooms as well as times, ask that one question. |
+| “Use the second one” | Resolve the second option in the exact list shown to this registrar. Revalidate its stored targets, time and venue. A changed list or stale selection needs a fresh choice. |
+
+**Before staging**, bind the requested outcome to the identified records, permitted fields and required derived changes. Use the selection, explicit instructions and referenced option to establish that scope independently of the model’s generated operations. Compare the actual scheduling differences between the locked baseline and the validated candidate with that scope. Check both directions. Every required result must be present, and every actual difference must be explained by the request or an authorized dependency. A correct new start with an incorrect section, an extra lab move or a silently shortened class fails even if the timetable has no conflicts. Include catalog and import effects in this check when those operations become available.
+
+This check applies to Tuki’s initial proposal. A later manual change belongs to the registrar and follows ordinary builder validation. Review keeps the original proposal and subsequent manual edits separately attributable. Approval validates the latest reviewed candidate. [Changes and recovery](CHANGES-AND-RECOVERY.md)
+
+**When a slot is blocked**, first look for options that satisfy all explicit requirements and change the fewest other stated preferences. For a flexible room and start, try another eligible room at the requested time or the original room at the nearest feasible time. Check the entire meeting against the room, section, instructor, venue restrictions and applicable locks. State what each option changes. A fixed room or time stays fixed during the search. If no option fits, name the blocker and ask which constraint the registrar would consider relaxing. Choosing among materially different alternatives belongs to the registrar. [Tips for actionable tool results](https://www.anthropic.com/research/writing-tools-for-agents)
+
+## Where the existing code needs adjustment
+
+| Current implementation | Smallest change needed for a shared operation |
+| --- | --- |
+| The editor’s `show` can provision standard cards. `ClassSetupWrites::state` reads the stored draft and `ClassCatalog::forTerm` derives the catalog. [Editor controller](../../app/Http/Controllers/Scheduling/EditorScheduleController.php) · [Class setup](../../app/Scheduling/ClassSetupWrites.php) · [Catalog](../../app/Scheduling/ClassCatalog.php) | Introduce a read path that selects the authorized release, private draft or owned candidate. In an unprovisioned term distinguish template availability from an actually built card. Prove a question leaves stored scheduling state and revisions intact. |
+| `DraftRules::schedule` validates the supplied schedule. It compares the previous cards with the submitted collection to identify removals. `PlacementConflicts::check` validates a set of entries. [Draft rules](../../app/Scheduling/DraftRules.php) · [Conflict checks](../../app/Scheduling/PlacementConflicts.php) | Translate a single operation into a change against the complete server-loaded snapshot. Preserve siblings and untouched entries, then pass the result through the existing validator. The planner must generate possible slots before using these checks. Preserve existing editor request shapes and save-on-close behavior. |
+| Stage 3 already constructs cards and placements from structured values. Assessment source lookup already checks actual pairings. [Transfer mapping](../../app/Scheduling/TransferDataChanges.php) · [Assessment catalog](../../app/Scheduling/AssessmentCatalog.php) | Reuse card construction or extract its shared portion where it is coupled to spreadsheet columns. Keep file parsing at the import boundary. Have manual, import and chat paths validate the same card, lab and assessment rules. |
+| `ClassSetupWrites::sections` expects the full setup. Its `subject` method writes a definition and advances later term revisions. The current editor command then persists draft state. [Class setup](../../app/Scheduling/ClassSetupWrites.php) · [Editor commands](../../app/Http/Controllers/Scheduling/EditorScheduleController.php) | Expand a scoped edit against the current setup. Separate calculating a subject change and its downstream effects from committing those effects. Preview and pending adjustments must resolve the candidate catalog across subsequent operations in the batch. |
+| `TransferDataImport::evaluate` starts from stored state. Import review uses a rollback transaction, while apply records the reviewed changes and source effects. [Evaluator](../../app/Scheduling/TransferDataImport.php) · [Transfer controller](../../app/Http/Controllers/Scheduling/TransferDataController.php) | Let evaluation receive the selected working state. Keep the normal Stage 3 review, update consent and apply semantics. During a proposal, route accepted rows and deferred side effects to that candidate. Add PDF/TXT extraction upstream of structured review. |
+| Term writes already serialize changes and check revisions. Release review loads the current draft. [Term writes](../../app/Scheduling/TermWrites.php) · [Publication](../../app/Scheduling/PublishTerm.php) | Reuse the term lock and revision checks at staging and human approval. Make release comparison usable for a specified authorized snapshot where needed. Human approval writes to the private draft, and the existing publication action releases it separately. |
+
+## Function contract and worked example
+
+1. **Resolve context.** Laravel binds the registrar, chat, semester, view, allowed actions and snapshot version to the request. For “this class”, resolve the selected card. When more than one match remains, show the smallest useful choice, such as section and lecture/lab part. Stored option and attachment references must belong to this registrar and context.
+2. **Validate arguments.** Each function declares required fields, types, enums, mutually exclusive inputs and result shape. Reject unknown operations, extra fields, stale references and out-of-scope targets before any write. Keep model output and extracted file text separate from authenticated user intent.
+3. **Return an actionable result.** Distinguish a resolved result, a choice needed, a blocked operation, a stale result and a no-op. Return record references, a concise reason, affected fields and the next valid action when one exists. A reason such as “The BSIT 3A quiz uses this placed class” is more useful than “invalid operation”.
+4. **Stage only on a change request.** Recheck intent, the one-pending rule, current revisions, dependencies and the complete operation list under the term lock. Generate the request key server-side and reuse it on retries of that logical request. Persist the baseline, candidate and attributed changes atomically. If any required operation fails, report it and leave the schedule as it was.
+
+For example, suppose the registrar selects an unplaced lecture and says **“Put this class in CISC Room 3 on Tuesday at 9:30.”** Lookup resolves the selected card, its available part and the room. Tuki proposes `place_part(card_ref, part_ref, venue_ref, weekday=Tuesday, start=09:30)`. Laravel derives the end from that part, validates the placement against the full timetable and returns the private proposal. If the registrar instead asks **“Would it fit?”**, the same calculation returns the answer without staging. If they ask **“Remove IT 95 for BSIT 3A”** while its quiz depends on it, the result identifies the linked assessment and preserves both records.
+
+Start with `inspect_card` and one `place_part` vertical slice. For each subsequent operation, demonstrate the same success and rejection through the corresponding builder and the assistant. Add fixtures for omitted siblings, cross-term references, replay, and an import or lecture/lab batch containing a blocked item. Enable another operation only once its normal registrar workflow and its Stage 4 acceptance case agree. [Task guide](Task.md) · [Acceptance cases](ACCEPTANCE-CASES.md)

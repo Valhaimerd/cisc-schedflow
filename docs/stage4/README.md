@@ -1,0 +1,38 @@
+# Stage 4 · Tuki, the registrar’s scheduling assistant
+
+**Current implementation** · Assignments 101–129 provide an opt-in registrar chat with reversible class, assessment, placement and catalog changes. Tuki can explain Publish, inspect records and check a slot in English, Filipino or Taglish. It can suggest a plan for a section or queue a semester search in the local worker. The worker also processes private PDF, TXT and CSV files. Registrars can correct and select extracted rows in Import / Export and stage them for review. Approval saves a private draft, and Publish releases the timetable separately. [Delivery record](DELIVERY-RECORD.md) · [Local rehearsal and Development readiness](RELEASE-VERIFICATION.md)
+
+### Running the registrar pilot
+
+1. Use a local scheduling database with the Stage 1 foundation and subsequent scheduling migrations. Apply the Stage 4 [private chat](../../supabase/migrations/20261202000001_stage4_private_chats.sql), [proposal](../../supabase/migrations/20261202000002_stage4_tuki_proposals.sql), [attachment](../../supabase/migrations/20261202000003_stage4_tuki_attachments.sql), [intake job](../../supabase/migrations/20261202000004_stage4_tuki_intake_jobs.sql) and [semester job](../../supabase/migrations/20261202162809_stage4_tuki_semester_jobs.sql) migrations in order with the same private Laravel database role used by the scheduling service. Run `composer install` and `npm run build` or rebuild the application image. Start the [local worker](AI-AND-EVIDENCE.md#runtime-fit) for attachment processing and semester planning.
+2. Set `SCHEDFLOW_SCHEDULING_ENABLED=true` and `SCHEDFLOW_TUKI_ENABLED=true` in the application environment. Compose reads overrides from `.env.docker`. Reload the application configuration and sign in as the registrar. Choose the term, open Tuki and ask **What does Publish do?** Change the selected card to inspect its current records. Switching terms opens that term’s chat history.
+3. Local lookups work without a provider key. For an approved fictional rehearsal only, set `TUKI_FICTIONAL_TERM_ID` to the fixture term UUID, `TUKI_GEMINI_MODEL` to the approved model and `GEMINI_API_KEY` in server settings. The [provider boundary](../../app/Scheduling/Tuki/PilotProvider.php) enforces the reviewed question list and builds outbound facts from fixed categories. Arbitrary free text, names, private IDs and transcripts stay local. The default budget is 12 provider attempts per registrar per hour. A multi-instance deployment needs a shared atomic Laravel cache for the rate limit and request locks.
+4. Confirm that the answer cites the correct view, then reopen History. Approve keeps changes in the private draft until the registrar publishes through the existing release workflow. Resolve active proposals before turning off `SCHEDFLOW_TUKI_ENABLED` so registrars can reach their decisions. Disabling the provider separately leaves local review available.
+
+Tuki helps a registrar answer two different questions. “Where can I put this class?” returns options and explains trade-offs. “Put it in the first slot” opens a private, editable proposal on the map. The registrar can try a different slot in Schedule Builder and then accept the result or return to the draft they had before asking Tuki.
+
+**For a numbered implementation assignment, start at [Task.md](Task.md).** The directory maps 33 assignments to seven milestones and includes the [repeatable chat prompt](Task.md#repeatable-chat-prompt). The language milestone, 007, follows the read-only chat and precedes the first registrar-facing proposal. The [acceptance cases](ACCEPTANCE-CASES.md), [drift guards](DRIFT-GUARDS.md) and [delivery record](DELIVERY-RECORD.md) carry decisions and verified progress into the next chat.
+
+| Read in order | What it decides |
+| --- | --- |
+| [Registrar workflow](REGISTRAR-WORKFLOW.md) | Floating chat, questions and actions, manual adjustments, review history, and suggested capabilities |
+| [Chat UI and motion](CHAT-UI-AND-MOTION.md) | Panel layout, history, PDF/TXT/CSV attachments, token usage, approval controls and Tuki’s two SVG poses |
+| [Changes and recovery](CHANGES-AND-RECOVERY.md) | Where pending work lives, how every write is accounted for, and what approval, decline and publication do |
+| [Scheduling function catalog](FUNCTION-CATALOG.md) | Which functions Tuki can call, the arguments it can propose, and where to adapt the existing builders and import code |
+| [Message understanding](MESSAGE-UNDERSTANDING.md) | Filipino, English and Taglish requests, typos, editable dictation transcripts, clarifications and evaluation |
+| [AI, evidence and file intake](AI-AND-EVIDENCE.md) | Framework and provider recommendation, privacy, persistent context, placement suggestions and PDF/CSV review |
+| [Build requirements and performance](BUILD-REQUIREMENTS-AND-PERFORMANCE.md) | What five comparable assistants demonstrate, which approaches fit Tuki, and how to measure correctness, speed and registrar effort |
+| [Implementation and acceptance plan](IMPLEMENTATION-PLAN.md) | Ordered increments, integration points, regression scenarios and evidence required before enabling live writes |
+
+### Approved recommendations
+
+- Verify the exact timetable changes against the registrar’s words, give moves and swaps precise meanings, and show the smallest feasible alternatives when a request is blocked. Derive Review summaries from the actual bookings and turn recurring registrar corrections into fictional regression cases. [Request semantics](FUNCTION-CATALOG.md#how-a-request-determines-the-permitted-change) · [Semester review](REGISTRAR-WORKFLOW.md#what-a-semester-review-should-say) · [Evaluation procedure](BUILD-REQUIREMENTS-AND-PERFORMANCE.md#how-to-evaluate-and-choose-upgrades)
+
+- Give the registrar **one pending Tuki proposal at a time**, across chats and semesters. Each proposal targets one semester. A whole semester can be one batch with one decision. Read-only help remains available throughout.
+- Show the proposed timetable in the registrar’s existing builders. All subsequent scheduling edits made by that registrar in that semester join the proposal until **Approve** or **Decline**. **Review** shows every batch in that chat and identifies Tuki’s edits and the registrar’s adjustments separately.
+- **Approve** saves the reviewed result into the private draft. **Decline** discards the entire pending batch. The existing **Publish** review remains the step that releases the timetable to guests and faculty.
+- Start with the **Laravel AI SDK** and evaluate **Gemini’s free API tier using fictional data**. Keep schedule rules and approval in Laravel. Select a provider and data agreement suitable for real departmental records before sending those records to a hosted model. [Laravel AI SDK](https://laravel.com/docs/13.x/ai-sdk) · [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing) · [Gemini data terms](https://ai.google.dev/gemini-api/terms)
+
+### What already exists
+
+The [registrar command handler](../../app/Http/Controllers/Scheduling/EditorScheduleController.php) validates editor actions against a term revision. [Publication](../../app/Scheduling/PublishTerm.php) maintains a separate release. [Stage 3](../stage3/FILE-CONTRACTS.md) already supports editable sheets, row review, approved updates and draft application. Tuki extends those workflows. The [earlier assistant study](../superpowers/specs/2026-11-28-class-scheduler-assistant-design.md) supplies useful fixtures for off-map teaching, incomplete evidence and faculty load. Its simulated screens are historical design examples.

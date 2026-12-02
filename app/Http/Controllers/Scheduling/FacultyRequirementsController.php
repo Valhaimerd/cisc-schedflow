@@ -8,6 +8,7 @@ use App\Scheduling\FacultyRelease;
 use App\Scheduling\FacultyRequirements;
 use App\Scheduling\PublishTerm;
 use App\Scheduling\TermWrites;
+use App\Scheduling\Tuki\Proposals;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -210,6 +211,7 @@ class FacultyRequirementsController
         $input = $request->validate(['cardId' => 'required|string|max:180', 'expectedRevision' => 'required|integer|min:1']);
 
         return response()->json($this->writes->locked($term, function (object $row) use ($registrar, $assessment, $input) {
+            app(Proposals::class)->guard($registrar, $row->id);
             abort_if(AcademicHorizon::status($row)['closed'], 422, 'This term is closed.');
             $query = DB::table('scheduling.faculty_assessment_requests')->where(['term_id' => $row->id, 'id' => $assessment]);
             $previous = $query->first() ?? abort(404);
@@ -236,11 +238,12 @@ class FacultyRequirementsController
     public function planning(Request $request, string $term): JsonResponse
     {
         abort_unless(FacultyAccess::enabled(), 404);
-        RegistrarSessionController::requireRegistrar($request);
+        $registrar = RegistrarSessionController::requireRegistrar($request);
         $this->horizon->find($term);
         $input = $request->validate(['open' => 'required|boolean']);
 
-        return response()->json($this->writes->locked($term, function (object $row) use ($input) {
+        return response()->json($this->writes->locked($term, function (object $row) use ($input, $registrar) {
+            app(Proposals::class)->guard($registrar, $row->id);
             abort_if(AcademicHorizon::status($row)['closed'], 422, 'This term is closed.');
             DB::table('scheduling.terms')->where('id', $row->id)->update(['faculty_planning_open' => (bool) $input['open']]);
 

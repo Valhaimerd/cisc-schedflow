@@ -10,7 +10,7 @@ RUN npm run build
 
 FROM php:8.4-cli-alpine AS php-runtime
 WORKDIR /app
-RUN apk add --no-cache libpq libzip \
+RUN apk add --no-cache libpq libzip poppler-utils \
     && apk add --no-cache --virtual .php-build-deps $PHPIZE_DEPS libpq-dev libzip-dev \
     && docker-php-ext-install pdo_pgsql zip \
     && apk del .php-build-deps \
@@ -32,10 +32,14 @@ COPY config/ config/
 COPY routes/ routes/
 COPY resources/views/ resources/views/
 COPY resources/scheduling/ resources/scheduling/
+COPY docs/stage1/FUNCTIONAL-SPEC.md docs/stage1/
+COPY docs/stage3/README.md docs/stage3/
+COPY docs/stage4/README.md docs/stage4/
+COPY docs/CLASS-SCHEDULE-COVERAGE.md docs/
 COPY public/ public/
 COPY --from=assets /app/public/build/ public/build/
 COPY --from=dependencies /app/vendor/ vendor/
-RUN mkdir -p bootstrap/cache storage/app/private storage/app/public \
+RUN mkdir -p bootstrap/cache storage/app/private/tuki storage/app/public \
         storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
     && chown -R www-data:www-data bootstrap/cache storage
 USER www-data

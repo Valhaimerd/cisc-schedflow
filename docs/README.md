@@ -14,6 +14,11 @@ Start with the [system plan](PRODUCT.md) for the purpose, users, scheduling work
 
 - [Import / Export guide](stage3/README.md) covers the workspace panel, role permissions, seven editable datasets, file review and publication. The [verification record](stage3/VERIFICATION.md) distinguishes browser fixtures, a disposable database rehearsal and the official Development deployment.
 
+## Stage 4 · Tuki
+
+- [Tuki, the registrar’s scheduling assistant](stage4/README.md) covers local setup for registrar chat, reviewable schedule changes, document-assisted imports and timetable planning. The [chat UI and motion specification](stage4/CHAT-UI-AND-MOTION.md) details the launcher, composer, approval controls and talking gecko.
+- [Stage 4 numbered tasks](stage4/Task.md) indexes the assignments. The [readiness report](stage4/RELEASE-VERIFICATION.md) records the completed local rehearsal, the performance limits and the outstanding Development checks.
+
 ## Active Class Schedule prototype
 
 - [CISC scheduling coverage](CLASS-SCHEDULE-COVERAGE.md) defines which classes belong in the workspace and walks through BSIT 1A PE at the Tennis Yard.

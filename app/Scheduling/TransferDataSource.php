@@ -7,20 +7,27 @@ use Illuminate\Support\Facades\DB;
 /** A complete departmental statement covers one issuer, one room and one schedule type. */
 class TransferDataSource
 {
-    public static function compare(object $term, array &$rows, array $existing, array $source): void
+    public static function compare(object $term, array &$rows, array $existing, array $source, array $effects = []): void
     {
         $dataset = $source['dataset'];
         $records = $existing[$dataset];
-        $query = DB::table('scheduling.transfer_sources')->where(self::scope($term, $source));
-        $prior = (clone $query)->where('issuer', $source['issuer'])->first();
-        $repeat = $prior && $prior->version === $source['version'];
-        abort_if(! $repeat && ($prior->version ?? '') !== $source['previousVersion'], 409, 'The previous departmental version does not match the accepted version for this scope.');
-        $members = $prior ? json_decode($prior->members, true, flags: JSON_THROW_ON_ERROR) : [];
+        $sources = self::ownership($term, $dataset);
+        foreach ($effects as $effect) {
+            $staged = $effect['source'] ?? null;
+            if ($staged && $staged['dataset'] === $dataset) {
+                $sources[self::sourceKey($staged)] = $staged + ['members' => $effect['members']];
+            }
+        }
+        $scopeKey = self::sourceKey($source);
+        $prior = $sources[$scopeKey] ?? null;
+        $repeat = $prior && $prior['version'] === $source['version'];
+        abort_if(! $repeat && ($prior['version'] ?? '') !== $source['previousVersion'], 409, 'The previous departmental version does not match the accepted version for this scope.');
+        $members = $prior['members'] ?? [];
         $other = [];
-        $otherSources = DB::table('scheduling.transfer_sources')->where(['term_id' => $term->id, 'dataset' => $dataset])
-            ->where(fn ($q) => $q->where('venue', '!=', $source['venue'])->orWhere('issuer', '!=', $source['issuer']));
-        foreach ($otherSources->pluck('members') as $json) {
-            $other += json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        foreach ($sources as $key => $otherSource) {
+            if ($key !== $scopeKey) {
+                $other += $otherSource['members'];
+            }
         }
         $incoming = [];
         foreach ($rows as &$row) {
@@ -56,6 +63,11 @@ class TransferDataSource
 
     public static function record(object $term, array $source, array $rows, array $state, array $catalog, string $batch): void
     {
+        self::recordMembers($term, $source, self::members($source, $rows, $state, $catalog), $batch);
+    }
+
+    public static function members(array $source, array $rows, array $state, array $catalog): array
+    {
         $members = [];
         $saved = TransferData::rows($state, $catalog)[$source['dataset']];
         foreach ($rows as $row) {
@@ -66,14 +78,41 @@ class TransferDataSource
             abort_unless(isset($saved[$id]), 422, 'This source still has an unresolved placement.');
             $members[$id] = self::digest($saved[$id]);
         }
-        DB::table('scheduling.transfer_sources')->updateOrInsert(self::scope($term, $source) + ['issuer' => $source['issuer']], [
+        return $members;
+    }
+
+    public static function recordMembers(object $term, array $source, array $members, string $batch): void
+    {
+        DB::table('scheduling.transfer_sources')->updateOrInsert([
+            'term_id' => $term->id, 'dataset' => $source['dataset'], 'venue' => $source['venue'], 'issuer' => $source['issuer'],
+        ], [
             'version' => $source['version'], 'members' => json_encode((object) $members, JSON_THROW_ON_ERROR), 'batch_id' => $batch,
         ]);
     }
 
-    private static function scope(object $term, array $source): array
+    public static function fingerprint(object $term, string $dataset): string
     {
-        return ['term_id' => $term->id, 'dataset' => $source['dataset'], 'venue' => $source['venue']];
+        return hash('sha256', json_encode(self::ownership($term, $dataset), JSON_THROW_ON_ERROR));
+    }
+
+    private static function ownership(object $term, string $dataset): array
+    {
+        $rows = DB::table('scheduling.transfer_sources')->where(['term_id' => $term->id, 'dataset' => $dataset])
+            ->orderBy('venue')->orderBy('issuer')->get(['issuer', 'venue', 'version', 'members']);
+        $sources = [];
+        foreach ($rows as $record) {
+            $source = (array) $record;
+            $source['members'] = json_decode($record->members, true, flags: JSON_THROW_ON_ERROR);
+            ksort($source['members']);
+            $sources[self::sourceKey($source)] = $source;
+        }
+
+        return $sources;
+    }
+
+    private static function sourceKey(array $source): string
+    {
+        return json_encode([$source['venue'], $source['issuer']], JSON_THROW_ON_ERROR);
     }
 
     private static function block(array &$row, string $message): void

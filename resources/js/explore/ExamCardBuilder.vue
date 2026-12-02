@@ -7,7 +7,7 @@ import {
   catalogDetails, catalogItemOrigin, catalogItemSource, catalogSourceLabels, catalogSummary, resolveCatalogInput,
   type CatalogOrigin, type CatalogSource, type CatalogSourceFilter,
 } from "./card-builder-catalog";
-import { duplicateCardNotice, hasMatchingCard } from "./card-placement";
+import { cardEditSnapshot, duplicateCardNotice, hasMatchingCard } from "./card-placement";
 import { useScheduleFaculty } from "./schedule-directory";
 import { offMapVenues } from "./class-schedule/fixtures";
 import { entryVenue, resourceKey, sameResource } from "./class-schedule/external-schedule";
@@ -45,6 +45,14 @@ const catalogQuery = shallowRef("");
 const sourceFilter = shallowRef<CatalogSourceFilter>("all");
 const dragged = shallowRef<{ kind: Category; value: string } | null>(null);
 const editingCard = shallowRef<PreviewCard>();
+const editSnapshot = shallowRef("");
+const staleEditIssue = computed(() => {
+  if (!editingCard.value || props.saving || draftTerm.value !== props.term) return "";
+  const card = props.cards.find(({ id }) => id === editingCard.value?.id);
+  if (!card) return "This assessment was removed while you were editing. Cancel this edit to continue.";
+  return editSnapshot.value === cardEditSnapshot([card])
+    ? "" : "This assessment changed while you were editing. Reopen it to use the latest details.";
+});
 const sourceLocked = computed(() => !!editingCard.value && props.lockedCardIds.has(editingCard.value.id));
 const editingLocked = computed(() => props.locked || sourceLocked.value || props.saving || props.removing);
 const error = shallowRef("");
@@ -122,6 +130,7 @@ const proctor = computed(() => {
 
 const validation = computed<{ field?: Category | "type"; message: string } | undefined>(() => {
   if ((fields.subject || fields.section) && draftTerm.value !== props.term) return { message: "Return to the term where you started this assessment." };
+  if (staleEditIssue.value) return { message: staleEditIssue.value };
   if (!examProctorAllowed(venue.value?.id ?? "", proctor.value, ciscFaculty.value)) return { field: "proctor", message: "Choose a CISC faculty member to proctor this room." };
   if (fields.section.trim() && !selectedCatalogSection.value) return { field: "section", message: "Choose a section with a placed class and an active instructor in this term." };
   const subject = selectedCatalogSubject.value;
@@ -215,20 +224,19 @@ function reset() {
   catalogFields.value = [];
   selectCategory("section");
   editingCard.value = undefined;
+  editSnapshot.value = "";
   error.value = "";
 }
 
 watch(() => props.term, () => {
   if (!fields.subject && !fields.section) reset();
 });
-watch(() => props.cards, (cards) => {
-  if (draftTerm.value === props.term && editingCard.value && !cards.some(({ id }) => id === editingCard.value?.id)) reset();
-});
 
 async function edit(card: PreviewCard) {
   if (props.locked || props.lockedCardIds.has(card.id) || !card.assessmentType) return;
   reset();
   editingCard.value = card;
+  editSnapshot.value = cardEditSnapshot([card]);
   catalogFields.value = card.assessmentCatalogFields ?? [];
   Object.assign(fields, {
     type: card.assessmentType, minutes: card.parts[0], subject: card.examSubject ?? card.subject,
@@ -240,7 +248,7 @@ async function edit(card: PreviewCard) {
 }
 
 async function save() {
-  if (editingLocked.value) return;
+  if (editingLocked.value || staleEditIssue.value) return;
   for (const kind of ["section", "subject", "proctor"] as const) promote(kind);
   const pair = selectedPair.value;
   const { type, minutes } = fields;
@@ -355,7 +363,7 @@ function promote(kind: Category) {
         <span class="builder-save-status" role="status">{{ saving ? 'Saving assessment card…' : '' }}</span>
         <button type="button" :disabled="editingLocked" @click="reset">{{ editingCard ? 'Cancel edit' : 'Clear' }}</button>
         <button type="button" class="builder-primary" :disabled="!saving && !ready" :aria-disabled="saving || undefined"
-          :aria-busy="saving || undefined" @click="save">
+          :aria-busy="saving || undefined" :aria-describedby="cardProblem || error ? 'assessment-draft-error' : undefined" @click="save">
           Save assessment card<span v-if="saving" class="card-save-spinner" aria-hidden="true"></span>
         </button>
       </div>

@@ -15,8 +15,9 @@ import ScheduleOverlays from "../explore/ScheduleOverlays.vue";
 import TermLockControl from "../explore/TermLockControl.vue";
 import TermPublishControl from "../explore/TermPublishControl.vue";
 import TransferPanel from "../explore/TransferPanel.vue";
-import type { TransferSelection } from "../explore/transfer-files";
+import type { IntakeTransfer, TransferSelection } from "../explore/transfer-files";
 import WorkspaceInfo from "../explore/WorkspaceInfo.vue";
+import TukiChat from "../explore/tuki/TukiChat.vue";
 import WorkspaceNavIcon from "../explore/WorkspaceNavIcon.vue";
 import { revealWorkspaceContent } from "../explore/workspace-motion";
 import { smoothWorkspaceScroll } from "../explore/workspace-scroll";
@@ -41,7 +42,7 @@ import { prototypeTermData } from "../explore/prototype-term-data";
 import { buildPrototypeAssessments } from "../explore/prototype-assessments";
 import { isExternalSourceBooking, isExternalSourceCard } from "../explore/schedule-sources";
 import { placementShapeIssue } from "../explore/schedule-placement";
-import { scheduleRequest, WorkspaceError, type EditorTerm, type FacultySession, type LiveTerm, type LiveTerms, type StaffSession } from "../explore/schedule-workspace-api";
+import { editorCommandVersion, sameEditorVersion, scheduleRequest, WorkspaceError, type EditorTerm, type EditorVersion, type FacultySession, type LiveTerm, type LiveTerms, type StaffSession } from "../explore/schedule-workspace-api";
 import { useWorkspaceSchedules } from "../explore/use-workspace-schedules";
 import { facultyDirectory } from "../explore/schedule-directory";
 import {
@@ -50,7 +51,7 @@ import {
 } from "../explore/preview-schedule";
 
 defineOptions({ name: "BuildingExplorer" });
-const props = defineProps<{ liveScheduling?: boolean }>();
+const props = defineProps<{ liveScheduling?: boolean; tukiEnabled?: boolean }>();
 const workspace = useTemplateRef<HTMLElement>("workspace");
 let releaseScroll: (() => void) | undefined;
 
@@ -85,6 +86,7 @@ const assessmentRequests: AssessmentRequest[] = [];
 type Point = { x: number; y: number };
 type EditorPanel = "left" | "center" | "right";
 const closedEditorPanels = { center: false, right: false };
+const editorModeKey = "schedflow.editor-mode";
 
 const floor = shallowRef(0);
 const selected = shallowRef<string | null>(null);
@@ -95,6 +97,7 @@ const floorControl = useTemplateRef<HTMLSelectElement>("floorControl");
 const viewingSchedule = useTemplateRef<InstanceType<typeof ScheduleOverlays>>("viewingSchedule");
 const transferToggle = useTemplateRef<HTMLButtonElement>("transferToggle");
 const transferOpen = shallowRef(false);
+const transferIntake = shallowRef<IntakeTransfer>();
 const transferApplying = shallowRef(false);
 const leftPanel = shallowRef<"weekly" | "builder" | null>(null);
 const weeklyToggle = useTemplateRef<HTMLButtonElement>("weeklyToggle");
@@ -133,6 +136,7 @@ const builderDrafts = shallowReactive(new Map<string, BuilderDraft>());
 const builderIssue = shallowRef("");
 const builderStale = shallowRef(false);
 const classBuilderOpen = shallowRef(false);
+const classBuilderVersion = shallowRef<EditorVersion>();
 const classBuilderAvailable = computed(() => editorMode.value && timetableMode.value === "schedule");
 const classBuilderToggle = useTemplateRef<HTMLButtonElement>("classBuilderToggle");
 const classSetups = shallowRef<Record<number, ClassSetup>>({});
@@ -164,6 +168,8 @@ const availableTerms = computed(() => (props.liveScheduling ? liveCalendar.value
 ));
 const liveTerm = computed<LiveTerm | undefined>(() => liveCalendar.value?.terms.find((term) => termOrder(term) === selectedTermOrder.value));
 const examDateBounds = computed(() => liveTerm.value ?? termDateBounds(selectedTerm.value));
+const tukiSelection = shallowRef<{ id: string; label: string } | null>(null);
+watch([() => liveTerm.value?.id, editorMode, timetableMode, selected, registrar], () => { tukiSelection.value = null; });
 const suggestedExamWeek = computed(() => mondayOf(suggestedExamDate(selectedTerm.value, examDateBounds.value)));
 const transferSelection = computed<TransferSelection>(() => viewingSchedule.value?.transferSelection ??
   { scope: "venue", key: selected.value ?? "", week: suggestedExamWeek.value });
@@ -171,6 +177,8 @@ const editorRead = computed(() => schedules.editor.state(liveTerm.value?.id));
 const publicRead = computed(() => schedules.published.state(liveTerm.value?.id));
 const activeRead = computed(() => editorMode.value ? editorRead.value : publicRead.value);
 const currentDraft = computed(() => registrar.value ? editorRead.value.data : undefined);
+const pendingProposal = computed(() => !!currentDraft.value?.proposal);
+const resolveProposalFirst = "Approve or decline the pending Tuki proposal before making this change.";
 const termControlsBlocked = computed(() => props.liveScheduling && !liveCalendar.value);
 const facultyPanelsPending = computed(() => sessionChanging.value || (termControlsBlocked.value && calendarLoading.value)
   || (!!liveTerm.value && facultyWorkspace.value?.preparing !== false));
@@ -291,6 +299,7 @@ watch(availableTerms, (terms) => {
 
 watch(registrar, (authorized) => {
   if (authorized) return;
+  rememberEditorMode(false);
   schedules.resetPrivate();
   builderDrafts.clear();
   if (editorMode.value) setEditorMode(false);
@@ -327,10 +336,15 @@ async function refreshLiveCalendar() {
   try {
     const calendar = await scheduleRequest<LiveTerms>("terms", { signal: request.signal });
     if (request.signal.aborted) return;
+    const firstLoad = !liveCalendar.value;
     liveCalendar.value = calendar;
     if ((registrar.value && !calendar.registrar) || (faculty.value && !calendar.faculty)) expireSession();
     registrar.value = calendar.registrar;
     faculty.value = calendar.faculty ?? undefined;
+    if (firstLoad) {
+      if (!calendar.registrar) rememberEditorMode(false);
+      else if (editorAvailable.value && rememberedEditorMode()) setEditorMode(true);
+    }
   } catch {
     if (!request.signal.aborted) calendarIssue.value = "Couldn’t load the academic terms.";
   } finally {
@@ -387,9 +401,9 @@ async function checkTermVersion(id: string, epoch: number, force: boolean) {
     if (faculty.value) void refreshLiveCalendar();
     if (versions.editor && registrar.value) {
       const loaded = schedules.editor.state(id).data;
-      if (loaded && versions.editor.revision > loaded.revision) {
+      if (loaded && versions.editor.revision >= loaded.revision && !sameEditorVersion(versions.editor, loaded)) {
         const staged = builderDrafts.get(id);
-        if (staged && staged.base.revision < versions.editor.revision) markBuilderStale();
+        if (staged && !sameEditorVersion(staged.base, versions.editor)) markBuilderStale();
         schedules.editor.invalidate(id);
       } else if (loaded && loaded.revision === versions.editor.revision) {
         const term = versions.editor.term;
@@ -476,20 +490,23 @@ function expireSession() {
   sessionIssue.value = message;
 }
 
-async function commitLive(action: string, input: unknown): Promise<string> {
+async function commitLive(action: string, input: unknown, openingVersion?: EditorVersion): Promise<string> {
   const draft = currentDraft.value;
   if (!draft || !registrar.value) return "Open the term with your registrar account.";
+  if (openingVersion && !sameEditorVersion(draft, openingVersion)) return "Reopen Class Builder to load the latest draft.";
+  if (draft.proposal && !["schedule", "sections", "subject", "delete-subject"].includes(action)) return resolveProposalFirst;
   if (saving.value) return "Wait for the current change to save.";
   saving.value = true;
   editorIssue.value = "";
   const epoch = schedules.sessionGeneration.value;
   try {
     const updated = await scheduleRequest<EditorTerm>(`terms/${draft.term.id}/commands`, {
-      method: "POST", csrf: csrf.value, body: { action, input, expectedRevision: draft.revision },
+      method: "POST", csrf: csrf.value, body: { action, input, ...editorCommandVersion(openingVersion ?? draft) },
     });
     if (!registrar.value || schedules.sessionGeneration.value !== epoch) return "Log in to continue.";
     schedules.acceptEditor(updated);
-    if (action === "subject" || action === "delete-subject") schedules.invalidateLaterEditors(draft.term);
+    if (openingVersion && classBuilderVersion.value === openingVersion) classBuilderVersion.value = updated;
+    if (!draft.proposal && (action === "subject" || action === "delete-subject")) schedules.invalidateLaterEditors(draft.term);
     return "";
   } catch (error) {
     let message = failureMessage(error);
@@ -553,9 +570,14 @@ async function closeClassBuilder() {
 
 function saveClassSections(term: number, settings: SectionSettings) {
   if (!canWriteTerm() || term !== selectedTermOrder.value) return "Return to the editable term to save section changes.";
+  const opening = classBuilderVersion.value;
+  const current = currentDraft.value;
+  if (props.liveScheduling && opening && current && !sameEditorVersion(opening, current)) {
+    return window.confirm("Discard these unsaved section edits and close Class Builder?") ? "" : "Reopen Class Builder to load the latest draft.";
+  }
   const issue = sectionSettingsIssue(settings, classSetup.value, editorCards.value, editorEntries.value, assessmentRequests);
   if (issue) return issue;
-  if (props.liveScheduling) return commitLive("sections", settings);
+  if (props.liveScheduling) return commitLive("sections", settings, opening);
   classSetups.value = { ...classSetups.value, [term]: { ...classSetup.value, ...settings } };
   const { sections } = classCatalog.value;
   saveTermSchedule(updateSectionHeadcounts(editorCards.value, sections), updateSectionHeadcounts(editorEntries.value, sections));
@@ -567,7 +589,7 @@ function saveClassSubject(term: number, subject: CatalogSubject) {
   const issue = subjectInputIssue(subject, subjectDefinitions.value, subject.id);
   if (issue) return issue;
   if (subject.custom && subject.labMinutes && subject.units !== 3) return "A lab requires exactly 3 units.";
-  if (props.liveScheduling) return commitLive("subject", subject);
+  if (props.liveScheduling) return commitLive("subject", subject, classBuilderVersion.value);
   const previous = classBuilderSubjects.value.find(({ id }) => id === subject.id);
   if (!subject.labComponentId && previous?.labComponentId && draftReferencesSubjects(term, [previous.labComponentId])) {
     return "This lab is used by a card or booking in this term or a later term.";
@@ -583,7 +605,7 @@ function deleteClassSubject(term: number, id: string) {
   if (!canWriteTerm() || term !== selectedTermOrder.value) return "Return to the editable term to delete this subject.";
   const subject = classBuilderSubjects.value.find((item) => item.id === id);
   if (!subject?.custom || subject.parentSubjectId) return "Only custom subjects can be deleted.";
-  if (props.liveScheduling) return commitLive("delete-subject", { id });
+  if (props.liveScheduling) return commitLive("delete-subject", { id }, classBuilderVersion.value);
 
   if (draftReferencesSubjects(term, [id, subject.labComponentId ?? id + ":lab"])) {
     return "This subject is used by a card or booking in this term or a later term.";
@@ -679,12 +701,17 @@ function closeTransfer() {
   transferToggle.value?.focus({ preventScroll: true });
 }
 
-function toggleTransfer() {
-  if (transferOpen.value) { closeTransfer(); return; }
+function openTransfer(intake?: IntakeTransfer) {
   setEditorPanel("center", false);
   facultyPanelOpen.value = false;
+  transferIntake.value = intake;
   transferOpen.value = true;
+  if (registrar.value && liveTerm.value && !editorMode.value) void schedules.ensureEditor(liveTerm.value.id, true);
   if (!editorAvailable.value) leftPanel.value = null;
+}
+function toggleTransfer() {
+  if (transferOpen.value) { closeTransfer(); return; }
+  openTransfer();
 }
 
 async function importApplied() {
@@ -695,7 +722,9 @@ async function importApplied() {
 }
 
 function openClassBuilder() {
-  if (!editorControlsBlocked.value && !saving.value) classBuilderOpen.value = true;
+  if (editorControlsBlocked.value || saving.value) return;
+  classBuilderVersion.value = currentDraft.value;
+  classBuilderOpen.value = true;
 }
 
 function zoom(ratio: number) {
@@ -737,10 +766,29 @@ function selectFloor(event: Event) {
   selected.value = null;
 }
 
+function rememberedEditorMode() {
+  try {
+    return window.sessionStorage.getItem(editorModeKey) === "true";
+  } catch {
+    return false;
+  }
+}
+
+function rememberEditorMode(enabled: boolean) {
+  if (!props.liveScheduling) return;
+  try {
+    if (enabled) window.sessionStorage.setItem(editorModeKey, "true");
+    else window.sessionStorage.removeItem(editorModeKey);
+  } catch {
+    // Mode switching stays available when browser storage is blocked.
+  }
+}
+
 function setEditorMode(enabled: boolean) {
   if (transferApplying.value) return;
   if (enabled && (!canSwitchMode.value || sessionChanging.value || termControlsBlocked.value)) return;
   editorMode.value = enabled;
+  rememberEditorMode(enabled);
   if (!enabled) {
     classBuilderOpen.value = false;
     setEditorPanel("left", false);
@@ -756,11 +804,12 @@ function setTimetableMode(mode: TimetableMode) {
   if (mode === "exam") classBuilderOpen.value = false;
 }
 
-function selectTerm(choice: PreviewTerm) {
+async function selectTerm(choice: PreviewTerm) {
   if (termControlsBlocked.value || transferApplying.value) return;
   const order = termOrder(choice);
   const term = availableTerms.value.find((option) => termOrder(option) === order);
-  if (term && order !== selectedTermOrder.value) selectedTerm.value = term;
+  if (!term || order === selectedTermOrder.value || (editorSession.value && !await closeEditor())) return;
+  selectedTerm.value = term;
 }
 
 function selectRoom(id: string) {
@@ -814,7 +863,7 @@ async function closeEditor() {
   if (draft && builderStale.value) {
     if (changed && !window.confirm("Discard the unsaved Schedule Builder changes and load the latest draft?")) return false;
     const saved = schedules.editor.state(draft.base.term.id);
-    const refreshed = saved.state === "ready" && saved.data.revision > draft.base.revision
+    const refreshed = saved.state === "ready" && !sameEditorVersion(saved.data, draft.base)
       ? saved.data : await schedules.ensureEditor(draft.base.term.id, true);
     if (!refreshed && registrar.value) {
       builderIssue.value = "Couldn’t load the latest schedule. Your edits are still here. Try closing again.";
@@ -827,7 +876,7 @@ async function closeEditor() {
     try {
       const command = draft.changes.length === 1 ? draft.changes[0] : { action: "schedule-builder", input: { changes: draft.changes } };
       const updated = await scheduleRequest<EditorTerm>(`terms/${draft.base.term.id}/commands`, {
-        method: "POST", csrf: csrf.value, body: { ...command, expectedRevision: draft.base.revision },
+        method: "POST", csrf: csrf.value, body: { ...command, ...editorCommandVersion(draft.base) },
       });
       if (!registrar.value || schedules.sessionGeneration.value !== epoch) return false;
       schedules.acceptEditor(updated);
@@ -838,12 +887,12 @@ async function closeEditor() {
         await schedules.ensureEditor(draft.base.term.id, true);
       } else if (!(error instanceof WorkspaceError) || error.status >= 500) {
         const latest = await schedules.ensureEditor(draft.base.term.id, true);
-        if (latest && builderStateSignature(latest) === builderStateSignature(draft)) {
+        if (latest && latest.proposal?.id === draft.base.proposal?.id && builderStateSignature(latest) === builderStateSignature(draft)) {
           builderDrafts.delete(draft.base.term.id);
           await dismissEditor();
           return true;
         }
-        if (latest && latest.revision !== draft.base.revision) markBuilderStale();
+        if (latest && !sameEditorVersion(latest, draft.base)) markBuilderStale();
         else if (latest && error instanceof WorkspaceError) builderIssue.value = failureMessage(error);
         else builderIssue.value = "The save could not be confirmed. Your edits are still here. Review the latest schedule before trying again.";
       } else {
@@ -857,6 +906,27 @@ async function closeEditor() {
   if (draft) builderDrafts.delete(draft.base.term.id);
   await dismissEditor();
   return true;
+}
+
+async function prepareTukiWrite(): Promise<number | null> {
+  const term = liveTerm.value?.id;
+  if (!term || !editorMode.value || !registrar.value || saving.value || transferApplying.value) return null;
+  if (editorSession.value && !await closeEditor()) return null;
+  if (term !== liveTerm.value?.id || !editorMode.value || !registrar.value) return null;
+  return (currentDraft.value ?? await schedules.ensureEditor(term))?.revision ?? null;
+}
+
+async function refreshTukiDraft() {
+  const term = liveTerm.value;
+  if (!term || !editorMode.value || !registrar.value) return;
+  const wasPending = !!currentDraft.value?.proposal;
+  const draft = await schedules.ensureEditor(term.id, true);
+  if (wasPending && draft && !draft.proposal) schedules.invalidateLaterEditors(term);
+}
+
+function switchTukiTerm(id: string) {
+  const term = availableTerms.value.find(choice => "id" in choice && choice.id === id);
+  if (term) void selectTerm(term);
 }
 
 function markBuilderStale() {
@@ -1041,6 +1111,10 @@ function stageBuilderChange(change: BuilderChange, update: Partial<Omit<BuilderD
   const pending = activeBuilderDraft.value;
   const base = pending?.base ?? currentDraft.value;
   if (!base || editorSession.value?.termId !== base.term.id || saving.value) return "Wait for the Schedule Builder to become available.";
+  if (base.proposal && change.action !== "schedule") {
+    builderIssue.value = resolveProposalFirst;
+    return resolveProposalFirst;
+  }
   const snapshot = pending ?? base;
   const changes = pending?.changes ?? [];
   const replaceLast = mergeNextMove && pending?.mergeNextMove;
@@ -1339,6 +1413,7 @@ function clearRoomFromMap() {
       :unpublished="liveScheduling && !editorMode && (publicRead.data?.releaseId === null || (!!liveCalendar && !liveTerm))"
       @retry="retryWorkspace"
       @select-venue="selectViewingVenue"
+      @select-entry="(entry) => { tukiSelection = { id: editorMode ? editorEntries.find((row) => row.id === entry.id)?.cardId ?? entry.id : entry.id, label: [entry.label, entry.section].filter(Boolean).join(' · ') }; }"
       @close="closeWeeklyPanel"
     />
 
@@ -1369,6 +1444,7 @@ function clearRoomFromMap() {
       :card-removal-issue="cardRemovalIssue"
       :remove-card="removeEditorCard"
       @locate="locateBuiltPlacement"
+      @select-card="tukiSelection = $event"
       @show-left="setEditorPanel('left', true)"
       @show-right="setEditorPanel('right', true)"
       @close="closeEditorPanel"
@@ -1410,6 +1486,7 @@ function clearRoomFromMap() {
       :locked-card-ids="lockedCardIds"
       :duplicate-card-ids="duplicateCardIds"
       :requests="assessmentRequests"
+      @select-card="tukiSelection = $event"
       @show="setEditorPanel($event, true)"
       @close="closeEditorPanel"
       :save-card="saveAssessmentDraft"
@@ -1452,19 +1529,28 @@ function clearRoomFromMap() {
           :mode="timetableMode" :registrar="registrar" :faculty-id="faculty?.id" :wide="editorAvailable" :editor="editorMode"
           :initial="transferSelection" :fixture-entries="liveScheduling ? [] : editorEntries" :csrf="csrf" :closed="liveTerm?.closed ?? true"
           :pending-builder="!!editorSession || classBuilderOpen || (!!liveTerm && builderDrafts.has(liveTerm.id))" :release-id="releaseId" :draft-revision="currentDraft?.revision"
-          @expired="expireSession" @applied="importApplied" @close="closeTransfer" @busy="transferApplying = $event" />
+          :proposal="currentDraft?.proposal" :intake="transferIntake"
+          @expired="expireSession" @applied="importApplied" @stale="importApplied" @close="closeTransfer" @busy="transferApplying = $event" />
       </div>
     </Transition>
 
     <div class="canvas-footer">
       <WorkspaceInfo :live="liveScheduling" :registrar="registrar" :faculty="!!faculty" :csrf="csrf"
-        :loading="sessionChanging || (termControlsBlocked && calendarLoading)" @session="sessionChanged" />
+        :loading="sessionChanging || (termControlsBlocked && calendarLoading)" @session="sessionChanged">
+        <TukiChat v-if="tukiEnabled && liveScheduling && registrar && liveTerm" :key="liveTerm.id"
+          :term-id="liveTerm.id" :term-label="termLabel" :csrf="csrf" :view="editorMode ? 'draft' : 'published'"
+          :selection="tukiSelection" :writable="editorMode" :prepare-write="prepareTukiWrite"
+          :intake-available="editorAvailable && !termControlsBlocked && !transferApplying && !liveTerm.closed"
+          :proposal-version="currentDraft?.proposal?.version" @proposal-changed="refreshTukiDraft" @switch-term="switchTukiTerm"
+          @expired="expireSession" @review-intake="openTransfer" />
+      </WorkspaceInfo>
       <p v-if="sessionIssue" class="workspace-save-status" role="alert">{{ sessionIssue }}</p>
       <WorkspacePanelStatus v-else-if="readIssue || navigationLoading || activeRead.state === 'refreshing'"
         class="workspace-save-status workspace-read-status" :class="{ 'workspace-read-announcement': leftPanel === 'weekly' }"
         :message="readIssue || navigationLoading || 'Refreshing schedule…'"
         :loading="!readIssue" :retry="!!readIssue && leftPanel !== 'weekly'" @retry="retryWorkspace" />
       <p v-else-if="editorIssue && editorMode" class="workspace-save-status" role="alert">{{ editorIssue }}</p>
+      <p v-else-if="pendingProposal && editorMode" class="workspace-save-status" role="status">Pending Tuki review</p>
       <p v-else-if="editorNotice && editorMode" class="workspace-save-status" role="status">{{ editorNotice }}</p>
       <div class="editor-footer-actions">
         <button
@@ -1504,7 +1590,7 @@ function clearRoomFromMap() {
           :term-label="termLabel"
           :cutoff-label="termCutoffLabel(closingMonth)"
           :closed="termClosed"
-          :disabled="editorControlsBlocked || saving"
+          :disabled="editorControlsBlocked || saving || pendingProposal"
           :loading="editorPending"
           :can-lock-early="canLockEarly"
           :lab-issues="labIssues" :lock="lockTerm"
@@ -1515,7 +1601,7 @@ function clearRoomFromMap() {
           :key="liveTerm.id"
           :term-id="liveTerm.id" :term-label="termLabel" :csrf="csrf"
           :loading-snapshot="editorPending" :revision="currentDraft?.revision"
-          :release-id="releaseId" :check-freshness="checkWorkspace"
+          :release-id="releaseId" :check-freshness="checkWorkspace" :proposal="currentDraft?.proposal"
           :disabled="!currentDraft || saving || !!editorSession || builderDrafts.has(liveTerm.id)"
           @published="schedulePublished" @cleared="scheduleCleared" @expired="expireSession"
         />
@@ -1560,6 +1646,7 @@ function clearRoomFromMap() {
           :locked-card-ids="lockedCardIds"
           :duplicate-card-ids="duplicateCardIds"
           :term-closed="termClosed"
+          :review-pending="pendingProposal"
           :exam-week="examWeek"
           :exam-date-bounds="examDateBounds"
           :calendar="currentDraft?.term"
@@ -1595,6 +1682,7 @@ function clearRoomFromMap() {
           :locked-card-ids="lockedCardIds"
           :duplicate-card-ids="duplicateCardIds"
           :term-closed="termClosed"
+          :review-pending="pendingProposal"
           @update:resource="selectResource"
           @change-scope="changeScope"
           @update-exam-week="examWeek = $event"

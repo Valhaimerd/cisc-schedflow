@@ -21,6 +21,7 @@ const props = defineProps<{
   mode: TimetableMode; examWeek: string; entries: ScheduledEntry[]; cards: PreviewCard[]; term: number; termLabel: string;
   classSections: string[];
   locked: boolean; externalSourcesLocked: boolean; lockedCardIds: ReadonlySet<string>; termClosed: boolean;
+  reviewPending?: boolean;
   externalSourceCardIds: ReadonlySet<string>;
   duplicateCardIds: ReadonlySet<string>;
   calendar?: TermDateBounds & { confirmed: boolean };
@@ -322,7 +323,7 @@ function returnToLibrary() {
             <p>{{ selected ? resourceTypes[selected.kind] + " timetable · " : "" }}{{ termLabel }}</p>
             <AssessmentWeekControls v-if="isExam" :model-value="examWeek" :bounds="examDateBounds"
               @update:model-value="emit('updateExamWeek', $event)" />
-            <ScheduleLock :locked="locked" :external-sources-locked="externalSourcesLocked" :term-closed="termClosed"
+            <ScheduleLock :locked="locked" :external-sources-locked="externalSourcesLocked" :term-closed="termClosed" :review-pending="reviewPending"
               @toggle="emit('toggleLock')" @toggle-external="emit('toggleExternalLock')" />
           </div>
           <div class="editor-title-row">

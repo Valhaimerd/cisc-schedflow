@@ -1,0 +1,72 @@
+.tuki-anchor { width: 52px; height: 52px; flex: none; }
+.tuki-launcher, .tuki-panel { position: fixed; color: var(--app-text); font-family: inherit; z-index: 10; }
+.tuki-launcher { display: grid; place-items: center; touch-action: none; cursor: grab; padding: 0; border: 1px solid var(--app-line); border-radius: 50%; background: var(--app-surface); }
+.tuki-launcher:active { cursor: grabbing; }
+.tuki-launcher:hover { background: var(--app-hover); }
+.tuki-panel { z-index: 11; display: flex; flex-direction: column; border: 1px solid var(--app-line); border-radius: 16px;
+  overflow: hidden; background: var(--app-surface); box-shadow: 0 12px 40px #0d241b24; }
+.tuki-panel * { box-sizing: border-box; }
+.tuki-panel small { font-size: 13px; color: var(--app-muted); }
+.tuki-panel header { display: flex; align-items: center; gap: 8px; padding: 9px; border-bottom: 1px solid var(--app-line); }
+.tuki-heading { flex: 1; min-width: 0; }
+.tuki-heading h2 { margin: 0; font-size: 19px; }
+.tuki-heading small { display: block; }
+.tuki-panel button { border-radius: 8px; cursor: pointer; padding: 6px 9px; font: inherit; color: inherit; background: var(--app-surface); border: 1px solid var(--app-line); }
+.tuki-panel button:disabled { cursor: default; color: var(--app-disabled-text); }
+.tuki-panel button:hover:enabled { background: var(--app-hover); }
+.tuki-panel .tuki-tool { min-width: 36px; height: 36px; display: grid; place-items: center; border: 0; padding: 0; font-size: 22px; }
+.tuki-tool svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.tuki-options { display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; background: var(--app-soft); }
+.tuki-options button { font-size: 13px; }
+.tuki-history, .tuki-transcript { padding: 16px; overflow-y: auto; overscroll-behavior: contain; flex: 1; min-height: 0; }
+.tuki-history { display: flex; flex-direction: column; gap: 6px; }
+.tuki-history button { display: flex; text-align: left; justify-content: space-between; gap: 8px; align-items: center; min-height: 42px; }
+.tuki-history .tuki-new { align-self: flex-start; margin-bottom: 8px; }
+.tuki-history strong, .tuki-message { overflow-wrap: anywhere; }
+.tuki-history button[aria-current="true"] { background: var(--app-selected); }
+.tuki-message { font-size: 15px; line-height: 1.5; margin-block: 0 18px; }
+.tuki-message small { font-weight: 650; }
+.tuki-message p { margin: 3px 0 0; white-space: pre-wrap; }
+.tuki-message.user { width: fit-content; max-width: 88%; margin-left: auto; padding: 8px 12px; background: var(--app-raised); border-radius: 12px 12px 3px 12px; }
+.tuki-message ul { font-size: 13px; padding-left: 18px; margin-top: 5px; color: var(--app-muted); }
+.tuki-empty { color: var(--app-muted); max-width: 28ch; line-height: 1.5; margin: 0; }
+.tuki-composer { position: relative; margin: 0 12px 12px; border-radius: 12px; padding: 8px; border: 1px solid var(--app-line); background: var(--app-soft); display: flex; flex-direction: column; gap: 4px; }
+.tuki-composer:focus-within { border-color: var(--app-focus); }
+.tuki-drop { position: absolute; inset: 3px; display: grid; place-items: center; z-index: 1; pointer-events: none; padding: 12px; text-align: center; border: 2px dashed var(--app-focus); border-radius: 9px; background: var(--app-selected); font-size: 14px; font-weight: 650; }
+.tuki-attachments { display: grid; gap: 4px; max-height: 116px; overflow-y: auto; overscroll-behavior: contain; list-style: none; padding: 2px; margin: 0; }
+.tuki-attachments li { display: flex; align-items: center; gap: 6px; justify-content: space-between; padding: 4px 5px 4px 8px; border: 1px solid var(--app-line); border-radius: 8px; background: var(--app-surface); }
+.tuki-attachments li.tuki-attachment-error { background: var(--app-danger-surface); }
+.tuki-attachments li > div { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.tuki-attachments a, .tuki-sent-files a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.tuki-panel :is(.tuki-attachments, .tuki-sent-files) a:focus-visible { outline: 2px solid var(--app-focus); outline-offset: 1px; }
+.tuki-attachments small { display: block; font-size: 12px; }
+.tuki-attachment-error small { color: var(--app-danger); }
+.tuki-attachments button { flex: none; min-width: 32px; min-height: 32px; padding: 0; font-size: 18px; }
+.tuki-message .tuki-sent-files { margin: 4px 0 0; }
+.tuki-composer textarea { resize: none; font: inherit; font-size: 15px; line-height: 1.5; width: 100%; min-height: 42px; max-height: 6rem; field-sizing: content; color: inherit; background: transparent; border: 0; padding: 2px 4px; }
+.tuki-composer textarea:focus { outline: none; }
+.tuki-error { color: var(--app-danger); padding: 8px 12px; background: var(--app-danger-surface); font-size: 14px; }
+.tuki-proposal-bar { display: grid; gap: 5px; margin: 0 12px 8px; padding: 8px; border-radius: 9px; background: var(--app-selected); }
+.tuki-proposal-bar div { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.tuki-proposal-bar strong { font-size: 14px; }
+.tuki-proposal-bar button { min-height: 36px; font-size: 13px; }
+.tuki-panel .tuki-approve { color: var(--app-on-action); background: var(--app-action); }
+.tuki-panel .tuki-approve:hover:enabled { background: var(--app-action-hover); }
+.tuki-launcher:focus-visible, .tuki-panel :is(button, [tabindex="0"]):focus-visible { outline: 2px solid var(--app-focus); outline-offset: -3px; }
+.tuki-selection { overflow-wrap: anywhere; }
+.tuki-actions { display: flex; align-items: center; gap: 6px; }
+.tuki-actions > button { font-size: 13px; }
+.tuki-actions > [aria-expanded] { margin-inline-start: auto; }
+.tuki-actions > .tuki-attach { min-width: 36px; min-height: 36px; padding: 0; font-size: 20px; }
+.tuki-panel .tuki-send { color: var(--app-on-action); background: var(--app-action); border: 0; border-radius: 50%; width: 36px; height: 36px; font-size: 21px; line-height: 1; }
+.tuki-panel .tuki-send:hover:enabled { background: var(--app-action-hover); }
+.tuki-panel .tuki-send:disabled { color: var(--app-disabled-text); background: var(--app-disabled); }
+.tuki-usage { font-size: 13px; line-height: 1.6; margin: 2px 0; padding: 6px 8px; background: var(--app-surface); }
+.tuki-evidence summary { cursor: pointer; font-size: 13px; color: var(--app-muted); }
+.tuki-sr { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+@media (max-width:599px) { .tuki-anchor { width: 42px; height: 42px; } }
+@media (prefers-reduced-motion:no-preference) {
+  .tuki-panel-enter-active { transition: opacity 160ms, transform 160ms; }
+  .tuki-panel-leave-active { transition: opacity 120ms, transform 120ms; }
+  .tuki-panel-enter-from, .tuki-panel-leave-to { opacity: 0; transform: translateY(5px) scale(.985); }
+}

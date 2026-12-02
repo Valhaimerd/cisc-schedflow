@@ -28,6 +28,11 @@ class ClassCatalog
         return $this->baseline['defaults'];
     }
 
+    public function baselineSubjects(): array
+    {
+        return $this->baseline['definitions'];
+    }
+
     public static function standardCode(array $subject): string
     {
         return explode(':', $subject['id'], 2)[1] ?? '';
@@ -38,12 +43,18 @@ class ClassCatalog
         return array_column($this->baseline['rooms'], 'name', 'id');
     }
 
-    public function forTerm(object $term, array $setup): array
+    public function subjectDefinitions(object $term, array $subjectEffects = []): array
     {
         $definitions = array_column($this->baseline['definitions'], null, 'id');
-        $revisions = DB::table('scheduling.subject_revisions')->where('effective_order', '<=', self::order($term))
+        $order = self::order($term);
+        $revisions = DB::table('scheduling.subject_revisions')->where('effective_order', '<=', $order)
             ->orderBy('effective_order')->get();
         foreach ($revisions as $row) {
+            $effect = $subjectEffects[$row->subject_id] ?? null;
+            if ($effect && (int) $row->effective_order > ($effect['effectiveOrder'] ?? $order)) {
+                // A later effective definition for this ID takes precedence.
+                unset($subjectEffects[$row->subject_id]);
+            }
             if ($row->definition === null) {
                 unset($definitions[$row->subject_id]);
             } else {
@@ -52,6 +63,16 @@ class ClassCatalog
                     $subject['external'] = true;
                 }
                 $definitions[$row->subject_id] = $subject;
+            }
+        }
+        foreach ($subjectEffects as $id => $effect) {
+            if (($effect['effectiveOrder'] ?? $order) > $order) {
+                continue;
+            }
+            if ($effect['definition'] === null) {
+                unset($definitions[$id]);
+            } else {
+                $definitions[$id] = $effect['definition'];
             }
         }
         foreach ($definitions as $id => $subject) {
@@ -66,6 +87,12 @@ class ClassCatalog
             }
         }
 
+        return $definitions;
+    }
+
+    public function forTerm(object $term, array $setup, array $subjectEffects = []): array
+    {
+        $definitions = $this->subjectDefinitions($term, $subjectEffects);
         $programs = [['code' => 'BSIT', 'years' => $setup['counts']], ...$setup['programs']];
         $subjects = array_values(array_filter($definitions, fn (array $subject) => empty($subject['parentSubjectId'])));
         $semester = (int) $term->semester;

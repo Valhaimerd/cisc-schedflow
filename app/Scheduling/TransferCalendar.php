@@ -30,11 +30,15 @@ final class TransferCalendar
         $this->utc = new DateTimeZone('UTC');
     }
 
-    public function write(array $entries, string $startsOn, string $endsOn, array $nonTeachingDates, array $suspensions, string $termId): string
+    public function write(array $entries, string $startsOn, string $endsOn, array $nonTeachingDates, array $suspensions, string $termId, ?string $reviewLabel = null, ?string $reviewVersion = null): string
     {
         $first = new DateTimeImmutable($startsOn, $this->campus);
         $last = new DateTimeImmutable($endsOn, $this->campus);
         $calendar = new VCalendar(['PRODID' => '-//SchedFlow//Campus Timetables//EN', 'CALSCALE' => 'GREGORIAN']);
+        if ($reviewLabel !== null) {
+            $calendar->add('X-WR-CALNAME', $reviewLabel);
+        }
+        $uidScope = $reviewVersion === null ? $termId : $termId."\0".$reviewVersion;
         foreach ($entries as $entry) {
             $recurring = $entry['mode'] === 'schedule';
             $day = (int) $entry['day'];
@@ -45,9 +49,9 @@ final class TransferCalendar
             }
             $start = $this->atHour($date, (float) $entry['start']);
             $end = $this->atHour($date, (float) $entry['end']);
-            $description = array_filter([$entry['section'] ?? '', $entry['instructor'] ?? '', $entry['proctor'] ?? '']);
+            $description = array_filter([$reviewLabel, $entry['section'] ?? '', $entry['instructor'] ?? '', $entry['proctor'] ?? '']);
             $event = $calendar->add('VEVENT', [
-                'UID' => hash('sha256', $termId."\0".$entry['id']).'@schedflow',
+                'UID' => hash('sha256', $uidScope."\0".$entry['id']).'@schedflow',
                 'DTSTART' => $start->setTimezone($this->utc),
                 'DTEND' => $end->setTimezone($this->utc),
                 'SUMMARY' => $entry['subject'],

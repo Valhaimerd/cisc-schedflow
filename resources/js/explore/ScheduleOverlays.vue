@@ -33,7 +33,7 @@ const props = defineProps<{
   unpublished?: boolean;
   facultyId?: string;
 }>();
-const emit = defineEmits<{ selectVenue: [id: string | null]; close: []; retry: [] }>();
+const emit = defineEmits<{ selectVenue: [id: string | null]; selectEntry: [entry: PreviewEntry]; close: []; retry: [] }>();
 
 const fullDate = new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeZone: "UTC" });
 const weekRangeFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
@@ -191,6 +191,7 @@ async function openDetails(entry: PreviewEntry, event: MouseEvent) {
   if (entry.id === activeId.value) return closeDetails(true);
   const block = event.currentTarget as HTMLButtonElement;
   activeId.value = entry.id;
+  emit("selectEntry", entry);
   activeBlock = block;
   await nextTick();
   if (activeBlock === block) {

@@ -6,11 +6,17 @@ import { WorkspaceError } from "./schedule-workspace-api";
 
 export type ResourceScope = "venue" | "section" | "faculty";
 export type TransferMode = TimetableMode | "all";
+export type TransferSource = "published" | "draft" | "pending";
 export type TransferSelection = { scope: ResourceScope; key: string; week: string };
+export type IntakeTransfer = {
+  chatId: string; jobId: string; attachmentId: string; name: string;
+  kind: "csv" | "txt" | "pdf"; dataset?: Dataset; columns?: string[];
+};
 export type TransferOption = { key: string; label: string };
 export type TransferPreview = {
-  source: "published" | "draft";
+  source: TransferSource;
   version: string | null;
+  proposalVersion?: number;
   publishedAt: string | null;
   term: PreviewTerm & TermDateBounds;
   options: Record<ResourceScope, TransferOption[]>;
@@ -31,6 +37,7 @@ const campusStamp = new Intl.DateTimeFormat("en-PH", { month: "short", day: "num
 export function transferVersionLabel(report: TransferPreview, fixture: boolean) {
   if (fixture) return "Preview timetable";
   if (report.source === "draft") return `Draft · revision ${report.version}`;
+  if (report.source === "pending") return `Pending Tuki review · version ${report.proposalVersion}`;
   return report.publishedAt ? `Published ${campusStamp.format(new Date(report.publishedAt))}` : "Published";
 }
 

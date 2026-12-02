@@ -7,17 +7,15 @@ use Illuminate\Support\Facades\DB;
 
 class TermWrites
 {
-    public function run(string $id, int $revision, Closure $operation): array
+    public function reviseLocked(object $term, int $revision, Closure $operation): array
     {
-        return $this->locked($id, function (object $term) use ($revision, $operation) {
-            abort_if((int) $term->revision !== $revision, 409, 'This term changed in another session. Refresh and try again.');
-            abort_if(AcademicHorizon::status($term)['closed'], 422, 'This term is closed.');
-            $result = $operation($term);
-            DB::table('scheduling.terms')->where('id', $term->id)->update(['revision' => $revision + 1]);
-            $result['revision'] = $revision + 1;
+        abort_if((int) $term->revision !== $revision, 409, 'This term changed in another session. Refresh and try again.');
+        abort_if(AcademicHorizon::status($term)['closed'], 422, 'This term is closed.');
+        $result = $operation($term);
+        DB::table('scheduling.terms')->where('id', $term->id)->update(['revision' => $revision + 1]);
+        $result['revision'] = $revision + 1;
 
-            return $result;
-        });
+        return $result;
     }
 
     public function locked(string $id, Closure $operation): array

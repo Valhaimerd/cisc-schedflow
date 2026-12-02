@@ -2,16 +2,19 @@
 
 namespace App\Scheduling;
 
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 
 class StandardClassCards
 {
+    private const VERSION = 2;
+
     public function __construct(private ClassCatalog $catalog, private TermWrites $writes) {}
 
     public static function pending(object $term, array $state): bool
     {
         return config('scheduling.standard_cards') && in_array((int) $term->semester, [1, 2], true)
-            && empty($state['standardCardsProvisioned']) && ! AcademicHorizon::status($term)['closed'];
+            && (int) ($state['standardCardsProvisioned'] ?? 0) < self::VERSION && ! AcademicHorizon::status($term)['closed'];
     }
 
     public function provisionOpenTerms(): void
@@ -21,11 +24,10 @@ class StandardClassCards
         }
         [$year] = AcademicHorizon::current(now());
         $terms = DB::table('scheduling.terms as term')
-            ->leftJoin('scheduling.drafts as draft', 'draft.term_id', '=', 'term.id')
             ->whereBetween('term.academic_year_start', [$year, $year + 1])
             ->whereIn('term.semester', [1, 2])->whereNull('term.finalized_at')
             ->where('term.ends_on', '>=', now(AcademicHorizon::TIMEZONE)->toDateString())
-            ->whereNull('draft.state->standardCardsProvisioned')->pluck('term.id');
+            ->pluck('term.id');
         foreach ($terms as $id) {
             $this->provision($id);
         }
@@ -64,17 +66,51 @@ class StandardClassCards
         if (! self::pending($term, $state)) {
             return $state;
         }
+        $standard = config('scheduling-standard');
+        $yearOnly = $this->yearOnlyLabs($standard);
         $semester = (int) $term->semester;
-        $standard = config("scheduling-standard.$semester", []);
-        $alternatives = config("scheduling-standard.alternatives.$semester", []);
-        $state['setup']['programs'] = $this->partnerSections($state['setup']['programs'], $this->catalog->defaults()['programs'], $standard, $alternatives);
-        $state['cards'] = $this->appendTemplates($term, $state, $standard);
-        $state['standardCardsProvisioned'] = true;
+        if (empty($state['standardCardsProvisioned'])) {
+            $state['setup']['programs'] = $this->partnerSections($state['setup']['programs'], $this->catalog->defaults()['programs'],
+                $standard[$semester], $standard['alternatives'][$semester] ?? [], $yearOnly);
+        }
+        $catalog = $this->catalog->forTerm($term, $state['setup']);
+        if (empty($state['standardCardsProvisioned'])) {
+            $state['cards'] = $this->appendTemplates($term, $state['cards'], $catalog, $standard[$semester], $yearOnly);
+        }
+        $state['cards'] = $this->attachMissingLabs($state['cards'], $catalog);
+        $state['standardCardsProvisioned'] = self::VERSION;
 
         return $state;
     }
 
-    private function partnerSections(array $programs, array $defaults, array $standard, array $alternatives): array
+    private function yearOnlyLabs(array $standard): array
+    {
+        $known = [];
+        foreach ([$standard[1], $standard[2], ...array_values($standard['alternatives'])] as $term) {
+            foreach ($term as $program => $years) {
+                foreach (array_merge(...array_values($years)) as $code) {
+                    $known[$program][$code] = true;
+                }
+            }
+        }
+        $fallback = [];
+        foreach ($this->catalog->baselineSubjects() as $subject) {
+            $code = ClassCatalog::standardCode($subject);
+            if (empty($subject['labComponentId']) || preg_match('/^it(?:dn|im|sd)/', $code)
+                || ! preg_match('/^([1-4])(?:st|nd|rd|th) year$/D', $subject['sourceYear'] ?? '', $year)) {
+                continue;
+            }
+            foreach ($subject['programs'] as $program) {
+                if (! isset($known[$program][$code])) {
+                    $fallback[$program][(int) $year[1]][] = $code;
+                }
+            }
+        }
+
+        return $fallback;
+    }
+
+    private function partnerSections(array $programs, array $defaults, array $standard, array $alternatives, array $yearOnly): array
     {
         $byCode = array_column($defaults, null, 'code');
         foreach ($programs as &$program) {
@@ -82,7 +118,7 @@ class StandardClassCards
             if ($program != ($byCode[$code] ?? null)) {
                 continue;
             }
-            $years = array_keys(($standard[$code] ?? []) + ($alternatives[$code] ?? []));
+            $years = array_keys(($standard[$code] ?? []) + ($alternatives[$code] ?? []) + ($yearOnly[$code] ?? []));
             sort($years);
             foreach ($years as $year) {
                 $program['years'][$year - 1] = 1;
@@ -93,11 +129,9 @@ class StandardClassCards
         return $programs;
     }
 
-    private function appendTemplates(object $term, array $state, array $standard): array
+    private function appendTemplates(object $term, array $cards, array $catalog, array $standard, array $yearOnly): array
     {
-        $catalog = $this->catalog->forTerm($term, $state['setup']);
         $subjects = array_column($catalog['subjects'], null, 'id');
-        $cards = $state['cards'];
         $occupied = [];
         foreach ($cards as $card) {
             if ($card['mode'] !== 'schedule' || ! empty($card['lab'])) {
@@ -109,7 +143,9 @@ class StandardClassCards
             $occupied[$section][ClassCatalog::key($card['subject'])] = true;
         }
         foreach ($catalog['sections'] as $section) {
-            $codes = $standard[$section['programs'][0]][$section['year']] ?? [];
+            $program = $section['programs'][0];
+            $year = $section['year'];
+            $codes = [...($standard[$program][$year] ?? []), ...($yearOnly[$program][$year] ?? [])];
             $existing = $occupied[ClassCatalog::key($section['name'])] ?? [];
             foreach ($section['subjectIds'] as $subjectId) {
                 $subject = $subjects[$subjectId];
@@ -121,6 +157,36 @@ class StandardClassCards
                 }
                 $cards[] = self::template($term->id, $subject, $section);
             }
+        }
+
+        return $cards;
+    }
+
+    private function attachMissingLabs(array $cards, array $catalog): array
+    {
+        $subjects = array_column($catalog['references'], null, 'id');
+        $ids = array_fill_keys(array_column($cards, 'id'), true);
+        $linked = [];
+        foreach ($cards as $card) {
+            if (! empty($card['lab'])) {
+                $linked[$card['lab']['lectureId']][$card['componentId'] ?? ''] = true;
+            }
+        }
+        foreach ($cards as $lecture) {
+            if (empty($lecture['standardTemplate']) || ! empty($lecture['lab'])) {
+                continue;
+            }
+            $componentId = $lecture['requiredLabComponentIds'][0] ?? '';
+            $component = $subjects[$componentId] ?? null;
+            $id = $lecture['id'].'-lab-1';
+            if (! $component || isset($ids[$id]) || isset($linked[$lecture['id']][$componentId])) {
+                continue;
+            }
+            $cards[] = array_replace(Arr::except($lecture, ['requiredLabComponentIds']), [
+                'id' => $id, 'subject' => $component['name'], 'label' => $component['code'],
+                'componentId' => $componentId, 'students' => null, 'parts' => [$component['minutes']],
+                'lab' => ['lectureId' => $lecture['id'], 'baseSection' => $lecture['section'], 'groupId' => $id],
+            ]);
         }
 
         return $cards;

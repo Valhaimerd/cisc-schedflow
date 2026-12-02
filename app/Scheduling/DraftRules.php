@@ -103,6 +103,12 @@ class DraftRules
         return array_replace($current, Arr::only($restored, ['cards', 'entries', 'suspensions']));
     }
 
+    public static function placementDisplay(array $card): array
+    {
+        return Arr::only($card, ['mode', 'subject', 'subjectId', 'componentId', 'sectionId', 'externalSubject', 'label',
+            'section', 'students', 'instructor', 'proctor', 'assessmentType', 'lab']);
+    }
+
     public function schedule(array $input, array $state, array $catalog, object $term): array
     {
         Validator::make($input, [
@@ -146,6 +152,12 @@ class DraftRules
         $sections = array_column($catalog['sections'], null, 'id');
         $subjects = array_column($catalog['references'], null, 'id');
 
+        $changedLabGroups = [];
+        foreach ($removedCards as $card) {
+            if (! empty($card['lab'])) {
+                $changedLabGroups[$card['lab']['lectureId']] = true;
+            }
+        }
         foreach ($raw as $id => $card) {
             $card = array_filter(Arr::only($card, self::CARD_FIELDS), fn ($value) => $value !== null);
             $card = array_replace(['label' => '', 'section' => '', 'instructor' => '', 'students' => null], $card);
@@ -173,6 +185,10 @@ class DraftRules
             }
             if ($card['mode'] === 'schedule' && $card != $old) {
                 $this->classCard($card, $raw, $sections, $subjects, $catalog, $rooms, $old);
+                $changedLabGroups[$card['lab']['lectureId'] ?? $id] = true;
+                if (! empty($old['lab'])) {
+                    $changedLabGroups[$old['lab']['lectureId']] = true;
+                }
             }
             if ($card['mode'] === 'exam') {
                 abort_unless(! empty($card['assessmentType']) && count($card['parts']) === 1
@@ -185,6 +201,7 @@ class DraftRules
             }
             $cards[$id] = $card;
         }
+        $this->checkLabGroups($cards, $subjects, $changedLabGroups);
 
         $entries = [];
         $parts = [];
@@ -202,6 +219,7 @@ class DraftRules
             abort_if($old && ($old['cardId'] !== $card['id'] || $old['part'] !== $part), 422, 'An existing booking belongs to a different card part.');
             $date = $entry['date'] ?? null;
             $changedTime = ! $old || $old['start'] != $start || $old['day'] !== $day || $old['roomId'] !== $room || ($old['date'] ?? null) !== $date;
+            abort_if($changedTime && ! empty($card['lab']) && trim($card['instructor']) === '', 422, 'Assign an instructor to this lab before placing it.');
             abort_unless($minutes && ! isset($parts[$card['id']][$part]) && fmod($start, 0.5) === 0.0
                 && $start + $minutes / 60 <= 19, 422, 'Choose an available card part and a valid room slot.');
             abort_unless($external ? ($external['id'] === $room && ! empty($external['name'])) : isset($rooms[$room]), 422, 'This card cannot use the selected venue.');
@@ -214,7 +232,7 @@ class DraftRules
                 abort_if($date !== null, 422, 'Class placements repeat weekly and do not take an assessment date.');
             }
             $parts[$card['id']][$part] = true;
-            $display = Arr::only($card, ['mode', 'subject', 'subjectId', 'componentId', 'sectionId', 'externalSubject', 'label', 'section', 'students', 'instructor', 'proctor', 'assessmentType', 'lab']);
+            $display = self::placementDisplay($card);
             $entries[$entry['id']] = $display + ['id' => $entry['id'], 'cardId' => $card['id'], 'part' => $part,
                 'roomId' => $room, 'roomLabel' => $external['name'] ?? $rooms[$room], 'day' => $day,
                 'start' => $start, 'end' => $start + $minutes / 60];
@@ -311,11 +329,34 @@ class DraftRules
             abort_unless($lecture && empty($lecture['lab']) && $lecture['mode'] === 'schedule'
                 && ($lecture['sectionId'] ?? '') === $sectionId && ($lecture['subjectId'] ?? '') === $subjectId
                 && ($subject['labComponentId'] ?? null) === ($card['componentId'] ?? '') && $duration === ($subject['labMinutes'] ?? 0)
-                && count($card['parts']) === 1 && $card['instructor'] !== '', 422, 'Add a valid lab group and instructor.');
-        } elseif ($subject && ! empty($subject['labComponentId'])) {
-            $labGroups = array_filter($cards, fn ($lab) => ($lab['lab']['lectureId'] ?? null) === $card['id'] && ($lab['componentId'] ?? null) === $subject['labComponentId']);
-            abort_unless(count($labGroups) >= 1 && count($labGroups) <= 3
-                && ($card['requiredLabComponentIds'] ?? []) === [$subject['labComponentId']], 422, 'Add the required lab groups before saving.');
+                && count($card['parts']) === 1 && trim($card['instructor']) !== '', 422, 'Add a valid lab group and instructor.');
+        }
+    }
+
+    private function checkLabGroups(array $cards, array $subjects, array $changed): void
+    {
+        $groups = [];
+        foreach ($cards as $card) {
+            if (! empty($card['lab'])) {
+                $groups[$card['lab']['lectureId']][] = $card;
+            }
+        }
+        foreach ($changed as $id => $_) {
+            $lecture = $cards[$id] ?? null;
+            $component = $subjects[$lecture['subjectId'] ?? '']['labComponentId'] ?? null;
+            if (! $component) {
+                continue;
+            }
+            $labs = $groups[$id] ?? [];
+            abort_unless(count($labs) >= 1 && count($labs) <= 3 && ($lecture['requiredLabComponentIds'] ?? []) === [$component]
+                && ! array_filter($labs, fn ($lab) => ($lab['componentId'] ?? null) !== $component), 422, 'Add the required lab groups before saving.');
+            foreach ($labs as $lab) {
+                if (! empty($lecture['standardTemplate'])) {
+                    abort_if(empty($lab['standardTemplate']), 422, 'Complete the lecture and its labs together.');
+                } else {
+                    abort_if(trim($lab['instructor']) === '' || ! empty($lab['standardTemplate']), 422, 'Assign an instructor to every lab before completing the class.');
+                }
+            }
         }
     }
 

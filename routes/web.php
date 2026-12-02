@@ -11,6 +11,23 @@ use App\Http\Controllers\Scheduling\TransferTimetableController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
+Route::middleware(\App\Http\Middleware\TukiAccess::class)->prefix('/schedules/terms/{term}/tuki')->group(function () {
+    Route::get('/context', \App\Http\Controllers\Scheduling\TukiContextController::class);
+    Route::get('/proposals', [\App\Http\Controllers\Scheduling\TukiProposalController::class, 'index']);
+    Route::post('/proposals/{proposal}/decision', [\App\Http\Controllers\Scheduling\TukiProposalController::class, 'decision'])->whereUuid('proposal');
+    Route::post('/proposals/{proposal}/refresh', [\App\Http\Controllers\Scheduling\TukiProposalController::class, 'refresh'])->whereUuid('proposal');
+    Route::get('/chats', [\App\Http\Controllers\Scheduling\TukiChatController::class, 'index']);
+    Route::post('/chats', [\App\Http\Controllers\Scheduling\TukiChatController::class, 'store']);
+    Route::get('/chats/{chat}', [\App\Http\Controllers\Scheduling\TukiChatController::class, 'show'])->whereUuid(['term', 'chat']);
+    Route::post('/chats/{chat}/attachments', [\App\Http\Controllers\Scheduling\TukiAttachmentController::class, 'store'])->whereUuid(['term', 'chat'])->middleware('throttle:30,1,tuki-attachment');
+    Route::get('/chats/{chat}/attachments/{attachment}', [\App\Http\Controllers\Scheduling\TukiAttachmentController::class, 'show'])->whereUuid(['term', 'chat', 'attachment']);
+    Route::delete('/chats/{chat}/attachments/{attachment}', [\App\Http\Controllers\Scheduling\TukiAttachmentController::class, 'destroy'])->whereUuid(['term', 'chat', 'attachment']);
+    Route::get('/chats/{chat}/intake-jobs/{job}', [\App\Http\Controllers\Scheduling\TukiIntakeJobController::class, 'show'])->whereUuid(['term', 'chat', 'job']);
+    Route::post('/chats/{chat}/intake-jobs/{job}/retry', [\App\Http\Controllers\Scheduling\TukiIntakeJobController::class, 'retry'])->whereUuid(['term', 'chat', 'job']);
+    Route::post('/chats/{chat}/messages', \App\Http\Controllers\Scheduling\TukiMessageController::class)->whereUuid(['term', 'chat'])->middleware('throttle:90,1,tuki-chat');
+    Route::post('/chats/{chat}/plan-selection', \App\Http\Controllers\Scheduling\TukiPlanController::class)->whereUuid(['term', 'chat'])->middleware('throttle:30,1,tuki-plan');
+});
+
 Route::get('/', ExploreController::class);
 Route::get('/welcome', fn () => Inertia::render('Welcome'));
 Route::redirect('/welcome.html', '/welcome');

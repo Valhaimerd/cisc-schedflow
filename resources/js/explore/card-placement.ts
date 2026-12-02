@@ -5,6 +5,13 @@ import { isManuallyBuilt } from "./schedule-sources";
 
 export const duplicateCardNotice = "This card already exists";
 
+export function cardEditSnapshot(cards: readonly PreviewCard[]): string {
+  return JSON.stringify([...cards].sort((a, b) => a.id.localeCompare(b.id)), (_key, value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
+  });
+}
+
 export type RequiredLabPlacementIssue = { course: string; section: string; group: string; parts: number[] };
 
 export function requiredLabPlacementIssues(cards: readonly PreviewCard[], entries: readonly ScheduledEntry[]): RequiredLabPlacementIssue[] {

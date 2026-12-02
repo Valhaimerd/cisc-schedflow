@@ -194,6 +194,23 @@ class FacultyRequirementsTest extends TestCase
             ->assertJsonPath('message', 'This request needs an active instructor and a matching published, fully placed class.');
         $this->saveDraft($draft);
 
+        DB::statement('create table scheduling.tuki_proposals (
+            id text primary key, owner_id text, term_id text, status text, version integer, base_revision integer, candidate text
+        )');
+        $proposal = ['id' => 'a6731091-5853-44f0-95dc-ad570dae3eb6', 'version' => 1];
+        $savedState = DB::table('scheduling.drafts')->where('term_id', self::TERM)->value('state');
+        $requests = DB::table('scheduling.faculty_assessment_requests')->where('id', $id);
+        $requestBefore = $requests->first();
+        DB::table('scheduling.tuki_proposals')->insert($proposal + [
+            'owner_id' => self::REGISTRAR, 'term_id' => self::TERM, 'status' => 'pending', 'base_revision' => 1, 'candidate' => $savedState,
+        ]);
+        $this->postJson($commands, $command + ['proposal' => $proposal])->assertConflict()
+            ->assertJsonPath('message', 'Approve or decline the pending Tuki proposal before making this change.');
+        $this->assertSame($savedState, DB::table('scheduling.drafts')->where('term_id', self::TERM)->value('state'));
+        $this->assertSame($savedState, DB::table('scheduling.tuki_proposals')->where('id', $proposal['id'])->value('candidate'));
+        $this->assertEquals($requestBefore, $requests->first());
+        DB::table('scheduling.tuki_proposals')->where('id', $proposal['id'])->delete();
+
         $response = $this->postJson($commands, $command);
         $this->assertSame(200, $response->status(), (string) $response->json('message'));
         $built = $response->assertJsonPath('revision', 2)->assertJsonCount(3, 'entries')
