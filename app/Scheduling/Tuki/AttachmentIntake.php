@@ -37,7 +37,7 @@ class AttachmentIntake
     {
         // Reuse recent owner-scoped findings for these exact bytes. The queue already expires its results.
         $jobs = DB::table(IntakeJobs::TABLE)->where(['owner_id' => $file->owner_id, 'status' => 'ready', 'storage_backend' => $file->storage_backend])
-            ->where('expires_at', '>', now())->orderByDesc('updated_at')->limit(8)->cursor();
+            ->where('expires_at', '>', AttachmentStorage::databaseNow())->orderByDesc('updated_at')->limit(8)->cursor();
         foreach ($jobs as $job) {
             foreach (json_decode($job->result, true, flags: JSON_THROW_ON_ERROR)['files'] ?? [] as $prior) {
                 $findings = $prior['findings'] ?? [];

@@ -66,6 +66,8 @@ class TukiImportTest extends TukiTestCase
         $jobId = $this->postJson($path.'/messages', ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'text' => $caption, 'attachmentIds' => [$attachmentId]])
             ->assertOk()->json('reply.metadata.intakeJob.id');
         if (config('tuki.storage') === 'supabase') {
+            $this->assertDatabaseHas('scheduling.tuki_attachments', ['id' => $attachmentId,
+                'expires_at' => now('UTC')->addDays(7)->toDateTimeString()]);
             $this->get($path.'/attachments/'.$attachmentId)->assertOk()
                 ->assertHeader('Cache-Control', 'no-store, private')->assertContent($content);
             config(['tuki.storage' => 'local']);
@@ -162,19 +164,19 @@ class TukiImportTest extends TukiTestCase
             'scheduling.supabase_url' => 'https://storage.example']);
         $chat = (string) Str::uuid();
         $this->postJson($this->base().'/chats', ['id' => $chat])->assertOk();
-        $old = now()->subDays(8);
+        $old = now('UTC')->subDays(8);
         $local = (string) Str::uuid();
         $hosted = (string) Str::uuid();
         $orphan = (string) Str::uuid();
         $fresh = (string) Str::uuid();
         DB::statement("attach database ':memory:' as storage");
         DB::statement('create table storage.objects (bucket_id text, name text, created_at text)');
-        foreach ([$hosted => $old, $orphan => $old, $fresh => now()] as $id => $created) {
+        foreach ([$hosted => $old, $orphan => $old, $fresh => now('UTC')] as $id => $created) {
             DB::table('storage.objects')->insert(['bucket_id' => 'tuki-uploads', 'name' => $id, 'created_at' => $created]);
         }
         foreach ([$local => 'local', $hosted => 'supabase'] as $id => $storage) {
             DB::table('scheduling.tuki_attachments')->insert(['id' => $id, 'chat_id' => $chat, 'owner_id' => self::OWNER,
-                'term_id' => self::TERM, 'expires_at' => now()->subHour(), 'storage_backend' => $storage]);
+                'term_id' => self::TERM, 'expires_at' => now('UTC')->subHour(), 'storage_backend' => $storage]);
         }
         $api = 'https://storage.example/storage/v1/object/tuki-uploads';
         Http::preventStrayRequests();

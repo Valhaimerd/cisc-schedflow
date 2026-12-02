@@ -6,6 +6,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +20,12 @@ class AttachmentStorage
     public static function backend(): string
     {
         return config('tuki.storage') === 'supabase' ? 'supabase' : 'local';
+    }
+
+    public static function databaseNow(): Carbon
+    {
+        // Supabase Cron compares timestamps in UTC. Docker preserves its existing disk records.
+        return self::backend() === 'supabase' ? now('UTC') : now();
     }
 
     public function put(string $id, string $content): bool
@@ -75,7 +82,7 @@ class AttachmentStorage
     public function purgeOrphans(int $limit): void
     {
         // An interrupted database commit may leave the encrypted object without an attachment row.
-        $orphans = DB::table('storage.objects')->where('bucket_id', self::BUCKET)->where('created_at', '<=', now()->subDays(7))
+        $orphans = DB::table('storage.objects')->where('bucket_id', self::BUCKET)->where('created_at', '<=', self::databaseNow()->subDays(7))
             ->whereNotExists(fn ($attachments) => $attachments->from(Attachments::TABLE)
                 ->whereRaw('cast(scheduling.tuki_attachments.id as text) = storage.objects.name'))
             ->orderBy('created_at')->limit($limit)->pluck('name');

@@ -54,7 +54,7 @@ class Attachments
                 abort_if($staged->count() >= self::MAX_FILES, 422, 'Remove an attachment before adding another. A chat draft can hold four files.');
                 $file = ['id' => $id, 'owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat, 'name' => $name,
                     'media_type' => $type, 'byte_size' => strlen($content), 'fingerprint' => $hash,
-                    'expires_at' => now()->addDays(7), 'created_at' => now(), 'storage_backend' => AttachmentStorage::backend()];
+                    'expires_at' => AttachmentStorage::databaseNow()->addDays(7), 'created_at' => AttachmentStorage::databaseNow(), 'storage_backend' => AttachmentStorage::backend()];
                 $attemptedWrite = true;
                 abort_unless($this->storage->put($id, $content), 503, 'The file could not be stored. Try again.');
                 DB::table(self::TABLE)->insert($file);
@@ -121,7 +121,7 @@ class Attachments
     {
         return DB::transaction(function () {
             $ids = DB::table(self::TABLE)->where('storage_backend', AttachmentStorage::backend())
-                ->where('expires_at', '<=', now())->orderBy('expires_at')->orderBy('id')->limit(100)
+                ->where('expires_at', '<=', AttachmentStorage::databaseNow())->orderBy('expires_at')->orderBy('id')->limit(100)
                 ->lock('for update skip locked')->pluck('id')->all();
             abort_unless($this->storage->deleteMany($ids), 503, 'Expired uploads could not be removed.');
 
@@ -138,7 +138,7 @@ class Attachments
     private function scope(string $owner, string $term, string $chat)
     {
         return DB::table(self::TABLE)->where(['owner_id' => $owner, 'term_id' => $term, 'chat_id' => $chat,
-            'storage_backend' => AttachmentStorage::backend()])->where('expires_at', '>', now());
+            'storage_backend' => AttachmentStorage::backend()])->where('expires_at', '>', AttachmentStorage::databaseNow());
     }
 
     public static function metadata(object $file): array
