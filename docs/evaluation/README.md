@@ -12,6 +12,8 @@ Before beginning, give each participant a copy of the following statement. Enter
 
 ## Moderator instructions
 
+Use a private copy of the [task observation CSV](uat-template.csv) for one row per attempt. Record the participant code, assigned role, task, environment, tested Git revision, outcome (`completed`, `abandoned`, or `blocked`), elapsed seconds and any assistance. Write a short observation without names, email addresses or timetable details. Record the participant's ratings in the separate response CSV after they finish the tasks.
+
 Assign R1, R2 and subsequent anonymous codes. Use the same fixture revision for comparable sessions. Give the participant the goal without demonstrating the steps. Start timing at the end of the prompt. Stop when the participant completes the observable outcome or elects to stop. Record completion, assistance and observer notes separately. Reset the fictional draft between sessions. Await completion of each task before giving either questionnaire.
 
 | Role and task | Prompt | Observable result |
