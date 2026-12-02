@@ -17,6 +17,7 @@ class ReadTools
 
     // Each passage starts at reviewed text inside one specific heading. User input never becomes a file path.
     private const GUIDES = [
+        ['docs/stage4/README.md', 'How scheduling works', 'Choose the semester', 'current', ['how does scheduling', 'how scheduling works', 'new to scheduling', 'started with scheduling', 'scheduling overview', 'scheduling workflow']],
         ['docs/stage1/FUNCTIONAL-SPEC.md', 'Conflict and publication rules', 'The public timetable changes', 'current', ['publish', 'publication', 'release', 'guest']],
         ['docs/stage1/FUNCTIONAL-SPEC.md', 'Workspace and terms', '- **Finalize**', 'current', ['finalize', 'finalization', 'close term']],
         ['docs/stage1/FUNCTIONAL-SPEC.md', 'Reserved Schedule', '- A pair qualifies', 'current', ['quiz', 'assessment', 'source', 'eligibility', 'reserved schedule']],
@@ -24,7 +25,9 @@ class ReadTools
         ['docs/CLASS-SCHEDULE-COVERAGE.md', 'Which classes belong in the CISC workspace', 'Include a class', 'current', ['coverage', 'external', 'off-map']],
         ['docs/stage3/README.md', 'Print the timetable already on screen', '1. In Weekly Schedule', 'current', ['print', 'pdf', 'export']],
         ['docs/stage3/README.md', 'Import one change as registrar', '1. On an editing-size screen', 'current', ['import', 'csv', 'upload']],
-        ['docs/stage4/README.md', 'Approved recommendations', '- Give the registrar', 'planned', ['proposal', 'decline', 'revert']],
+        ['docs/stage4/README.md', 'Plan a timetable', 'Ask Tuki for timetable options', 'current', ['semester planning', 'plan a semester', 'plan a timetable', 'timetable options', 'placement options']],
+        ['docs/stage4/README.md', 'Review a proposal', 'A Tuki proposal is', 'current', ['proposal', 'approve', 'decline', 'revert']],
+        ['docs/stage4/README.md', 'Review scheduling files', 'Attach a PDF', 'current', ['attachment', 'attachments', 'file review', 'read a file']],
     ];
 
     public function __construct(private ClassCatalog $catalog) {}

@@ -136,3 +136,19 @@ Rebuilt `cisc-schedflow-app` and refreshed the official Compose service on port 
 Both services returned HTTP 200 for `/up`, the workspace page and the map bundle. The AY 2026–2027 Semester 1 guest Class and Reserved timetable responses matched their pre-update versions byte for byte. In Chromium, a guest selected CISC Room 3 and saw IT53 on Wednesday at 8:30 AM on both ports. The editor endpoint denied guest access. Tuki stayed disabled and its guest route returned 404. The Docker inventory contained only the two application containers. No Supabase migrations or timetable publication were performed for this refresh.
 
 The release rerun passed `npm run lint`, `npm test`, `npm run build`, `composer test` (239 tests and 3,508 assertions), `npm run test:browser -- --workers=3` (211 passed, 117 configured skips), `docker compose config --quiet` and `git diff --cached --check`.
+
+### Supabase Development activation · 3 December 2026
+
+Applied the five checked-in Stage 4 migrations to project `afyeuruallqplomfbhff` in one PostgreSQL transaction using the existing verified-TLS Development connection. The migration ledger contains the original five repository versions. The transaction verified row-level security on the five tables, denied browser-role table and proposal-sequence access, and checked the semester request column. All five existing releases retained the same database digest.
+
+On port 8080, the Docker app now has `SCHEDFLOW_TUKI_ENABLED=true` and the `tuki-worker` service uses the same read-only Supabase CA mount as the app. Docker reports a healthy app and running worker. Laravel read all five Stage 4 tables. The hosted-model configuration is unset, so the pilot uses the local resolver.
+
+All eight guest Class and Reserved timetable responses matched their pre-activation SHA-256 hashes. Guest requests to Tuki returned 401. The unused AY 2027–2028 Midyear term is the fictional rehearsal target. It began at revision 2 with no draft or release, and its guest timetable returned 404. The authenticated registrar rehearsal is pending sign-in.
+
+### Companion release verification · 3 December 2026
+
+For the subsequent companion release, the hosted ledger contains all five Stage 4 migrations and the three-table web runtime migration. The five Tuki tables and three web runtime tables have RLS enabled and deny browser-role reads. Seven earlier legacy scheduler migrations remain outside the hosted ledger, including the migration that drops the old booking tables. A blanket migration push would also select those files. Verify their archive and obtain the legacy retirement decision before applying them. [Legacy archive and scope](../stage1/CODE-AND-DATABASE-AUDIT.md#exact-cleanup-boundary) · [Vercel deployment](../stage3/VERCEL.md)
+
+All 34 migrations replayed on fresh PostgreSQL 17 and on an isolated legacy upgrade fixture. Both passed the repository’s map, legacy-retirement and web runtime SQL assertions. The application passed 279 PHP tests, lint, Node tests, the production build, and 228 browser tests with 118 configured skips.
+
+The Docker apps on ports 8080 and 8116 and their worker use the same FrankenPHP image and shared private upload volume. Both apps and the worker passed role-specific health checks. Port 8080’s file sessions were carried forward. Docker removed the old standalone 8116 container when it stopped, so its previous file sessions and temporary cache were lost. Both local web containers now persist those directories. The shared database retains the drafts and published releases.

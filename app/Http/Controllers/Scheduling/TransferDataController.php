@@ -106,7 +106,7 @@ class TransferDataController
             'source.complete' => isset($options['source']) ? 'required|accepted' : 'sometimes|accepted',
             'proposal' => 'sometimes|array:id,version', 'proposal.id' => 'required_with:proposal|uuid',
             'proposal.version' => 'required_with:proposal|integer|min:1',
-            'intake' => 'sometimes|required|array:chatId,jobId,attachmentId', 'intake.chatId' => 'required_with:intake|uuid',
+            'intake' => 'sometimes|required|array:chatId,jobId,attachmentId,requestId', 'intake.requestId' => 'sometimes|uuid', 'intake.chatId' => 'required_with:intake|uuid',
             'intake.jobId' => 'required_with:intake|uuid', 'intake.attachmentId' => 'required_with:intake|uuid'])->validate();
         $intake = $options['intake'] ?? null;
         $source = $options['source'] ?? null;
@@ -134,9 +134,12 @@ class TransferDataController
             if ($intake) {
                 abort_if(app(Proposals::class)->pending($actor), 409, 'Approve or decline your pending Tuki proposal before reviewing new import rows.');
                 $file = $this->intake->source($actor, $row->id, $intake);
-                $tables = $this->intake->tables($file, $intake, $data['dataset'] ?? null);
-                $sourceHash = $this->intake->fingerprint($file);
                 $working = $this->setup->state($row);
+                $tables = $this->intake->tables($file, $intake, $data['dataset'] ?? null, $row, $working);
+                if (($file['purpose'] ?? '') === 'build-and-place' && isset($tables['class_cards'], $tables['class_placements'])) {
+                    abort_if(! empty($data['datasets']) && array_diff(['class_cards', 'class_placements'], $data['datasets']), 422, 'Review new cards and their placements together.');
+                }
+                $sourceHash = $this->intake->fingerprint($file);
             }
             $parsed = TransferData::read($row, $tables, $data['datasets'] ?? [], $options['mapping'] ?? [], $options['edits'] ?? []);
             if ($source) {
@@ -151,6 +154,20 @@ class TransferDataController
                 DB::rollBack();
             }
             $rows = array_values($result['rows']);
+            $blockedGroups = [];
+            foreach ($rows as $item) {
+                if ($item['status'] === 'blocked' && isset($item['evidence']['dependentGroup'])) {
+                    $blockedGroups[$item['evidence']['dependentGroup']] = $item['message'];
+                }
+            }
+            foreach ($rows as &$item) {
+                $reason = $blockedGroups[$item['evidence']['dependentGroup'] ?? ''] ?? null;
+                if ($reason !== null && $item['status'] !== 'blocked') {
+                    $item['status'] = 'blocked';
+                    $item['message'] = 'Resolve the linked card and its placements together. '.$reason;
+                }
+            }
+            unset($item);
             $status = array_column($rows, 'status', 'key');
             if ($selected !== null) {
                 $status = array_intersect_key($status, array_flip($selected));
@@ -227,6 +244,15 @@ class TransferDataController
             }
             $source = $review['source'] ?? null;
             $approved = array_flip($selected);
+            $dependencies = [];
+            foreach ($review['input'] as $item) {
+                if (isset($item['evidence']['dependentGroup'])) {
+                    $dependencies[$item['evidence']['dependentGroup']][] = $item['key'];
+                }
+            }
+            foreach ($dependencies as $keys) {
+                abort_if(array_intersect($keys, $selected) && array_diff($keys, $selected), 422, 'Select the new card and its dependent placements together.');
+            }
             if ($source) {
                 foreach ($review['status'] as $key => $status) {
                     abort_if($status === 'blocked' || ($status !== 'unchanged' && ! in_array($key, $selected, true)), 422, 'Resolve and select all changes before accepting a complete departmental revision.');

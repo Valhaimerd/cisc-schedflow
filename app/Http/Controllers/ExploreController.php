@@ -14,6 +14,7 @@ class ExploreController extends Controller
         return Inertia::render('Explore', [
             'liveScheduling' => (bool) config('scheduling.enabled'),
             'tukiEnabled' => (bool) config('tuki.enabled'),
+            'tukiWorkerAvailable' => (bool) config('tuki.worker_available'),
         ]);
     }
 }

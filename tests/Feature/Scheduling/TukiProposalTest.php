@@ -7,7 +7,7 @@ use App\Scheduling\Tuki\BookingOperations;
 use App\Scheduling\Tuki\CardOperations;
 use App\Scheduling\Tuki\ClassPlacement;
 use App\Scheduling\Tuki\Conversations;
-use App\Scheduling\Tuki\PilotAgent;
+use App\Scheduling\Tuki\GuideAgent;
 use App\Scheduling\Tuki\Proposals;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -74,6 +74,24 @@ class TukiProposalTest extends TukiTestCase
         } catch (HttpExceptionInterface $error) {
             $this->assertSame($status, $error->getStatusCode(), $error->getMessage());
         }
+    }
+
+    public function test_small_talk_during_a_pending_proposal_leaves_the_schedule_and_review_untouched(): void
+    {
+        $chat = $this->chat();
+        $service = app(Proposals::class);
+        $service->stage(self::OWNER, self::TERM, $chat, (string) Str::uuid(), 8, 0, $this->placement());
+        $pending = $service->pending(self::OWNER);
+        $draft = $this->draft();
+
+        $this->actor()->postJson($this->base()."/chats/$chat/messages", [
+            'requestId' => (string) Str::uuid(), 'text' => 'Hello!', 'view' => 'draft', 'editorRevision' => 8,
+        ])->assertOk()->assertSee('Want a hand lining up your classes?')->assertJsonMissingPath('reply.metadata.proposal');
+
+        $this->assertEquals($pending, $service->pending(self::OWNER));
+        $this->assertSame($draft, $this->draft());
+        $this->assertSame(8, (int) DB::table('scheduling.terms')->where('id', self::TERM)->value('revision'));
+        $this->assertDatabaseCount('scheduling.releases', 0);
     }
 
     public function test_stage_saves_one_private_candidate_with_a_stable_receipt(): void
@@ -148,7 +166,7 @@ class TukiProposalTest extends TukiTestCase
     {
         $this->actor();
         config(['tuki.ai.enabled' => false]);
-        PilotAgent::fake()->preventStrayPrompts();
+        GuideAgent::fake()->preventStrayPrompts();
         $baseline = $this->draft();
         DB::table('scheduling.releases')->insert(['id' => 'fictional-release', 'term_id' => self::TERM, 'working_revision' => 7, 'entries' => '[]']);
         $releases = DB::table('scheduling.releases')->get()->all();
@@ -389,7 +407,7 @@ class TukiProposalTest extends TukiTestCase
             $this->getJson($this->base().'/proposals')->assertOk()->assertJsonCount(1, 'pending.changes')
                 ->assertJsonPath('pending.changes.0.current.id', 'placement-lab-a2-0');
         }
-        PilotAgent::assertNeverPrompted();
+        GuideAgent::assertNeverPrompted();
         $this->assertSame($before, $this->draft());
         $this->assertDatabaseCount('scheduling.releases', 0);
         $this->assertDatabaseHas('scheduling.terms', ['id' => self::TERM, 'revision' => 8]);
@@ -428,7 +446,7 @@ class TukiProposalTest extends TukiTestCase
             $this->getJson($this->base().'/proposals')->assertOk()->assertJsonCount(1, 'pending.changes')
                 ->assertJsonPath('pending.changes.0.current.id', "placement-$target-0");
         }
-        PilotAgent::assertNeverPrompted();
+        GuideAgent::assertNeverPrompted();
         $this->assertSame($before, $this->draft());
         $this->assertDatabaseCount('scheduling.releases', 0);
     }
@@ -483,7 +501,7 @@ class TukiProposalTest extends TukiTestCase
     private function labScopeFixture(array $groups, bool $reverse = false): array
     {
         $this->actor();
-        PilotAgent::fake()->preventStrayPrompts();
+        GuideAgent::fake()->preventStrayPrompts();
         $term = DB::table('scheduling.terms')->where('id', self::TERM)->first();
         DB::table('scheduling.term_faculty')->insert(['term_id' => self::TERM, 'id' => 'teacher-group',
             'name' => 'Fictional Lab Instructor', 'active' => true, 'cisc' => true]);

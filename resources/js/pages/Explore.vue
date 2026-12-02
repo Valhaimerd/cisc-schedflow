@@ -52,7 +52,7 @@ import {
 } from "../explore/preview-schedule";
 
 defineOptions({ name: "BuildingExplorer" });
-const props = defineProps<{ liveScheduling?: boolean; tukiEnabled?: boolean }>();
+const props = defineProps<{ liveScheduling?: boolean; tukiEnabled?: boolean; tukiWorkerAvailable?: boolean }>();
 const workspace = useTemplateRef<HTMLElement>("workspace");
 let releaseScroll: (() => void) | undefined;
 
@@ -1538,11 +1538,13 @@ function clearRoomFromMap() {
     <div class="canvas-footer">
       <WorkspaceInfo :live="liveScheduling" :registrar="registrar" :faculty="!!faculty" :csrf="csrf"
         :loading="sessionChanging || (termControlsBlocked && calendarLoading)" @session="sessionChanged">
-        <TukiChat v-if="tukiEnabled && liveScheduling && registrar && liveTerm" :key="liveTerm.id"
+        <TukiChat v-if="tukiEnabled && liveScheduling && registrar && liveTerm" :key="liveTerm.id + ':' + schedules.sessionGeneration.value"
           :term-id="liveTerm.id" :term-label="termLabel" :csrf="csrf" :view="editorMode ? 'draft' : 'published'"
           :selection="tukiSelection" :writable="editorMode" :prepare-write="prepareTukiWrite"
+          :worker-available="tukiWorkerAvailable"
           :intake-available="editorAvailable && !termControlsBlocked && !transferApplying && !liveTerm.closed"
-          :proposal-version="currentDraft?.proposal?.version" @proposal-changed="refreshTukiDraft" @switch-term="switchTukiTerm"
+          :draft-version="schedules.editorVersions.get(liveTerm.id)" :top-control="weeklyToggle"
+          @proposal-changed="refreshTukiDraft" @switch-term="switchTukiTerm" @select-card="tukiSelection = $event"
           @expired="expireSession" @review-intake="openTransfer" />
       </WorkspaceInfo>
       <p v-if="sessionIssue" class="workspace-save-status" role="alert">{{ sessionIssue }}</p>

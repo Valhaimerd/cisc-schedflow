@@ -12,12 +12,14 @@ class AttachmentIntake
     public function process(object $job, callable $onFile): array
     {
         $files = [];
+        $caption = DB::table('scheduling.tuki_messages')->where(['chat_id' => $job->chat_id, 'request_id' => $job->request_id, 'role' => 'user'])->value('content');
+        $purpose = FileRequest::purpose($caption ?? '');
         foreach (IntakeJobs::fileIds($job) as $id) {
             $file = $this->attachments->find($job->owner_id, $job->term_id, $job->chat_id, $id);
             $path = Storage::disk('local')->path(Attachments::path($id));
             abort_unless(is_file($path) && filesize($path) === (int) $file->byte_size
                 && @hash_file('sha256', $path) === $file->fingerprint, 404);
-            $files[] = ['attachment' => Attachments::metadata($file), 'fingerprint' => $file->fingerprint,
+            $files[] = ['attachment' => Attachments::metadata($file), 'fingerprint' => $file->fingerprint, 'purpose' => $purpose,
                 'findings' => $this->findings($file, $path)];
             $onFile(count($files));
         }

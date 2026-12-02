@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Scheduling;
 
 use App\Scheduling\Tuki\Attachments;
+use App\Scheduling\Tuki\IntakeJobs;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -11,6 +12,7 @@ class TukiAttachmentController
     public function store(Request $request, string $term, string $chat, Attachments $files)
     {
         $owner = RegistrarSessionController::requireRegistrar($request);
+        abort_unless(config('tuki.worker_available'), 503, IntakeJobs::WORKER_UNAVAILABLE);
         $input = $request->validate(['file' => 'required|file|max:'.Attachments::MAX_KIB]);
 
         return response()->json(['attachment' => $files->upload($owner, $term, $chat, $input['file'])], 201)
@@ -30,7 +32,9 @@ class TukiAttachmentController
 
     public function destroy(Request $request, string $term, string $chat, string $attachment, Attachments $files)
     {
-        $files->remove(RegistrarSessionController::requireRegistrar($request), $term, $chat, $attachment);
+        $owner = RegistrarSessionController::requireRegistrar($request);
+        abort_unless(config('tuki.worker_available'), 503, IntakeJobs::WORKER_UNAVAILABLE);
+        $files->remove($owner, $term, $chat, $attachment);
 
         return response()->noContent();
     }

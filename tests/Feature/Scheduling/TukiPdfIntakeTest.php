@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Scheduling;
 
+use App\Scheduling\Tuki\GuideAgent;
 use App\Scheduling\Tuki\IntakeJobs;
-use App\Scheduling\Tuki\PilotAgent;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
@@ -59,7 +59,7 @@ class TukiPdfIntakeTest extends TukiTestCase
     #[DataProvider('rotations')]
     public function test_geometry_keeps_the_merged_interval_and_page_evidence_when_rotated(int $rotation): void
     {
-        PilotAgent::fake()->preventStrayPrompts();
+        GuideAgent::fake()->preventStrayPrompts();
         $file = $this->findings(TukiPdfFixture::grid($rotation, 'Room A or B'));
         $this->assertSame('pdf', $file['kind']);
         $this->assertSame(2, $file['rowCount']);
@@ -79,7 +79,7 @@ class TukiPdfIntakeTest extends TukiTestCase
         $this->assertDatabaseCount('scheduling.drafts', 0);
         $this->assertDatabaseCount('scheduling.tuki_proposals', 0);
         $this->assertDatabaseCount('scheduling.releases', 0);
-        PilotAgent::assertNeverPrompted();
+        GuideAgent::assertNeverPrompted();
     }
 
     public function test_dated_headers_supply_exam_dates_and_prose_has_no_candidate_rows(): void

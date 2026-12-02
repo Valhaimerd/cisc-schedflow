@@ -3,6 +3,7 @@ name: cisc-schedflow
 services:
   app:
     build: .
+    restart: unless-stopped
     image: ${SCHEDFLOW_IMAGE:-cisc-schedflow-app}
     ports:
       - "127.0.0.1:${SCHEDFLOW_PORT:-8080}:8000"
@@ -13,6 +14,8 @@ services:
       APP_URL: "http://127.0.0.1:${SCHEDFLOW_PORT:-8080}"
     volumes:
       - tuki-files:/app/storage/app/private/tuki
+      - web-sessions:/app/storage/framework/sessions
+      - web-cache:/app/storage/framework/cache/data
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
       interval: 3s
@@ -23,7 +26,7 @@ services:
   tuki-worker:
     profiles: [tuki]
     image: ${SCHEDFLOW_IMAGE:-cisc-schedflow-app}
-    command: ["php", "artisan", "tuki:work-intake"]
+    command: ["sh", "/app/docker/start.sh", "php", "artisan", "tuki:work-intake"]
     env_file:
       - path: .env.docker
         required: false
@@ -32,8 +35,17 @@ services:
         condition: service_healthy
     volumes:
       - tuki-files:/app/storage/app/private/tuki
-    restart: on-failure
+      - web-cache:/app/storage/framework/cache/data
+    restart: unless-stopped
     mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(is_writable('storage/app/private/tuki') && str_contains(file_get_contents('/proc/1/cmdline'), 'tuki:work-intake') ? 0 : 1);"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 3s
 
 volumes:
   tuki-files:
+  web-sessions:
+  web-cache:

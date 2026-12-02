@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Scheduling;
 
-use App\Scheduling\Tuki\PilotAgent;
+use App\Scheduling\Tuki\GuideAgent;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class TukiLanguageHoldoutTest extends TukiLanguageTestCase
@@ -49,6 +49,6 @@ class TukiLanguageHoldoutTest extends TukiLanguageTestCase
                 }
             }
         }
-        PilotAgent::assertNeverPrompted();
+        GuideAgent::assertNeverPrompted();
     }
 }

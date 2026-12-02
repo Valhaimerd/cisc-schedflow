@@ -9,7 +9,18 @@ use Tests\TestCase;
 
 class TukiReadToolsTest extends TestCase
 {
-    public function test_guide_headings_have_revisions_and_plans_are_labelled(): void
+    public function test_scheduling_overview_matches_common_ways_to_ask(): void
+    {
+        $tools = app(ReadTools::class);
+        foreach (['how does scheduling works?', 'How does scheduling work?', 'I’m new to scheduling. Where do I start?'] as $question) {
+            $guides = $tools->findGuidance($question);
+            $this->assertCount(1, $guides, $question);
+            $this->assertSame('How scheduling works', $guides[0]['heading']);
+            $this->assertSame('current', $guides[0]['status']);
+        }
+    }
+
+    public function test_guide_headings_have_revisions_and_current_workflow_status(): void
     {
         $tools = app(ReadTools::class);
         $publish = $tools->findGuidance('What does Publish do?')[0];
@@ -18,7 +29,7 @@ class TukiReadToolsTest extends TestCase
         $this->assertStringEndsWith('with the publication rules.', $publish['excerpt']);
         $this->assertStringContainsString('Conflict and publication rules', $publish['citation']);
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $publish['revision']);
-        $this->assertSame('planned', $tools->findGuidance('proposal')[0]['status']);
+        $this->assertSame('current', $tools->findGuidance('proposal')[0]['status']);
         $this->assertSame([], $tools->findGuidance('../../.env'));
     }
 

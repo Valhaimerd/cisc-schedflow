@@ -2,18 +2,19 @@
 
 **Design specification · 2 December 2026.** A registrar should be able to open Tuki, ask about the selected class, read the answer and return to the same spot on the timetable. The messenger bubble keeps that trip short. The chat borrows the familiar conversation, attachment chip and multiline composer from the supplied references. Its colors, typography and controls belong to SchedFlow.
 
-## One bubble, one panel
+## Launcher, bubble and panel
 
-Start the 52 px circular launcher beside the theme control. Tapping it opens the conversation beside the bubble, inward from the nearest screen edge. Dragging it moves the launcher and its anchor without opening it or panning the map. Keep the hit target still while the **face inside** gently floats. Give the launcher a visible focus ring and the accessible name **Open Tuki chat**. Offer a keyboard or tap-based way to dock it at another edge. Store its relative position and clamp it after resize or rotation.
+The square **Tuki launcher** stays beside the theme control. One selection turns it green and opens chat. The larger bubble only appears when the chat is minimized. Drag the bubble or focus it and use the arrow keys to move it.
 
-On desktop, start with a **420 × 540 CSS px** panel. Allow about 360–460 px of width where the workspace permits, leave at least 12 px from the available edges, and cap height to the space between the navigation bars. Flip the panel to the other side of its anchor when necessary. On a narrow registrar viewport, use the available width with an 8 px inset and size the panel to the visible area above the keyboard. Reserve height for the header, pending decision and composer. Let the conversation scroll. Use the workspace’s existing phone and View Mode restrictions for actions. [Viewing and access](../CLASS-SCHEDULE-VIEWING.md)
+The panel is up to **420 × 540 CSS px**. Drag its header or focus the title and use the arrow keys to move it. Minimizing returns the bubble to the panel’s last position. Clicking that bubble reopens the chat there. The panel stays within the visible viewport after resize or rotation. On narrow screens it uses an 8 px inset and adjusts to the visible space above the keyboard. The conversation scrolls while the header and composer stay available. Use the workspace’s phone and View Mode restrictions for actions. [Viewing and access](../CLASS-SCHEDULE-VIEWING.md)
+
+The first panel open loads the conversation and proposal state for the signed-in registrar and selected term. Minimizing keeps that data and lets an in-flight reply finish. Reopening shows the loaded conversation immediately. Pending jobs resume checking progress while visible. Completed jobs refresh when the workspace detects a draft or proposal update. Switching terms or sessions starts a fresh load on the next open.
 
 Illustrative desktop layout, with one attachment ready and one proposal pending:
 
 ```text
 ┌──────────────────────────────────────────┐
-│ [History]  [gecko] Tuki             [−]  │
-│            2026–2027 · Sem 1             │
+│ [gecko] Tuki               [History] [−] │
 ├──────────────────────────────────────────┤
 │                 Move IT 95 to Monday.    │
 │                                          │
@@ -38,10 +39,10 @@ Show the decision strip only when there is a pending proposal. Show attachment c
 
 | Control | Interaction |
 | --- | --- |
-| **Chat history**, in the header | Replace the transcript with a list in the same panel. Show a short title, last activity and a text marker on the conversation awaiting review. Put **New chat** here. Back returns to the same message position and unsent draft. Switching chats restores each chat’s own draft and staged files for the current session. A new chat can link to the outstanding decision. |
-| **Minimize**, in the header | Collapse to the same bubble. Reopen to the same conversation, scroll position and decision. Keep the map and builders interactive while chat is open. Clicking a class or dragging a block must remain possible during review. The review dialog itself uses the normal modal focus and dismissal behavior. |
+| **Chat history**, beside Minimize | Replace the transcript with a list in the same panel. Show a short title, last activity and a text marker on the conversation awaiting review. Put **New chat** here. Back returns to the same message position and unsent draft. Switching chats restores each chat’s own draft and staged files for the current session. A new chat can link to the outstanding decision. |
+| **Minimize**, in the header | Return to the larger bubble and focus it so the registrar can reopen the same conversation, scroll position and decision. Keep the map and builders interactive while chat is open. The review dialog uses the normal modal focus and dismissal behavior. |
 | **Attach file**, at the left of the composer | One labelled plus button opens the native picker for PDF, TXT and CSV. Dragging supported files over the composer reveals a drop target. Both paths create identical removable file chips. Show a readable filename, type and state, with the full name available on focus or tap. |
-| **Send**, at the right of the composer | Send the draft with Enter or the arrow. Shift+Enter inserts a newline. Respect input-method composition and offer the same send action on touch. The field grows up to about four lines, then scrolls. Keep the draft and its attachments after an error. While generating, the arrow becomes **Stop response**. Stopping text generation leaves any server-staged proposal available for review. |
+| **Send**, at the right of the composer | Send with Enter or the arrow. The field clears and the transcript moves to the latest message and Thinking indicator. Shift+Enter inserts a newline. Respect input-method composition and offer the same send action on touch. The field grows up to about four lines, then scrolls. A failed or stopped send restores the submitted text when the field is empty and keeps its attachments. While generating, the arrow becomes **Stop response**. Stopping text generation leaves any server-staged proposal available for review. |
 | **Usage**, beside Send | One compact meter opens details on click, tap or keyboard focus. A hover preview may show the same information. Show the units and what they measure. Escape closes the disclosure and returns focus to the control. |
 | **Review · Decline · Approve**, above the composer | Keep the labels visible. Review opens the chat’s change history with the pending batch expanded. Approve saves the reviewed version privately. Decline explicitly identifies Tuki’s changes and the registrar’s later adjustments that will be discarded. Keep the composer available for questions. A request for another change links back to the pending decision. [Change contract](CHANGES-AND-RECOVERY.md) |
 
@@ -66,17 +67,17 @@ Mount the normal and speaking fragments in the same fixed-size frame with identi
 | UI state | Face and motion |
 | --- | --- |
 | Idle or awaiting a decision | Closed smile. Float vertically about 2 px either side of center over a gentle 3.2-second cycle. The focus ring and surrounding controls stay still. |
-| Opening or minimizing | Fade and expand from the anchor over about 160 ms. Reverse over about 120 ms when minimizing. Focus the composer on a deliberate desktop open and return focus to the launcher on minimize. On phones, let the registrar choose when to raise the keyboard. |
-| Waiting for a reply or reading a file | Continue the idle float with mouth closed. Use a short status such as **Reading CSV** only while that work is active. |
-| New reply visibly appearing | Keep the same float running. Alternate open and normal mouth about every 180–240 ms **only while new text is being revealed**. Reveal short groups of whole characters or words, preserving emoji, links and line wrapping. Speed up a long backlog so animation adds at most about one second after the final text arrives. |
+| Opening or minimizing | Expand and fade in from the panel’s upper-left corner over about 280 ms. On minimize, the panel shrinks and fades over about 180 ms as the bubble appears at that spot. Focus the composer on a deliberate desktop open and return focus to the bubble on minimize. On phones, let the registrar choose when to raise the keyboard. |
+| Loading or waiting for a reply | Pulse the ellipsis in the loading and Thinking labels. Give the outgoing message and pending reply a short entrance. Continue the header gecko’s idle float with its mouth closed until reply text appears. |
+| New reply visibly appearing | Keep the same float running. Alternate open and normal mouth about every 180–240 ms **only while new text is being revealed**. Reveal whole words at intervals of at least 40 ms, grouping words when needed to clear a long backlog in roughly 1.4 seconds. |
 | Stream paused, finished, skipped or stopped | Close the mouth when the reveal buffer stalls. Resume only for new visible text. When the **last visible character** appears, switch to normal on that same frame even if the mouth just opened. Idle float continues. Stop, error, switching to history or minimizing ends the reveal animation immediately. Returning to a stored reply displays it in full. |
-| Reduced motion or animation paused | Use the static normal face and show incoming text in readable chunks without a typewriter delay. Provide **Pause animation** in the launcher’s existing move/dock options for someone who wants a quiet map. Pause decorative loops when the workspace is hidden. |
+| Reduced motion | Use the static normal face and show incoming text in readable chunks without a typewriter delay. Pause decorative loops when the workspace is hidden. |
 
 Keep text revelation independent of scheduling state. A pending decision strip appears as soon as the server stages a valid proposal, even while Tuki’s explanation is still appearing. Give the active reply a **Show full reply** action that reveals received text immediately and displays subsequent chunks directly. Screen readers receive coherent messages or short status updates, with the visual character stream hidden from live announcements. Follow new messages only while the reader is at the bottom. Preserve their position while they inspect older text or evidence.
 
 ## Acceptance walkthrough for implementation
 
-1. **Open and dock.** At desktop size, drag the bubble near each edge, then open it with a click and with the keyboard. Verify the chat fits, map pan stays independent, and the composer remains reachable with a phone keyboard at 320 px width. Check both themes.
+1. **Open and move.** Open the panel in one step and check that the square stays in place and turns green. Verify the bubble disappears on open. Move the panel by its header and confirm it collapses to a bubble at the same spot. Drag the bubble, reopen the chat and verify the map stays in place. Check both themes, keep the panel visible after resize, and confirm the composer stays reachable at 320 px width.
 2. **Use files and history.** Drop a PDF, attach a TXT and a CSV via keyboard, remove one chip, switch chats and return. Verify filename, draft and attachment ownership. Recover from a rejected file without retyping. Review a prose-only PDF and a CSV with a shifted column as separate cases.
 3. **Watch a slow reply.** Delay the first text, pause mid-stream and finish while text is still buffered. Verify the float remains continuous, the mouth opens only during visible reveal and returns to normal exactly at the end. Repeat using Stop, Show full reply, minimize, history and reduced motion. Check complete messages with a screen reader.
 4. **Decide while editing.** Stage a BSIT 3A placement, move it manually in Schedule Builder, review Tuki’s original time and the registrar’s adjustment, then exercise Approve and Decline in separate runs. The controls stay reachable with a long message and several file chips. The guest timetable follows the existing Publish flow.

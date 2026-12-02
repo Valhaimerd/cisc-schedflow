@@ -664,7 +664,7 @@ test("chat CSV evidence uses the normal import review and stages once after corr
     editor.proposal = { id: "4c3856c0-e0f4-4934-9fbf-0203d5187b4c", version: 1 };
     return route.fulfill({ json: { applied: 1, skipped: 0, unchanged: 0, revision: 6, staged: true, proposal: editor.proposal } });
   });
-  const launch = page.getByRole("button", { name: "Open Tuki chat" });
+  const launch = page.getByRole("button", { name: "Tuki launcher" });
   await launch.click();
   await expect(page.getByRole("list", { name: "File findings" }).getByText("rooms.csv")).toBeVisible();
   if (isMobile) {

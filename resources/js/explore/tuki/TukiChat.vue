@@ -6,7 +6,7 @@ import { attachmentLabel, useTukiAttachments } from "./use-tuki-attachments";
 import { useTukiReply } from "./use-tuki-reply";
 import { useTukiProposals, type TukiDecision } from "./use-tuki-proposals";
 import type { IntakeTransfer } from "../transfer-files";
-import { scheduleRequest, WorkspaceError } from "../schedule-workspace-api";
+import { scheduleRequest, WorkspaceError, type EditorVersion } from "../schedule-workspace-api";
 import TukiFace from "./TukiFace.vue";
 import TukiIntakeStatus from "./TukiIntakeStatus.vue";
 import TukiPlanOptions from "./TukiPlanOptions.vue";
@@ -14,26 +14,27 @@ import TukiReviewDialog from "./TukiReviewDialog.vue";
 
 const props = defineProps<{
   termId: string; termLabel: string; csrf: string; view: "draft" | "published"; selection: { id: string; label: string } | null;
-  proposalVersion?: number; writable?: boolean; prepareWrite?: () => Promise<number | null>; intakeAvailable?: boolean;
+  draftVersion?: EditorVersion; writable?: boolean; prepareWrite?: () => Promise<number | null>; intakeAvailable?: boolean; workerAvailable?: boolean;
+  topControl?: HTMLElement | null;
 }>();
-const emit = defineEmits<{ expired: []; proposalChanged: []; switchTerm: [termId: string]; reviewIntake: [source: IntakeTransfer] }>();
-const home = useTemplateRef<HTMLElement>("home");
+const emit = defineEmits<{ expired: []; proposalChanged: []; switchTerm: [termId: string]; reviewIntake: [source: IntakeTransfer]; selectCard: [card: { id: string; label: string }] }>();
 const launcher = useTemplateRef<HTMLButtonElement>("launcher");
+const bubble = useTemplateRef<HTMLButtonElement>("bubble");
 const composer = useTemplateRef<HTMLTextAreaElement>("composer");
 const filePicker = useTemplateRef<HTMLInputElement>("filePicker");
 const attachButton = useTemplateRef<HTMLButtonElement>("attachButton");
 const header = useTemplateRef<HTMLElement>("header");
 const transcript = useTemplateRef<HTMLElement>("transcript");
-const { launcherStyle, panelStyle, ready, dock, down, move, up, clicked } = useTukiAnchor(home);
 const history = useTukiHistory(props, () => emit("expired"));
 const { chats, current, messages, earlier, more, busy, error, drafts } = history;
 const attachments = useTukiAttachments({ path: history.path, current, csrf: () => props.csrf,
   staged: history.staged, change: history.changeAttachments, onError: history.fail });
-const { staged: attachedFiles, uploads, busy: attaching, removing } = attachments;
+const { uploads, busy: attaching, removing } = attachments;
+const attachedFiles = computed(() => props.workerAvailable === false ? [] : attachments.staged.value);
+const launcherExpanded = shallowRef(false);
 const open = shallowRef(false);
+const { bubbleStyle, panelStyle, down, move, up, clicked, nudge, cancelDrag, collapse, update } = useTukiAnchor(open, () => props.topControl, launcher);
 const screen = shallowRef<"chat" | "history">("chat");
-const options = shallowRef(false);
-const paused = shallowRef(false);
 const hidden = shallowRef(false);
 const scrollPositions = new Map<string, number>();
 const draft = computed({ get: () => drafts.value[current.value?.id ?? ""] ?? "",
@@ -47,9 +48,8 @@ const proposals = useTukiProposals(props, () => emit("proposalChanged"), () => e
 const { pending, history: proposalHistory, shown: reviewed, issue: reviewIssue, busy: deciding } = proposals;
 const editable = computed(() => props.writable ?? props.view === "draft");
 const currentPending = computed(() => pending.value?.termId === props.termId);
+const jobVersion = computed(() => [props.draftVersion?.revision, pending.value?.id, pending.value?.version].join("/"));
 const currentHistory = computed(() => proposalHistory.value.filter(row => row.chatId === current.value?.id));
-const contextLabel = computed(() => [props.termLabel, props.view === "draft"
-  ? (currentPending.value ? "Pending Tuki review" : "Private draft") : "Published"].join(" · "));
 const confirmingDecline = shallowRef(false);
 const decisionNotice = shallowRef("");
 const stagingPlan = shallowRef(false);
@@ -62,13 +62,32 @@ const reviewHistory = computed(() => {
   return local && "changes" in local && local.id !== reviewed.value?.id
     ? [local, ...earlier] : earlier;
 });
-watch(() => props.proposalVersion, () => {
-  if (open.value) void proposals.reload();
+watch([() => props.draftVersion?.proposal?.id, () => props.draftVersion?.proposal?.version], ([id, version]) => {
+  const known = currentPending.value ? pending.value : null;
+  if (id !== known?.id || version !== known?.version) proposals.refreshIfStarted();
 });
 async function reviewProposal(event: MouseEvent, decision?: TukiDecision) {
   reviewTrigger = event.currentTarget as HTMLElement;
   confirmingDecline.value = decision === "decline";
   await proposals.inspect(currentPending.value ? undefined : currentHistory.value[0]);
+}
+let choiceRequest = 0;
+onUnmounted(() => { choiceRequest++; });
+async function selectChatCard(id: string, revision?: number | null) {
+  const request = ++choiceRequest;
+  const chat = current.value?.id;
+  const view = props.view;
+  try {
+    const params = new URLSearchParams({ view, selection: id });
+    const context = await scheduleRequest<{ revision: number | null; selection: { id: string; label?: string; section?: string } | null }>(
+      `terms/${encodeURIComponent(props.termId)}/tuki/context?${params}`);
+    if (request !== choiceRequest || chat !== current.value?.id || view !== props.view) return;
+    if (context.revision !== revision || context.selection?.id !== id) { error.value = "The schedule changed. Ask for the card again."; return; }
+    emit("selectCard", { id, label: [context.selection.label, context.selection.section].filter(Boolean).join(" · ") });
+    composer.value?.focus({ preventScroll: true });
+  } catch (reason) {
+    if (request === choiceRequest && chat === current.value?.id) history.fail(reason);
+  }
 }
 async function selectPlan(sourceRequestId: string, optionId: string, event: MouseEvent) {
   const chat = current.value?.id;
@@ -111,18 +130,26 @@ async function resolveReview(decision: TukiDecision | "refresh") {
     await closeReview();
   }
 }
-function followReply() {
-  if (follow.value) void nextTick(() => { if (follow.value && transcript.value) transcript.value.scrollTop = transcript.value.scrollHeight; });
+function followReply(force = false) {
+  if (!force && !follow.value) return;
+  void nextTick(() => {
+    if (force) follow.value = true;
+    if (follow.value && transcript.value) transcript.value.scrollTop = transcript.value.scrollHeight;
+  });
 }
 const reply = useTukiReply({ props, path: history.path, current, messages, draft, attachments: attachedFiles,
-  visible: () => open.value && screen.value === "chat" && !hidden.value, reduced: () => paused.value || motion.matches,
+  visible: () => open.value && screen.value === "chat" && !hidden.value, reduced: () => motion.matches,
   onError: history.fail, scroll: followReply,
   get prepareWrite() { return editable.value ? props.prepareWrite : undefined; },
-  onComplete: (_, chat, files) => { attachments.sent(chat, files); void proposals.reload(); },
+  onComplete: (message, chat, files) => {
+    attachments.sent(chat, files);
+    const proposal = message.metadata.proposal;
+    if (proposal && (proposal.id !== pending.value?.id || proposal.version !== pending.value?.version)) proposals.refreshIfStarted();
+  },
 });
 const { lastUsage, sending, waiting, revealing, pose, partial, announcement, revealedId, visualText } = reply;
 const dragDepth = shallowRef(0);
-const canAttach = computed(() => !!current.value && !busy.value && !attaching.value && !waiting.value && !revealing.value);
+const canAttach = computed(() => props.workerAvailable !== false && !!current.value && !busy.value && !attaching.value && !waiting.value && !revealing.value);
 function hasFiles(event: DragEvent) { return !!event.dataTransfer?.types.includes("Files"); }
 function dragOver(event: DragEvent) {
   if (!hasFiles(event)) return;
@@ -165,7 +192,6 @@ function enter(event: KeyboardEvent) {
 }
 function escape() {
   if (usageOpen.value) { usageOpen.value = false; usageButton.value?.focus(); }
-  else if (options.value) { options.value = false; header.value?.focus(); }
   else if (screen.value === "history") void back();
   else minimize();
 }
@@ -182,26 +208,42 @@ function focusChat() {
   if (window.matchMedia("(pointer: fine)").matches) composer.value?.focus({ preventScroll: true });
   else header.value?.focus({ preventScroll: true });
 }
-async function toggle(event: MouseEvent) {
-  if (!clicked(event)) return;
-  if (open.value) return minimize();
+function hideLauncher() {
+  launcherExpanded.value = false;
+  if (open.value) minimize(false);
+  else cancelDrag();
+  launcher.value?.focus({ preventScroll: true });
+}
+function toggleLauncher() {
+  if (open.value) hideLauncher();
+  else void openChat();
+}
+function openFromBubble(event: MouseEvent) {
+  if (clicked(event)) void openChat();
+}
+async function openChat() {
+  cancelDrag();
+  update();
+  launcherExpanded.value = true;
   open.value = true;
   screen.value = "chat";
-  void proposals.reload();
-  await history.initial();
+  void proposals.ensure();
+  const loaded = history.initial();
+  await nextTick();
+  header.value?.focus({ preventScroll: true });
+  await loaded;
   if (!open.value || screen.value !== "chat") return;
   await restoreScroll();
-  focusChat();
+  if (document.activeElement === header.value) focusChat();
 }
 function minimize(restoreFocus = true) {
   rememberScroll();
+  collapse();
   dragDepth.value = 0;
-  history.cancel();
-  reply.quiet();
+  reply.showFull();
   usageOpen.value = false;
   open.value = false;
-  options.value = false;
-  if (restoreFocus) void nextTick(() => launcher.value?.focus({ preventScroll: true }));
+  if (restoreFocus) void nextTick(() => bubble.value?.focus({ preventScroll: true }));
 }
 function reviewIntake(source: Omit<IntakeTransfer, "chatId">) {
   if (!current.value || pending.value || !props.intakeAvailable) return;
@@ -211,7 +253,6 @@ function reviewIntake(source: Omit<IntakeTransfer, "chatId">) {
 async function showHistory() {
   rememberScroll();
   dragDepth.value = 0;
-  options.value = false;
   reply.quiet();
   usageOpen.value = false;
   screen.value = "history";
@@ -238,45 +279,43 @@ async function older() {
   await nextTick();
   el.scrollTop += el.scrollHeight - height;
 }
-function dockTo(edge: "left" | "right" | "home") {
-  dock(edge);
-  options.value = false;
-  header.value?.focus();
-}
 function pageVisibility() { hidden.value = document.hidden; }
 onMounted(() => document.addEventListener("visibilitychange", pageVisibility));
 onUnmounted(() => document.removeEventListener("visibilitychange", pageVisibility));
 </script>
 
 <template>
-  <span ref="home" class="tuki-anchor" aria-hidden="true" />
+  <button ref="launcher" type="button" class="tuki-launcher"
+    aria-label="Tuki launcher" :aria-expanded="launcherExpanded" :aria-controls="open ? 'tuki-chat' : 'tuki-open-chat'"
+    @click.stop="toggleLauncher" @keydown.esc.stop.prevent="hideLauncher">
+    <TukiFace :animate="!launcherExpanded && !hidden" />
+  </button>
   <Teleport to="body">
-    <button v-if="ready" ref="launcher" type="button" class="tuki-launcher" :style="launcherStyle"
-      :aria-label="open ? 'Minimize Tuki chat' : 'Open Tuki chat'" :aria-expanded="open" aria-controls="tuki-chat"
-      @pointerdown.stop="down" @pointermove.stop="move" @pointerup.stop="up" @pointercancel="up"
-      @click.stop="toggle" @keydown.left.prevent="dock('left')" @keydown.right.prevent="dock('right')">
-      <TukiFace :animate="!open && !paused && !hidden" />
+    <button v-if="launcherExpanded && !open" id="tuki-open-chat" ref="bubble" type="button" class="tuki-bubble"
+      :style="bubbleStyle" aria-label="Open Tuki chat" aria-controls="tuki-chat" aria-expanded="false"
+      aria-description="Use the arrow keys to move the chat bubble." @click="openFromBubble" @keydown.esc.stop.prevent="hideLauncher"
+      @pointerdown.stop="down($event, 'bubble')" @pointermove.stop="move" @pointerup.stop="up" @lostpointercapture="up"
+      @keydown.left.prevent.stop="nudge(-24, 0)" @keydown.right.prevent.stop="nudge(24, 0)"
+      @keydown.up.prevent.stop="nudge(0, -24)" @keydown.down.prevent.stop="nudge(0, 24)">
+      <TukiFace :animate="!hidden" />
     </button>
     <Transition name="tuki-panel">
-      <section v-if="open" id="tuki-chat" class="tuki-panel" aria-label="Tuki chat" :style="panelStyle"
-        @keydown.esc.stop.prevent="escape">
-        <header>
+      <section v-if="open || current" v-show="open" id="tuki-chat" class="tuki-panel" aria-label="Tuki chat" :style="panelStyle"
+        :inert="!open" :data-page-hidden="hidden || undefined" @keydown.esc.stop.prevent="escape">
+        <header @pointerdown.stop="down($event, 'panel')" @pointermove.stop="move" @pointerup.stop="up" @lostpointercapture="up">
+          <TukiFace :speaking="pose && !hidden" :animate="!hidden" />
+          <h2 ref="header" class="tuki-heading" tabindex="0" aria-description="Use the arrow keys to move the chat panel."
+            @keydown.left.prevent.stop="nudge(-24, 0)" @keydown.right.prevent.stop="nudge(24, 0)"
+            @keydown.up.prevent.stop="nudge(0, -24)" @keydown.down.prevent.stop="nudge(0, 24)">
+            {{ screen === 'history' ? 'Chat history' : 'Tuki' }}
+          </h2>
           <button type="button" class="tuki-tool" :aria-label="screen === 'chat' ? 'Chat history' : 'Back to chat'"
             @click="screen === 'chat' ? showHistory() : back()">
             <svg v-if="screen === 'chat'" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 5v6h6m3-5v6l4 2" /></svg>
             <span v-else aria-hidden="true">←</span>
           </button>
-          <TukiFace :speaking="pose && !paused && !hidden" :animate="!paused && !hidden" />
-          <div class="tuki-heading"><h2 ref="header" tabindex="-1">{{ screen === 'history' ? 'Chat history' : 'Tuki' }}</h2>
-            <small>{{ contextLabel }}</small></div>
-          <button type="button" class="tuki-tool" aria-label="Chat options" :aria-expanded="options" @click="options = !options">⋯</button>
           <button type="button" class="tuki-tool" aria-label="Minimize chat" @click="minimize()">−</button>
         </header>
-        <div v-if="options" class="tuki-options" role="group" aria-label="Launcher options">
-          <button type="button" @click="dockTo('left')">Dock left</button><button type="button" @click="dockTo('right')">Dock right</button>
-          <button type="button" @click="dockTo('home')">Beside theme</button>
-          <button type="button" :aria-pressed="paused" @click="paused = !paused">Pause animation</button>
-        </div>
         <div v-if="error" class="tuki-error" role="alert">{{ error }}
           <button v-if="!current || screen === 'history'" type="button" @click="screen === 'history' ? history.list() : history.initial()">Try again</button>
         </div>
@@ -293,20 +332,25 @@ onUnmounted(() => document.removeEventListener("visibilitychange", pageVisibilit
           <div ref="transcript" class="tuki-transcript" aria-label="Messages" tabindex="0"
             @scroll="transcript && (follow = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 35)">
             <button v-if="earlier" type="button" :disabled="busy" @click="older">Earlier messages</button>
-            <p v-if="busy && !messages.length" role="status">Loading conversation…</p>
+            <p v-if="busy && !messages.length" role="status">Loading conversation<span class="tuki-activity-pulse">…</span></p>
             <p v-else-if="current && !messages.length && !waiting" class="tuki-empty">Ask about a class, a section, or how scheduling works.</p>
             <article v-for="m in messages" :key="m.ordinal" :class="['tuki-message', m.role]">
               <small>{{ m.role === 'user' ? 'You' : 'Tuki' }}</small>
               <p v-if="m.role === 'assistant' && m.requestId === revealedId && (revealing || partial)" aria-hidden="true">{{ visualText }}</p>
               <p v-if="m.content" :class="{ 'tuki-sr': m.role === 'assistant' && m.requestId === revealedId && (revealing || partial) }">{{ m.content }}</p>
+              <template v-if="m.role === 'assistant' && m.metadata.view === view">
+                <button v-for="card in m.metadata.cardChoices" :key="card.id" type="button" @click="selectChatCard(card.id, m.metadata.revision)">{{ card.label }}</button>
+              </template>
+              <button v-if="workerAvailable !== false && m.role === 'assistant' && m.metadata.attachFile" type="button" :disabled="!canAttach" @click="filePicker?.click()">Choose a file</button>
               <ul v-if="m.attachments?.length && current" class="tuki-sent-files" aria-label="Sent files">
                 <li v-for="file in m.attachments" :key="file.id">
-                  <a v-if="file.available !== false" :href="attachments.url(current.id, file.id)" download>{{ file.name }}</a>
+                  <a v-if="workerAvailable !== false && file.available !== false" :href="attachments.url(current.id, file.id)" download>{{ file.name }}</a>
+                  <span v-else-if="file.available !== false">{{ file.name }}</span>
                   <span v-else>{{ file.name }} · Original expired</span>
                 </li>
               </ul>
               <TukiIntakeStatus v-if="m.role === 'assistant' && m.metadata.intakeJob && current"
-                :key="m.metadata.intakeJob.id" :active="open && !hidden" :reference="m.metadata.intakeJob"
+                :key="m.metadata.intakeJob.id" :active="open && !hidden" :reference="m.metadata.intakeJob" :version="jobVersion"
                 :path="history.path + '/' + current.id" :csrf="csrf" :review-available="!!intakeAvailable" :pending="!!pending"
                 :plan-selectable="editable" :staging="stagingPlan"
                 @expired="emit('expired')" @review="reviewIntake" @select="(id, event) => selectPlan(m.requestId, id, event)" />
@@ -316,13 +360,17 @@ onUnmounted(() => document.removeEventListener("visibilitychange", pageVisibilit
               <details v-if="m.metadata.citations?.length" class="tuki-evidence"><summary>Sources ({{ m.metadata.citations.length }})</summary>
                 <ul><li v-for="cite in m.metadata.citations" :key="cite">{{ cite }}</li></ul></details>
             </article>
-            <article v-if="sending && !messages.some(m => m.requestId === sending?.requestId && m.role === 'user')" class="tuki-message user">
+            <article v-if="sending && !messages.some(m => m.requestId === sending?.requestId && m.role === 'user')" class="tuki-message user tuki-message-arrival">
               <small>You</small><p v-if="sending.text">{{ sending.text }}</p>
               <ul v-if="sending.attachments?.length" class="tuki-sent-files" aria-label="Sending files">
                 <li v-for="file in sending.attachments" :key="file.id">{{ file.name }}</li>
               </ul>
             </article>
-            <article v-if="waiting" class="tuki-message assistant"><small>Tuki</small><p aria-hidden="true">{{ visualText || 'Thinking…' }}</p></article>
+            <article v-if="waiting" class="tuki-message assistant tuki-message-arrival">
+              <small>Tuki</small>
+              <p v-if="visualText" aria-hidden="true">{{ visualText }}</p>
+              <p v-else aria-hidden="true">Thinking<span class="tuki-activity-pulse">…</span></p>
+            </article>
             <button v-if="revealing || partial || (waiting && revealedId)" type="button" @click="reply.showFull">Show full reply</button>
           </div>
           <div class="tuki-sr" role="status" aria-atomic="true">{{ announcement }}</div>
@@ -372,7 +420,7 @@ onUnmounted(() => document.removeEventListener("visibilitychange", pageVisibilit
             </div>
             <div class="tuki-actions">
               <input ref="filePicker" type="file" name="attachments" accept=".pdf,.txt,.csv" multiple hidden @change="pickFiles" />
-              <button ref="attachButton" type="button" class="tuki-attach" aria-label="Attach file" title="Attach PDF, TXT, or CSV"
+              <button v-if="workerAvailable !== false" ref="attachButton" type="button" class="tuki-attach" aria-label="Attach file" title="Attach PDF, TXT, or CSV"
                 :disabled="!canAttach" @click="filePicker?.click()">＋</button>
               <button ref="usageButton" type="button" :aria-expanded="usageOpen" @click="usageOpen = !usageOpen">Usage</button>
               <button v-if="waiting || revealing" type="button" class="tuki-send" aria-label="Stop response" @click="reply.stop">■</button>

@@ -15,6 +15,9 @@ class OperationAnswer
     public function answer(string $owner, array $snapshot, string $question, ?string $selection): ?array
     {
         $preview = false;
+        if (preg_match('/^(?:please )?(?:take|pull) (?:this|that) (?:one|class|lecture|card) off (?:mon|tues|wednes|thurs|fri|satur|sun)day[.!?]*$/iuD', trim($question))) {
+            return $this->reply('Would you like to leave the class unplaced or move it to another day?', 'clarify');
+        }
         if (preg_match('/^\s*(Preview plan|Plan):\s*(.+)$/isu', $question, $match)) {
             $preview = strcasecmp($match[1], 'Preview plan') === 0;
             try {
@@ -61,7 +64,8 @@ class OperationAnswer
                 return $this->reply('Select the assessment you want to edit.', 'clarify');
             }
             $command = ['operations' => [['name' => 'edit_assessment', 'input' => ['id' => $selection, 'minutes' => (int) $match[2]]]]];
-        } elseif ($operation = $this->sectionOperation($question) ?? $this->subjectOperation($snapshot, $question)) {
+        } elseif ($operation = app(InstructorChange::class)->resolve($snapshot, $question, $selection, $preview)
+            ?? $this->cardFields($question, $snapshot, $selection) ?? $this->sectionOperation($question) ?? $this->subjectOperation($snapshot, $question)) {
             if (is_string($operation)) {
                 return $this->reply($operation, 'clarify');
             }
@@ -93,9 +97,48 @@ class OperationAnswer
 
         $count = count($result['operations']);
         $description = $count === 1 ? 'One scheduling change passed validation.' : "$count scheduling changes passed validation.";
+        $operation = $command['operations'][0];
+        if ($count === 1 && $operation['name'] === 'edit_class' && isset($operation['input']['facultyId'])) {
+            $cardId = $operation['input']['id'];
+            $before = collect($snapshot['cards'])->firstWhere('id', $cardId);
+            $after = collect($result['state']['cards'])->firstWhere('id', $cardId);
+            $description = $after['label'].' · '.$after['section'].' — '.($before['instructor'] ?: 'Unassigned').' → '.$after['instructor'].'.';
+            if ($preview) {
+                $description .= ' This reassignment passes the current schedule checks.';
+            }
+        }
         $interpretation = ['explicitStage' => ! $preview, 'operationCommand' => $result['command']];
 
         return $this->reply($description, 'simulated', $interpretation);
+    }
+
+    private function cardFields(string $question, array $snapshot, ?string $selection): array|string|null
+    {
+        $text = trim(preg_replace('/^(?:(?:could|can|would) you (?:please )?|please )/iu', '', trim($question)), " \t\r\n.!?");
+        $split = preg_match('/^(?:split|divide|break up|hatiin)(?: (?:this|the|ang|itong|selected|lecture|class|card|klase)){1,4} (?:into|sa) (two|three|2|3) (\d+)[ -](?:minute|min)(?: meetings?| parts?| sessions?)?$/iuD', $text, $parts);
+        $venue = preg_match('/^(?:make|use) (.+?) (?:the |as the )?(?:venue|default room) for this (?:card|lecture|class)$/iuD', $text, $room);
+        if (! $split && ! $venue) {
+            return null;
+        }
+        $card = $this->selected($snapshot, $selection, 'class');
+        if (! $card || (! empty($card['lab']) && preg_match('/\blecture\b/iu', $text))) {
+            return 'Select the class card you want to edit.';
+        }
+        if ($split) {
+            $minutes = array_fill(0, in_array(strtolower($parts[1]), ['two', '2'], true) ? 2 : 3, (int) $parts[2]);
+            if (array_sum($minutes) !== array_sum($card['parts'])) {
+                return 'The meeting lengths must add up to the current class duration.';
+            }
+            $fields = ['parts' => $minutes];
+        } else {
+            $rooms = array_filter(app(ClassCatalog::class)->rooms(), fn ($name) => ClassCatalog::key($name) === ClassCatalog::key($room[1]));
+            if (count($rooms) !== 1) {
+                return 'Give the name of a mapped room for this card.';
+            }
+            $fields = ['venue' => reset($rooms)];
+        }
+
+        return ['name' => 'edit_class', 'input' => ['id' => $selection] + $fields];
     }
 
     private function selected(array $snapshot, ?string $selection, string $kind): ?array

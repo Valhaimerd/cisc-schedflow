@@ -9,7 +9,6 @@ class LanguageAnswer
     public function __construct(
         private SchedulingUtterance $parser,
         private LanguageSimulation $simulation,
-        private PilotProvider $pilot,
         private LanguageFollowUp $followUp,
         private LanguageCalendar $calendar,
         private PendingReviewState $pending,
@@ -25,19 +24,17 @@ class LanguageAnswer
         if ($this->pending->exists($owner) && ! in_array($intent['operation'], ['language', 'feasibility'], true)) {
             $intent['intent'] = 'pending_decision';
 
-            return $this->response($snapshot, $intent, $this->unresolved('review-pending', 'blocked'), $selection, null);
+            return $this->response($snapshot, $intent, $this->unresolved('review-pending', 'blocked'), $selection);
         }
         $intent = $this->followUp->resolve($intent, $snapshot, $selection, $memory);
         $intent = $this->calendar->resolve($snapshot, $intent, $memory['sentAt']);
-        $classification = $this->pilot->classify($owner, $snapshot['termId'], $question);
         $result = match (true) {
-            $classification !== null && $classification['intent'] !== $intent['intent'] => $this->unresolved('confirm_intent'),
             $intent['intent'] === 'language' => $this->unresolved('language', 'acknowledged'),
             $intent['intent'] === 'cancel' => $this->unresolved('cancelled', 'acknowledged'),
             default => $this->simulation->evaluate($snapshot, $intent, $selection),
         };
 
-        return $this->response($snapshot, $intent, $result, $selection, $classification);
+        return $this->response($snapshot, $intent, $result, $selection);
     }
 
     private function unresolved(string $reason, string $status = 'clarify'): array
@@ -45,7 +42,7 @@ class LanguageAnswer
         return ['status' => $status, 'reason' => $reason, 'options' => [], 'arguments' => []];
     }
 
-    private function response(array $snapshot, array $intent, array $result, ?string $selection, ?array $classification): array
+    private function response(array $snapshot, array $intent, array $result, ?string $selection): array
     {
         $language = $intent['language'];
         $index = ['en' => 0, 'fil' => 1, 'mix' => 2][$language];
@@ -65,7 +62,6 @@ class LanguageAnswer
             'conflict' => ['A booking conflicts with that slot.', 'May kasabay na booking sa oras na iyon.', 'May booking conflict sa slot na iyon.'],
             'published_scope' => ['Open the private draft to check the complete booking details.', 'Buksan ang pribadong draft para masuri ang booking.', 'Buksan ang private draft para ma-check ang booking.'],
             'missing_booking' => ['No matching booking was found in this view.', 'Walang nakitang katugmang booking dito.', 'Walang matching booking sa view na ito.'],
-            'confirm_intent' => ['Check availability or preview a move?', 'Suriin ang oras o ipakita ang paglipat?', 'I-check ang slot o i-preview ang move?'],
             'stale-options' => ['Please name the booking again so I can check the current list.', 'Banggitin muli ang booking para masuri ko ang kasalukuyang listahan.', 'Pakibigay ulit ang booking para ma-check ang current list.'],
             'review-pending' => ['Choose Approve or Decline for the pending proposal first. I can still answer questions.', 'Piliin muna ang Approve o Decline para sa nakabinbing mungkahi. Maaari pa rin akong sumagot sa mga tanong.', 'Piliin muna ang Approve o Decline sa pending proposal. Puwede ka pa ring magtanong.'],
             'cancelled' => ['Preview dismissed.', 'Isinara na ang mungkahi.', 'Dismissed na ang preview.'],
@@ -107,11 +103,11 @@ class LanguageAnswer
         $ids = $args['bookingIds'] ?? array_filter([$args['bookingId'] ?? null]);
         $prefix = implode('/', [$snapshot['termId'], $snapshot['view'], $snapshot['revision']]);
 
-        return ['content' => implode("\n", $lines), 'metadata' => ['source' => $classification ? 'gemini' : 'local',
+        return ['content' => implode("\n", $lines), 'metadata' => ['source' => 'local',
             'revision' => $snapshot['revision'], 'view' => $snapshot['view'], 'selection' => $args['cardId'] ?? null,
             'inputSelection' => $selection, 'languagePreference' => $intent['preference'], 'interpretation' => $resolved,
             'proposal' => $snapshot['proposal'] ?? null,
             'citations' => array_values(array_map(fn ($id) => "$prefix/$id", $ids)),
-            'usage' => $classification['usage'] ?? ['inputTokens' => 0, 'outputTokens' => 0, 'contextEstimate' => null, 'remainingQuota' => null]]];
+            'usage' => ['inputTokens' => 0, 'outputTokens' => 0, 'contextEstimate' => null, 'remainingQuota' => null]]];
     }
 }

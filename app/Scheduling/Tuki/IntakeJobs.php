@@ -13,6 +13,8 @@ class IntakeJobs
 {
     public const TABLE = 'scheduling.tuki_intake_jobs';
 
+    public const WORKER_UNAVAILABLE = 'File review and whole-semester planning require a connected scheduling worker. You can still ask about cards, check a slot, or plan a section.';
+
     private const MAX_ATTEMPTS = 3;
 
     private const STALE = 'This file review is out of date. Send the files again from the current schedule.';
@@ -80,6 +82,7 @@ class IntakeJobs
 
     public function retry(string $owner, string $term, string $chat, string $id): array
     {
+        abort_unless(config('tuki.worker_available'), 503, self::WORKER_UNAVAILABLE);
         return DB::transaction(function () use ($owner, $term, $chat, $id) {
             $query = $this->scope($owner, $term, $chat, $id);
             $job = (clone $query)->lockForUpdate()->first() ?? abort(404);

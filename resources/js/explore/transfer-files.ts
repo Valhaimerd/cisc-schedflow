@@ -9,7 +9,7 @@ export type TransferMode = TimetableMode | "all";
 export type TransferSource = "published" | "draft" | "pending";
 export type TransferSelection = { scope: ResourceScope; key: string; week: string };
 export type IntakeTransfer = {
-  chatId: string; jobId: string; attachmentId: string; name: string;
+  chatId: string; jobId: string; attachmentId: string; requestId?: string; name: string;
   kind: "csv" | "txt" | "pdf"; dataset?: Dataset; columns?: string[];
 };
 export type TransferOption = { key: string; label: string };

@@ -11,7 +11,7 @@ defineProps<{ speaking?: boolean; animate?: boolean }>();
 </template>
 
 <style scoped>
-.tuki-face { width: 30px; height: 25px; color: inherit; flex: none; }
+.tuki-face { width: var(--tuki-face-width, 30px); height: auto; aspect-ratio: 453 / 350; color: inherit; flex: none; }
 @media (prefers-reduced-motion: no-preference) {
   .tuki-float { animation: tuki-float 3.2s ease-in-out infinite; }
 }

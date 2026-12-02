@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Scheduling;
 
-use App\Scheduling\Tuki\PilotAgent;
+use App\Scheduling\Tuki\GuideAgent;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -57,7 +57,7 @@ abstract class TukiLanguageTestCase extends TukiTestCase
         }
         DB::table('scheduling.drafts')->insert(['term_id' => self::TERM, 'state' => json_encode(compact('cards', 'entries'), JSON_THROW_ON_ERROR)]);
         $this->withSession(['schedule_registrar' => ['id' => self::OWNER, 'email' => config('scheduling.registrar_email'), 'expires' => now()->addDays(2)->timestamp]]);
-        PilotAgent::fake()->preventStrayPrompts();
+        GuideAgent::fake()->preventStrayPrompts();
     }
 
     protected function newChat(): string

@@ -94,6 +94,25 @@ class TukiLanguageContinuityTest extends TukiLanguageTestCase
         $this->assertSame($before, $this->scheduleDigest());
     }
 
+    public function test_a_greeting_preserves_negation_and_a_casual_reply_does_not_reuse_options(): void
+    {
+        $chat = $this->newChat();
+        $before = $this->scheduleDigest();
+        $list = $this->requestLectureOptions($chat);
+        $this->languageSend($chat, 'Hello!', null);
+        $reply = $this->languageSend($chat, 'Use the second one.', null, replyTo: $list['requestId']);
+        $this->assertSame('stale-options', $reply['metadata']['interpretation']['reason']);
+        $this->assertFalse($reply['metadata']['interpretation']['explicitStage']);
+
+        $question = "Hi, don't move this lecture. Check whether Tuesday at 9:30 AM works.";
+        $reply = $this->languageSend($chat, $question);
+        $this->assertSame('slot_checked', $reply['metadata']['interpretation']['reason']);
+        $this->assertTrue($reply['metadata']['interpretation']['prohibitMove']);
+        $this->assertFalse($reply['metadata']['interpretation']['explicitStage']);
+        $this->assertDatabaseHas('scheduling.tuki_messages', ['request_id' => $reply['requestId'], 'role' => 'user', 'content' => $question]);
+        $this->assertSame($before, $this->scheduleDigest());
+    }
+
     public static function invalidReferences(): array
     {
         return [['revision'], ['another chat'], ['changed selection'], ['superseded'], ['cancelled'], ['another view'], ['missing anchor']];

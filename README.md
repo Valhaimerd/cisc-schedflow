@@ -2,7 +2,7 @@
 
 CISC SchedFlow serves a public, interactive map of the two-floor CISC building at Central Mindanao University. The [system plan](docs/PRODUCT.md) explains how the workspace supports weekly class schedules and dated assessments.
 
-- **Live URL** · Pending verified production deployment
+- **Live URL** · [SchedFlow workspace](https://cisc-schedflow.vercel.app/explore)
 - **Website routes** · [Architecture](docs/ARCHITECTURE.md#website-routes)
 - **Team** · SchedFlow, BSIT 4C
 - **Adviser/Instructor** · MR. BUNTOD, RINANTE
@@ -98,7 +98,7 @@ Set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, the H
 
 For the Vercel container setup, use the [three-role deployment guide](docs/stage3/VERCEL.md).
 
-Production hosting, deployment verification, and the live URL remain pending.
+The live Vercel container serves the workspace. Use the [production deployment guide](docs/stage3/VERCEL.md) for its database, runtime settings, and role checks. The local Docker app and worker also support private file intake and whole-semester planning.
 
 ## Documentation and D1–D4 PDFs
 

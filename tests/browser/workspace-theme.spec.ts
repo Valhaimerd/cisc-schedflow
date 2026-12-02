@@ -5,7 +5,7 @@ test("theme preference follows the device and persists after a manual switch", a
   await page.goto("/explore");
   const light = page.getByRole("button", { name: "Switch to light mode" });
   const dark = page.getByRole("button", { name: "Switch to dark mode" });
-  const gecko = page.getByRole("button", { name: "Open Tuki chat" });
+  const gecko = page.getByRole("button", { name: "Tuki launcher" });
   const root = page.locator("html");
   await expect(light).toBeVisible();
   await expect(light.locator("svg")).toHaveAttribute("data-icon", "sun");

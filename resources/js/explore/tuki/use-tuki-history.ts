@@ -5,11 +5,13 @@ import type { PlanningResult } from "./tuki-planning";
 
 export type ChatSummary = { id: string; title: string; updated_at?: string };
 export type Usage = { inputTokens: number | null; outputTokens: number | null; contextEstimate: number | null; remainingQuota: number | null };
-export type IntakeJobReference = { id: string; kind?: "intake" | "semester"; status: "queued" | "running" | "ready" | "failed" | "stale" };
+export type FilePurpose = "review" | "summary" | "cards" | "build-and-place";
+export type IntakeJobReference = { id: string; kind?: "intake" | "semester"; status: "queued" | "running" | "ready" | "failed" | "stale";
+  requestId?: string; attachmentId?: string; purpose?: FilePurpose };
 export type Message = { ordinal: number; requestId: string; role: "user" | "assistant"; content: string; attachments?: TukiAttachment[];
   metadata: { usage?: Usage; citations?: string[]; source?: string; view?: "draft" | "published"; selection?: string | null; replyTo?: string | null;
     editorRevision?: number; proposal?: { id: string; version: number; after?: unknown }; attachments?: TukiAttachment[];
-    intakeJob?: IntakeJobReference; planning?: PlanningResult } };
+    revision?: number | null; cardChoices?: { id: string; label: string }[]; attachFile?: boolean; intakeJob?: IntakeJobReference; planning?: PlanningResult } };
 type Detail = { chat: ChatSummary; messages: Message[]; hasEarlier: boolean; attachments?: TukiAttachment[] };
 
 export function useTukiHistory(props: { termId: string; csrf: string }, expired: () => void) {
@@ -89,18 +91,19 @@ export function useTukiHistory(props: { termId: string; csrf: string }, expired:
     });
   }
 
-  async function initial() {
-    if (current.value) {
-      if (chats.value.some(row => row.id === current.value?.id)) await select(current.value);
-      return;
-    }
+  async function loadInitial() {
     await list();
     if (error.value || operation?.signal.aborted) return;
     if (chats.value[0]) await select(chats.value[0]);
     else await fresh();
   }
+  let initialLoad: Promise<void> | undefined;
+  function initial() {
+    if (current.value) return;
+    return initialLoad ??= loadInitial().finally(() => { initialLoad = undefined; });
+  }
   function cancel() { operation?.abort(); busy.value = false; }
   onUnmounted(cancel);
   return { chats, current, messages, earlier, more, busy, error, drafts, staged, changeAttachments,
-    path, list, fresh, select, older, initial, cancel, fail };
+    path, list, fresh, select, older, initial, fail };
 }

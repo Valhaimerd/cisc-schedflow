@@ -31,6 +31,16 @@ class TukiSemesterJobTest extends TukiTestCase
         return $this->base().'/chats/'.$this->chat.'/intake-jobs/'.$id;
     }
 
+    public function test_a_greeting_before_a_semester_command_still_queues_one_job(): void
+    {
+        $url = $this->base().'/chats/'.$this->chat.'/messages';
+        $input = ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'editorRevision' => 8, 'text' => 'Hi, plan this semester'];
+        $reply = $this->postJson($url, $input)->assertOk()->assertJsonPath('reply.metadata.intakeJob.kind', 'semester')->json('reply');
+        $this->assertSame($reply, $this->postJson($url, $input)->assertOk()->json('reply'));
+        $this->assertDatabaseCount(IntakeJobs::TABLE, 1);
+        $this->assertDatabaseHas('scheduling.tuki_messages', ['request_id' => $input['requestId'], 'role' => 'user', 'content' => $input['text']]);
+    }
+
     public function test_idempotent_admission_and_scope_preserve_the_captured_context(): void
     {
         $request = (string) Str::uuid();

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Scheduling;
 
-use App\Scheduling\Tuki\PilotAgent;
+use App\Scheduling\Tuki\GuideAgent;
 use Illuminate\Support\Facades\DB;
 
 class TukiLanguageWorkflowTest extends TukiLanguageTestCase
@@ -19,8 +19,8 @@ class TukiLanguageWorkflowTest extends TukiLanguageTestCase
 
     public function test_multilingual_questions_commands_and_uncertainties_through_chat(): void
     {
-        config(['tuki.pilot_term' => self::TERM, 'tuki.gemini_model' => 'synthetic', 'ai.providers.gemini.key' => 'test-only']);
-        PilotAgent::fake(['feasibility', 'feasibility', 'feasibility', 'move', 'move', 'move'])->preventStrayPrompts();
+        config(['tuki.gemini_model' => 'synthetic', 'ai.providers.gemini.key' => 'test-only']);
+        GuideAgent::fake()->preventStrayPrompts();
         $before = $this->scheduleDigest();
         foreach ($this->scenarioData('development') as $case) {
             if ($case['acceptance'] === '007-D') {
@@ -41,7 +41,7 @@ class TukiLanguageWorkflowTest extends TukiLanguageTestCase
                 $this->assertSame($text, DB::table('scheduling.tuki_messages')->where('request_id', $reply['requestId'])->where('role', 'user')->value('content'));
             }
         }
-        PilotAgent::assertPromptedTimes(6);
+        GuideAgent::assertNeverPrompted();
         $this->assertSame($before, $this->scheduleDigest());
     }
 
@@ -59,13 +59,9 @@ class TukiLanguageWorkflowTest extends TukiLanguageTestCase
         $this->assertSame($before, $this->scheduleDigest());
     }
 
-    public function test_provider_disagreement_requires_clarification_and_preferences_are_chat_scoped(): void
+    public function test_language_preferences_are_chat_scoped(): void
     {
-        config(['tuki.pilot_term' => self::TERM, 'tuki.gemini_model' => 'synthetic', 'ai.providers.gemini.key' => 'test-only']);
-        PilotAgent::fake(['move'])->preventStrayPrompts();
         $chat = $this->newChat();
-        $reply = $this->languageSend($chat, 'Would Tuesday at 9:30 AM work for this lecture?');
-        $this->assertSame('confirm_intent', $reply['metadata']['interpretation']['reason']);
         $this->languageSend($chat, 'English please');
         $reply = $this->languageSend($chat, 'Huwag ilipat sa Martes, tingnan lang.');
         $this->assertSame('en', $reply['metadata']['interpretation']['language']);

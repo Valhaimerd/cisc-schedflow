@@ -2,15 +2,17 @@
 import { computed, nextTick, onUnmounted, shallowRef, useTemplateRef, watch } from "vue";
 import { scheduleRequest, WorkspaceError } from "../schedule-workspace-api";
 import type { Dataset, IntakeTransfer } from "../transfer-files";
-import type { IntakeJobReference } from "./use-tuki-history";
+import type { FilePurpose, IntakeJobReference } from "./use-tuki-history";
 import TukiPlanOptions from "./TukiPlanOptions.vue";
 import type { PlanningResult } from "./tuki-planning";
 
-type FileFinding = { attachment: { id: string; name: string }; findings: { rowCount?: number; message?: string | null;
-  kind?: IntakeTransfer["kind"]; dataset?: Dataset | null; table?: { columns: string[] } } };
+type FindingTable = { columns: string[]; rows?: Record<string, string>[] };
+type FileFinding = { attachment: { id: string; name: string }; purpose?: FilePurpose; findings: { rowCount?: number; message?: string | null;
+  cardDetails?: { subject_code: string; section: string; instructor: string }[]; lines?: { raw: string }[];
+  kind?: IntakeTransfer["kind"]; dataset?: Dataset | null; table?: FindingTable; tables?: Record<string, FindingTable> } };
 type IntakeJob = IntakeJobReference & { progress?: { completed: number; total: number }; retryable?: boolean; message?: string; awaitingDecision?: boolean;
   result?: { files: FileFinding[] } | PlanningResult };
-const props = defineProps<{ path: string; reference: IntakeJobReference; csrf: string; active: boolean; reviewAvailable: boolean; pending: boolean;
+const props = defineProps<{ path: string; reference: IntakeJobReference; csrf: string; active: boolean; version: string; reviewAvailable: boolean; pending: boolean;
   planSelectable?: boolean; staging?: boolean }>();
 const emit = defineEmits<{ expired: []; review: [source: Omit<IntakeTransfer, "chatId">]; select: [optionId: string, trigger: MouseEvent] }>();
 const statusRegion = useTemplateRef<HTMLParagraphElement>("statusRegion");
@@ -20,9 +22,24 @@ const issueCanRefresh = shallowRef(true);
 const working = shallowRef<"retry" | "refresh">();
 let timer: ReturnType<typeof setTimeout> | undefined;
 let request: AbortController | undefined;
+let loadedVersion: string | undefined;
 const semester = computed(() => props.reference.kind === "semester");
+const inProgress = computed(() => job.value.status === "queued" || job.value.status === "running");
 const plan = computed(() => job.value.result && "options" in job.value.result ? job.value.result : null);
-const files = computed(() => job.value.result && "files" in job.value.result ? job.value.result.files : []);
+const files = computed(() => job.value.result && "files" in job.value.result ? job.value.result.files
+  .filter(file => !props.reference.attachmentId || file.attachment.id === props.reference.attachmentId) : []);
+const purpose = (file: FileFinding) => props.reference.purpose ?? file.purpose ?? "review";
+function canReview(file: FileFinding) {
+  return props.reviewAvailable && !props.pending && file.findings.kind && purpose(file) !== "summary" &&
+    (file.findings.rowCount || (purpose(file) === "cards" && file.findings.cardDetails?.length));
+}
+function summary(file: FileFinding) {
+  const findings = file.findings;
+  const rows = (findings.table?.rows ?? Object.values(findings.tables ?? {}).flatMap(table => table.rows ?? [])).slice(0, 8);
+  if (rows.length) return rows.map(row => [row.subject_code, row.section, ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][Number(row.weekday) - 1],
+    row.start_time, row.duration_minutes && `${row.duration_minutes} min`, row.room_id].filter(Boolean).join(" · ") || Object.values(row).join(" · "));
+  return findings.lines?.slice(0, 8).map(line => line.raw) ?? [];
+}
 
 const label = computed(() => {
   if (semester.value) {
@@ -44,9 +61,10 @@ const label = computed(() => {
     default: return "File processing status is unavailable.";
   }
 });
-function reviewFile({ attachment, findings }: FileFinding) {
-  if (props.pending || !props.reviewAvailable || !findings.kind || !findings.rowCount) return;
-  emit("review", { jobId: job.value.id, attachmentId: attachment.id, name: attachment.name, kind: findings.kind,
+function reviewFile(file: FileFinding) {
+  const { attachment, findings } = file;
+  if (!canReview(file) || !findings.kind) return;
+  emit("review", { jobId: job.value.id, attachmentId: attachment.id, requestId: props.reference.requestId, name: attachment.name, kind: findings.kind,
     dataset: findings.dataset ?? undefined, columns: findings.table?.columns });
 }
 
@@ -57,6 +75,7 @@ function stop() {
 }
 async function load(action?: "retry" | "refresh") {
   stop();
+  const version = props.version;
   const active = new AbortController();
   request = active;
   working.value = action;
@@ -85,16 +104,21 @@ async function load(action?: "retry" | "refresh") {
       : reason instanceof WorkspaceError ? reason.message : "Could not retrieve progress.";
   } finally {
     if (!active.signal.aborted) {
+      loadedVersion = version;
       working.value = undefined;
-      if (props.active && !issue.value && (job.value.status === "queued" || job.value.status === "running")) {
+      if (props.active && !issue.value && inProgress.value) {
         timer = setTimeout(() => void load(), 1250);
       }
     }
   }
 }
-watch(() => [props.active, props.reference.id, semester.value && props.pending], () => {
-  if (props.active) void load();
-  else stop();
+watch([() => props.active, () => props.version], ([active, version]) => {
+  if (active) {
+    if (loadedVersion !== version || (!issue.value && inProgress.value)) void load();
+  } else {
+    if (working.value) loadedVersion = undefined;
+    stop();
+  }
 }, { immediate: true });
 onUnmounted(stop);
 </script>
@@ -118,7 +142,10 @@ onUnmounted(stop);
         <strong>{{ file.attachment.name }}</strong>
         <p v-if="file.findings.rowCount">{{ file.findings.rowCount }} {{ file.findings.rowCount === 1 ? 'row' : 'rows' }} found</p>
         <p v-if="file.findings.message">{{ file.findings.message }}</p>
-        <button v-if="reviewAvailable && !pending && file.findings.kind && file.findings.rowCount" type="button"
+        <ul v-if="purpose(file) === 'summary'" aria-label="Source summary">
+          <li v-for="(line, index) in summary(file)" :key="index">{{ line }}</li>
+        </ul>
+        <button v-if="canReview(file)" type="button"
           :aria-label="'Review rows from ' + file.attachment.name" @click="reviewFile(file)">Review rows</button>
       </li>
     </ul>

@@ -1,7 +1,8 @@
 import { onUnmounted, shallowReactive, shallowRef } from "vue";
 import { termOrder, type PreviewTerm } from "./academic-terms";
 import {
-  scheduleRequest, WorkspaceError, type EditorTerm, type PublishedSchedule, type ScheduleVersions, type WorkspaceRead,
+  sameEditorVersion, scheduleRequest, WorkspaceError, type EditorTerm, type EditorVersion, type PublishedSchedule,
+  type ScheduleVersions, type WorkspaceRead,
 } from "./schedule-workspace-api";
 
 function scheduleReads<T>(path: (id: string) => string, onError: (error: unknown, id: string) => boolean,
@@ -89,6 +90,7 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
     return true;
   }, (data, id, current) => data.term.id === id && !olderEditor(data, current));
   const releases = shallowReactive(new Map<string, string | null>());
+  const editorVersions = shallowReactive(new Map<string, EditorVersion>());
   const sessionGeneration = shallowRef(0);
   const checkedAt = new Map<string, number>();
   let versionRequest: { id: string; controller: AbortController; result: Promise<ScheduleVersions | undefined> } | undefined;
@@ -105,6 +107,13 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
     editor.clear();
     published.clear();
     releases.clear();
+    editorVersions.clear();
+  }
+
+  function rememberEditorVersion(id: string, version: EditorVersion) {
+    const known = editorVersions.get(id);
+    if (known && (sameEditorVersion(version, known) || olderEditor(version, known))) return;
+    editorVersions.set(id, { revision: version.revision, proposal: version.proposal });
   }
 
   function acceptEditor(draft: EditorTerm) {
@@ -112,6 +121,7 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
     if (olderEditor(draft, current)) return;
     cancelVersionCheck();
     editor.accept(draft.term.id, draft);
+    rememberEditorVersion(draft.term.id, draft);
   }
 
   function invalidatePublished(id: string, releaseId: string | null) {
@@ -130,7 +140,10 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
 
   async function ensureEditor(id: string, force = false) {
     const snapshot = await editor.ensure(id, force);
-    if (snapshot && editor.state(id).data === snapshot && !checkedAt.has(id)) checkedAt.set(id, Date.now());
+    if (snapshot && editor.state(id).data === snapshot) {
+      if (!checkedAt.has(id)) checkedAt.set(id, Date.now());
+      rememberEditorVersion(id, snapshot);
+    }
     return snapshot;
   }
 
@@ -151,6 +164,7 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
       .then((versions) => {
         if (controller.signal.aborted || versions.termId !== id) return;
         checkedAt.set(id, Date.now());
+        if (versions.editor) rememberEditorVersion(id, versions.editor);
         if (versions.publicAvailable) invalidatePublished(id, versions.releaseId);
         else published.drop(id);
         return versions;
@@ -170,11 +184,11 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
 
   return {
     published, editor, ensurePublished, ensureEditor, acceptEditor, invalidatePublished, invalidateLaterEditors,
-    resetPrivate, revalidate, cancelVersionCheck, sessionGeneration, releases,
+    resetPrivate, revalidate, cancelVersionCheck, sessionGeneration, releases, editorVersions,
   };
 }
 
-function olderEditor(incoming: EditorTerm, current?: EditorTerm) {
+function olderEditor(incoming: EditorVersion, current?: EditorVersion) {
   if (!current) return false;
   return incoming.revision < current.revision || (!!current.proposal && incoming.proposal?.id === current.proposal.id
     && incoming.proposal.version < current.proposal.version);

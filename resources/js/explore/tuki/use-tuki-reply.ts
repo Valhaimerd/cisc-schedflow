@@ -9,7 +9,7 @@ type Turn = { requestId: string; text: string; view: "draft" | "published"; sele
 type Options = {
   props: { view: Turn["view"]; selection: { id: string } | null; csrf: string };
   path: string; current: Ref<ChatSummary | undefined>; messages: Ref<Message[]>; draft: Ref<string>; attachments: Ref<TukiAttachment[]>;
-  reduced: () => boolean; onError: (e: unknown) => void; scroll: () => void; visible: () => boolean;
+  reduced: () => boolean; onError: (e: unknown) => void; scroll: (force?: boolean) => void; visible: () => boolean;
   prepareWrite?: () => Promise<number | null>; onComplete?: (reply: Message, chat: string, attached: string[]) => void;
 };
 
@@ -25,11 +25,14 @@ export function useTukiReply(o: Options) {
   const retries = new Map<string, Turn>();
   const lastUsage = computed(() => o.messages.value.findLast(m => m.metadata.usage)?.metadata.usage);
   let controller: AbortController | undefined;
+  let restoreDraft: (() => void) | undefined;
   let frame = 0;
   let received = "";
   let skip = false;
   let lastFrame = 0;
   let since = 0;
+  const wordInterval = 40;
+  const revealBudget = 1400;
   function settle() {
     cancelAnimationFrame(frame);
     frame = 0;
@@ -44,6 +47,8 @@ export function useTukiReply(o: Options) {
   }
   function quiet() {
     controller?.abort();
+    restoreDraft?.();
+    restoreDraft = undefined;
     waiting.value = false;
     sending.value = undefined;
     showFull();
@@ -66,8 +71,8 @@ export function useTukiReply(o: Options) {
     const rest = received.slice(visualText.value.length);
     // Reveal whole words. Scale each frame to the backlog so a long answer finishes promptly.
     const groups = rest.match(/\s*\S+\s*|\s+/gu) ?? [];
-    if (time - lastFrame >= 26 || !visualText.value) {
-      const step = Math.max(1, Math.ceil(groups.length / Math.max(1, (940 - (time - since)) / 28)));
+    if (time - lastFrame >= wordInterval || !visualText.value) {
+      const step = Math.max(1, Math.ceil(groups.length / Math.max(1, (revealBudget - (time - since)) / wordInterval)));
       visualText.value += groups.slice(0, step).join("");
       lastFrame = time;
       o.scroll();
@@ -87,7 +92,8 @@ export function useTukiReply(o: Options) {
   }
   async function send() {
     const chat = o.current.value;
-    const text = o.draft.value.trim();
+    const input = o.draft.value;
+    const text = input.trim();
     const attachments = o.attachments.value;
     if (!chat || (!text && !attachments.length) || waiting.value) return;
     quiet();
@@ -100,11 +106,15 @@ export function useTukiReply(o: Options) {
     const retryIds = new Set(retry?.attachments?.map(file => file.id));
     const reuse = retry?.text === text && retry.view === view && retry.selection === selection
       && retryIds.size === attachments.length && attachments.every(file => retryIds.has(file.id));
+    const turn: Turn = reuse ? retry : { requestId: crypto.randomUUID(), text, view, selection, replyTo, attachments };
     const active = new AbortController();
     controller = active;
+    restoreDraft = () => { if (o.current.value?.id === chat.id && !o.draft.value) o.draft.value = input; };
+    o.draft.value = "";
     waiting.value = true;
+    sending.value = turn;
     announcement.value = "Waiting for Tuki.";
-    o.scroll();
+    o.scroll(true);
     try {
       const revision = attachments.length ? undefined : await o.prepareWrite?.();
       if (active.signal.aborted || o.current.value?.id !== chat.id || o.props.view !== view) return;
@@ -112,9 +122,8 @@ export function useTukiReply(o: Options) {
         o.onError(new Error("Save the open schedule edits before sending this request."));
         return;
       }
-      const turn: Turn = reuse ? retry : { requestId: crypto.randomUUID(), text, view, selection, replyTo, editorRevision: revision, attachments };
+      if (!reuse) turn.editorRevision = revision;
       retries.set(chat.id, turn);
-      sending.value = turn;
       const { attachments: attached, ...message } = turn;
       const attachmentIds = attached?.map(file => file.id) ?? [];
       const response = await scheduleResponse(o.path + "/" + chat.id + "/messages", {
@@ -131,7 +140,7 @@ export function useTukiReply(o: Options) {
         attachments: reply.metadata.attachments ?? attached,
         metadata: { view: turn.view, selection: turn.selection, replyTo: turn.replyTo, editorRevision: turn.editorRevision } };
       o.messages.value = [...o.messages.value.filter(m => m.requestId !== turn.requestId), user, reply].sort((a,b) => a.ordinal - b.ordinal);
-      if (o.draft.value.trim() === turn.text) o.draft.value = "";
+      restoreDraft = undefined;
       retries.delete(chat.id);
       announcement.value = "Tuki. " + reply.content;
       revealedId.value = turn.requestId;
@@ -151,6 +160,8 @@ export function useTukiReply(o: Options) {
       }
     } finally {
       if (controller === active) {
+        restoreDraft?.();
+        restoreDraft = undefined;
         waiting.value = false;
         sending.value = undefined;
       }

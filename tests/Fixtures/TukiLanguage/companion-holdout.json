@@ -1,0 +1,47 @@
+[
+  [
+    "en",
+    "Could you put Bea Demo in charge of this lecture?",
+    "edit"
+  ],
+  [
+    "fil",
+    "Ipahawak mo kay Bea Demo ang napiling klase.",
+    "edit"
+  ],
+  [
+    "mix",
+    "Si Bea na ang magtuturo dito, same room and time.",
+    "edit"
+  ],
+  [
+    "en",
+    "Actually, Bea is taking over the lecture. Same room and time.",
+    "edit"
+  ],
+  [
+    "en",
+    "Would Bea work here?",
+    "read"
+  ],
+  [
+    "fil",
+    "Huwag palitan ang guro. Si Bea ba ang nagtuturo dito?",
+    "read"
+  ],
+  [
+    "mix",
+    "Check lang if Bea can teach this lecture.",
+    "read"
+  ],
+  [
+    "en",
+    "Assign Bea Demo if Ari agrees.",
+    "clarify"
+  ],
+  [
+    "mix",
+    "Si Bea na ang magtuturo dito. Ilipat din sa Monday.",
+    "clarify"
+  ]
+]

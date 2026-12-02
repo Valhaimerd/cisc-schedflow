@@ -60,7 +60,8 @@ class SchedulingUtterance
         $day = $days ? end($days) : null;
         $correct = $fieldReply || (bool) preg_match('/\b(actually|instead|correction|rather|pala|kundi|i mean)\b/u', $words);
         $move = $timeOnly || (bool) preg_match('/\b(move|mvoe|moving|reschedule|shift|relocate|transfer|put|place|schedule|ilipat|ilpat|lipat|pakilipat|pakilipta|ilipta|ilipatng|ilagay|iurong|itakda|itapat|itakbo)\b/u', $words);
-        $feasible = (bool) preg_match('/\b(fit|available|free|availability|feasible|work|check|puwede|pwede|maaari|kasya|bakante|tingnan|suriin)\b/u', $words);
+        $feasible = (bool) preg_match('/\b(fit|available|free|availability|feasible|check|puwede|pwede|maaari|kasya|bakante|tingnan|suriin)\b/u', $words)
+            || (preg_match('/\bwork\b/u', $words) && ($day !== null || ! str_starts_with($words, 'how does ')));
         $cancel = (bool) preg_match('/^\s*(?:cancel(?: it| that)?|never mind|huwag na|wag na|bawi na)\s*[.!]?$/u', $words);
         $remove = (bool) preg_match('/^(?:(?:please|paki)\s*[- ]?)?(?:remove|tanggalin|alisin)\b/u', $words);
         if (preg_match('/^(why|bakit|paano|how|what does|what is|show|list|find)\b/u', $words) && ! $feasible) {

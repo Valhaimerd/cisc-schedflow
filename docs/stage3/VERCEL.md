@@ -16,7 +16,7 @@ Import the release branch or merge it into the configured production branch. Use
 
 Add `APP_KEY`, `DB_PASSWORD`, and `SUPABASE_DB_CA_CERT` as separate rows so you can paste their full values. For the Development project, the ignored `.env.docker` in the main checkout has the pooler, Auth settings, and registrar UUID used by the local app. The local `compose.override.yaml` points to the CA certificate. Use the existing Vercel `APP_KEY` for subsequent deployments. The app's existing `ASSET_URL=/` setting serves assets on the HTTPS deployment origin. [Vercel Container Runtime](https://vercel.com/docs/functions/runtimes/container) · [Laravel on Vercel](https://vercel.com/kb/guide/laravel-php-with-docker)
 
-The three-role deployment uses the scheduling and transfer services. [Tuki attachment processing](../stage4/README.md) also requires a separately deployed worker and shared private file storage.
+Set `SCHEDFLOW_TUKI_ENABLED=true` to give authenticated registrars access to Tuki. On Vercel, set `TUKI_WORKER_AVAILABLE=false` for the web-only deployment. Card edits, slot checks, section plans and proposal review run in Laravel. PDF/TXT/CSV uploads and whole-semester planning require a worker. For a container deployment with these features, run the app and worker from the same release against the same database and private upload volume. Every worker consuming that database's file jobs must have access to those originals. [Tuki setup and file review](../stage4/README.md)
 
 ## Verify the hosted release
 

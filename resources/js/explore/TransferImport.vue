@@ -6,7 +6,7 @@ import { WorkspaceError, type EditorVersion } from "./schedule-workspace-api";
 
 type ReviewEvidence = {
   kind: IntakeTransfer["kind"]; name: string; row?: string | number; line?: number; page?: number; cell?: string;
-  cells?: Record<string, string>; raw?: string | Record<string, string>; header?: string;
+  cells?: Record<string, string>; raw?: string | Record<string, string>; header?: string; dependentGroup?: string;
   region?: { x: number; y: number; width: number; height: number }; interval?: { start: string; end: string | null };
 };
 type ReviewRow = {
@@ -72,6 +72,12 @@ const visible = computed(() => filter.value === "issues" ? flagged.value : rows.
 const page = shallowRef(0);
 const pageCount = computed(() => Math.max(1, Math.ceil(visible.value.length / 40)));
 const visibleRows = computed(() => visible.value.slice(page.value * 40, (page.value + 1) * 40));
+function toggleRow(row: ReviewRow, event: Event) {
+  const group = row.evidence?.dependentGroup;
+  const keys = group ? rows.value.filter(item => item.evidence?.dependentGroup === group).map(item => item.key) : [row.key];
+  if ((event.target as HTMLInputElement).checked) selected.value = [...new Set([...selected.value, ...keys])];
+  else selected.value = selected.value.filter(key => !keys.includes(key));
+}
 const chosen = computed(() => rows.value.filter((row) => selected.value.includes(row.key)));
 const proposalOutdated = computed(() => !!review.value && (review.value.proposal?.id !== props.proposal?.id
   || review.value.proposal?.version !== props.proposal?.version));
@@ -171,8 +177,8 @@ async function runReview() {
   const retained = new Set(selected.value.filter(key => !changedProposal || previouslyReviewed.get(key)?.status !== "update"));
   const scope = review.value && !replacement.value ? new Set(chosen.value.map(row => row.key)) : undefined;
   if (intake) {
-    const { chatId, jobId, attachmentId } = intake;
-    data.append("intake", JSON.stringify({ chatId, jobId, attachmentId }));
+    const { chatId, jobId, attachmentId, requestId } = intake;
+    data.append("intake", JSON.stringify({ chatId, jobId, attachmentId, requestId }));
   } else if (file.value) {
     data.append("file", file.value);
     if (proposal) data.append("proposal", JSON.stringify(proposal));
@@ -329,7 +335,7 @@ watch(() => props.intake, (incoming) => {
           <button v-if="flagged.length" type="button" class="transfer-link" @click="downloadIssues">Download issues</button></div>
         <p v-if="!visible.length">{{ filter === 'issues' ? 'No issues or updates in the selected sheets.' : 'No data rows in the selected sheets.' }}</p>
         <div v-for="row in visibleRows" :key="row.key" class="transfer-review-row" :data-status="row.status">
-          <label class="transfer-row-selection"><input v-model="selected" type="checkbox" :value="row.key" :disabled="row.status === 'unchanged' || !!busy" />
+          <label class="transfer-row-selection"><input :checked="selected.includes(row.key)" type="checkbox" :value="row.key" :disabled="row.status === 'unchanged' || !!busy" @change="toggleRow(row, $event)" />
             <span><small>{{ datasets[row.dataset] ?? row.dataset }} · {{ row.evidence ? evidencePlace(row.evidence) : `Row ${row.row}` }}</small><strong>{{ row.label }}</strong></span>
           </label>
           <span class="transfer-row-status">{{ rowLabel(row) }}</span>

@@ -5,8 +5,8 @@ namespace Tests\Feature\Scheduling;
 use App\Scheduling\ClassSetupWrites;
 use App\Scheduling\Tuki\BookingOperations;
 use App\Scheduling\Tuki\CardOperations;
+use App\Scheduling\Tuki\GuideAgent;
 use App\Scheduling\Tuki\IntakeJobs;
-use App\Scheduling\Tuki\PilotAgent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -47,7 +47,7 @@ class TukiPlanningChatTest extends TukiTestCase
         $draft = json_encode($baseline, JSON_THROW_ON_ERROR);
         DB::table('scheduling.drafts')->insert(['term_id' => self::TERM, 'state' => $draft]);
 
-        PilotAgent::fake()->preventStrayPrompts();
+        GuideAgent::fake()->preventStrayPrompts();
         $chat = (string) Str::uuid();
         $path = $this->base()."/chats/$chat";
         $this->actor()->postJson($this->base().'/chats', ['id' => $chat])->assertOk();
@@ -67,7 +67,7 @@ class TukiPlanningChatTest extends TukiTestCase
         $this->postJson("$path/messages", array_replace($input, ['requestId' => (string) Str::uuid(), 'text' => 'Plan BSIT 9Z']))
             ->assertOk()->assertJsonMissingPath('reply.metadata.planning');
         $this->actor('20000000-0000-4000-8000-000000000009')->getJson($path)->assertNotFound();
-        PilotAgent::assertNeverPrompted();
+        GuideAgent::assertNeverPrompted();
         $this->assertSame($draft, DB::table('scheduling.drafts')->where('term_id', self::TERM)->value('state'));
         $this->assertEquals(8, DB::table('scheduling.terms')->where('id', self::TERM)->value('revision'));
         $this->assertSame(0, DB::table('scheduling.tuki_proposals')->count());
@@ -113,7 +113,7 @@ class TukiPlanningChatTest extends TukiTestCase
         DB::table('scheduling.releases')->insert(['id' => (string) Str::uuid(), 'term_id' => self::TERM, 'working_revision' => 5,
             'entries' => json_encode([$draft['entries'][0]], JSON_THROW_ON_ERROR), 'draft_checkpoint' => '{}']);
         $release = DB::table('scheduling.releases')->first();
-        PilotAgent::fake()->preventStrayPrompts();
+        GuideAgent::fake()->preventStrayPrompts();
         $chat = (string) Str::uuid();
         $path = $this->base()."/chats/$chat";
         $this->actor()->postJson($this->base().'/chats', ['id' => $chat])->assertOk();
@@ -175,6 +175,6 @@ class TukiPlanningChatTest extends TukiTestCase
         $this->assertSame($saved, DB::table('scheduling.drafts')->value('state'));
         $this->assertEquals($release, DB::table('scheduling.releases')->first());
         $this->assertEquals(8, DB::table('scheduling.terms')->where('id', self::TERM)->value('revision'));
-        PilotAgent::assertNeverPrompted();
+        GuideAgent::assertNeverPrompted();
     }
 }

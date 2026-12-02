@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Scheduling;
 
+use App\Scheduling\Tuki\CardOperations;
 use App\Scheduling\Tuki\IntakeJobs;
 use App\Scheduling\Tuki\Proposals;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 class TukiImportTest extends TukiTestCase
 {
@@ -49,7 +51,7 @@ class TukiImportTest extends TukiTestCase
         ]])->assertOk()->assertJsonPath('revision', 9);
     }
 
-    private function intake(string $name, string $content, ?string $chatId = null): array
+    private function intake(string $name, string $content, ?string $chatId = null, string $caption = ''): array
     {
         if ($chatId === null) {
             $this->postJson($this->base().'/chats', ['id' => $chatId = (string) Str::uuid()])->assertOk();
@@ -58,7 +60,7 @@ class TukiImportTest extends TukiTestCase
         $attachmentId = $this->post($path.'/attachments', [
             'file' => UploadedFile::fake()->createWithContent($name, $content),
         ], ['Accept' => 'application/json'])->assertCreated()->json('attachment.id');
-        $jobId = $this->postJson($path.'/messages', ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'attachmentIds' => [$attachmentId]])
+        $jobId = $this->postJson($path.'/messages', ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'text' => $caption, 'attachmentIds' => [$attachmentId]])
             ->assertOk()->json('reply.metadata.intakeJob.id');
         $this->assertTrue(app(IntakeJobs::class)->workOnce());
 
@@ -127,6 +129,232 @@ class TukiImportTest extends TukiTestCase
         $this->assertDatabaseCount(Proposals::TABLE, 0);
         $this->assertEquals(9, json_decode(DB::table('scheduling.drafts')->value('state'), true)['entries'][0]['start']);
         $this->assertDatabaseCount('scheduling.releases', 0);
+    }
+
+    private function rehearsalDraft(): array
+    {
+        DB::table('scheduling.term_faculty')->where('id', 'teacher-a')->update(['name' => 'Ari Demo']);
+        DB::table('scheduling.term_faculty')->insert(['term_id' => self::TERM, 'id' => 'teacher-b', 'name' => 'Bea Demo', 'active' => true, 'cisc' => true]);
+        $draft = DB::table('scheduling.drafts')->where('term_id', self::TERM);
+        $state = json_decode($draft->value('state'), true);
+        $state['entries'] = [];
+        $state['cards'][0]['instructor'] = 'Ari Demo';
+        $draft->update(['state' => json_encode($state, JSON_THROW_ON_ERROR)]);
+
+        return $state;
+    }
+
+    public static function sampleCases(): array
+    {
+        return [['pdf', 'approve'], ['txt', 'approve'], ['txt', 'decline']];
+    }
+
+    #[DataProvider('sampleCases')]
+    public function test_sample_builds_missing_card_and_stages_both_meetings(string $format, string $decision): void
+    {
+        $original = $this->rehearsalDraft();
+        $sample = fn ($ext) => file_get_contents(base_path("output/pdf/tuki-timetable/weekly-timetable.$ext"));
+        $caption = 'Put this on the timetable and build whatever is missing.';
+        $source = $this->intake("weekly.$format", $sample($format), caption: $caption);
+        $rows = $this->review($source)->assertOk()->json();
+        $this->assertSame(['class_cards' => 1, 'class_placements' => 2], array_count_values(array_column($rows['rows'], 'dataset')));
+        $this->assertSame(['ready'], array_values(array_unique(array_column($rows['rows'], 'status'))));
+        $apply = ['reviewId' => $rows['reviewId'], 'selected' => array_column($rows['rows'], 'key')];
+        $receipt = $this->postJson(self::TRANSFER.'/apply', $apply)->assertOk()->assertJsonPath('staged', true)->json();
+        $this->postJson(self::TRANSFER.'/apply', $apply)->assertExactJson($receipt);
+        $proposal = app(Proposals::class)->pending(self::OWNER);
+        $candidate = Proposals::decode($proposal->candidate);
+        $this->assertCount(2, $candidate['cards']);
+        $bookings = collect($candidate['entries'])->keyBy('cardId');
+        foreach ($candidate['cards'] as $card) {
+            $existing = $card['id'] === 'lecture';
+            $this->assertSame($existing ? 'IT 95' : 'IT 62', $card['label']);
+            $this->assertSame($existing ? 'Ari Demo' : 'Bea Demo', $card['instructor']);
+            $slot = $bookings[$card['id']];
+            $this->assertSame([$existing ? 0 : 2, 9, 'g1'], [$slot['day'], $slot['start'], $slot['roomId']]);
+        }
+        $draft = fn () => json_decode(DB::table('scheduling.drafts')->where('term_id', self::TERM)->value('state'), true);
+        $this->assertSame($original, $draft());
+        $this->postJson(self::PROPOSALS.'/'.$proposal->id.'/decision', ['requestId' => (string) Str::uuid(), 'version' => 1, 'decision' => $decision])->assertOk();
+        if ($decision === 'approve') {
+            $this->assertEquals($candidate['entries'], $draft()['entries']);
+            $other = $format === 'pdf' ? 'txt' : 'pdf';
+            $again = $this->intake("same.$other", $sample($other), caption: $caption);
+            $this->assertSame(['unchanged', 'unchanged'], array_column($this->review($again)->assertOk()->json('rows'), 'status'));
+        } else {
+            $this->assertSame($original, $draft());
+        }
+        $this->assertDatabaseCount('scheduling.releases', 0);
+    }
+
+    public function test_card_only_notes_and_summary_then_followup_have_distinct_scopes(): void
+    {
+        $this->rehearsalDraft();
+        $note = 'IT 62 is Technopreneurship. BSIT 3A takes one 180-minute lecture with Bea Demo.';
+        $cards = $this->intake('list.txt', $note, caption: "Set up the classes from this list. I'll place them later.");
+        $review = $this->review($cards)->assertOk()->assertJsonCount(1, 'rows')->assertJsonPath('rows.0.dataset', 'class_cards')->json();
+        $this->assertSame('ready', $review['rows'][0]['status']);
+
+        $source = $this->intake('grid.txt', file_get_contents(base_path('output/pdf/tuki-timetable/weekly-timetable.txt')), caption: 'Just read it and summarize.');
+        $this->review($source)->assertUnprocessable();
+        $chat = $this->base().'/chats/'.$source['chatId'];
+        $this->postJson($chat.'/messages', ['requestId' => $turn = (string) Str::uuid(), 'view' => 'draft',
+            'text' => 'Now put those on the timetable and build the missing cards.'])->assertOk()->assertJsonPath('reply.metadata.intakeJob.id', $source['jobId']);
+        $this->review($source + ['requestId' => $turn])->assertOk()->assertJsonCount(3, 'rows');
+        $this->assertDatabaseCount(Proposals::TABLE, 0);
+    }
+
+    public function test_wrong_filename_and_ambiguous_day_request_ask_before_acting(): void
+    {
+        $this->rehearsalDraft();
+        $source = $this->intake('actual.txt', self::NOTES, caption: 'Just read this.');
+        $url = $this->base().'/chats/'.$source['chatId'].'/messages';
+        $this->postJson($url, ['requestId' => (string) Str::uuid(), 'view' => 'draft',
+            'text' => 'Use other.txt to build the missing cards.'])->assertOk()->assertSee('actual.txt')
+            ->assertJsonMissingPath('reply.metadata.intakeJob.attachmentId');
+        $this->postJson($url, ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'selection' => 'lecture',
+            'editorRevision' => 9, 'text' => 'Take this one off Tuesday.'])->assertOk()->assertSee('unplaced');
+        $this->assertDatabaseCount(Proposals::TABLE, 0);
+    }
+
+    public function test_plain_sentence_places_a_class_and_deselected_dependency_cannot_be_staged(): void
+    {
+        $this->rehearsalDraft();
+        $source = $this->intake('ordinary.txt', 'Bea Demo teaches Technopreneurship to BSIT 3A on Wednesdays, nine to noon in CISC Room 3.', caption: 'Build missing cards and schedule the classes.');
+        $review = $this->review($source)->assertOk()->assertJsonCount(2, 'rows')->json();
+        foreach ($review['rows'] as $row) {
+            $this->assertSame('ready', $row['status'], $row['message']);
+            $this->postJson(self::TRANSFER.'/apply', ['reviewId' => $review['reviewId'], 'selected' => [$row['key']]])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount(Proposals::TABLE, 0);
+    }
+
+    public function test_venue_and_split_requests_work_without_a_command_template(): void
+    {
+        $this->rehearsalDraft();
+        $chat = (string) Str::uuid();
+        $this->postJson($this->base().'/chats', ['id' => $chat])->assertOk();
+        foreach ([
+            'Can you split this lecture into two 90-minute meetings?' => ['parts', [90, 90]],
+            'Make CISC Room 2 the venue for this card.' => ['roomId', 'g2'],
+            'Assign Bea to IT 95 for BSIT 3A.' => ['instructor', 'Bea Demo'],
+            'Let Bea take this class instead.' => ['instructor', 'Bea Demo'],
+            'I’d like Bea to teach this one.' => ['instructor', 'Bea Demo'],
+            'Can we switch the instructor on this card to Bea?' => ['instructor', 'Bea Demo'],
+        ] as $text => [$field, $value]) {
+            $answer = $this->postJson($this->base()."/chats/$chat/messages", ['text' => $text, 'view' => 'draft', 'requestId' => (string) Str::uuid(), 'selection' => 'lecture', 'editorRevision' => 9])->assertOk();
+            $pending = app(Proposals::class)->pending(self::OWNER);
+            $this->assertNotNull($pending, $answer->json('reply.content'));
+            $this->assertSame($value, Proposals::decode($pending->candidate)['cards'][0][$field]);
+            $this->postJson(self::PROPOSALS.'/'.$pending->id.'/decision', ['requestId' => (string) Str::uuid(), 'version' => 1, 'decision' => 'decline'])->assertOk();
+        }
+    }
+
+    public function test_lecture_change_checks_the_protected_lab_and_ambiguous_instructor(): void
+    {
+        $state = $this->rehearsalDraft();
+        $term = DB::table('scheduling.terms')->where('id', self::TERM)->first();
+        $state = app(CardOperations::class)->apply($term, $state, 'build_class',
+            ['id' => 'architecture', 'subjectId' => 'curriculum:it51', 'sectionId' => 'bsit2a', 'facultyId' => 'teacher-a',
+                'labs' => [['id' => 'architecture-lab', 'subjectId' => 'curriculum:it51a', 'facultyId' => 'teacher-a']]]);
+        DB::table('scheduling.drafts')->where('term_id', self::TERM)->update(['state' => json_encode($state)]);
+        $chat = (string) Str::uuid();
+        $this->postJson($this->base().'/chats', ['id' => $chat])->assertOk();
+        $say = fn ($words) => $this->postJson($this->base()."/chats/$chat/messages", ['requestId' => (string) Str::uuid(),
+            'view' => 'draft', 'selection' => 'architecture', 'editorRevision' => 9, 'text' => $words])->assertOk();
+        $say('Si Bea na ang magtuturo dito. Lab stays with Bea.')->assertSee('current lab assignment');
+        $this->assertNull(app(Proposals::class)->pending(self::OWNER));
+        $say('Si Bea na ang magtuturo dito. Lab stays with Ari.');
+        $pending = app(Proposals::class)->pending(self::OWNER);
+        $this->assertNotNull($pending);
+        $candidate = collect(Proposals::decode($pending->candidate)['cards'])->keyBy('id');
+        $this->assertSame('Bea Demo', $candidate['architecture']['instructor']);
+        $this->assertSame(collect($state['cards'])->firstWhere('id', 'architecture-lab'), $candidate['architecture-lab']);
+        $this->postJson(self::PROPOSALS.'/'.$pending->id.'/decision', ['requestId' => (string) Str::uuid(), 'version' => 1, 'decision' => 'decline'])->assertOk();
+        DB::table('scheduling.term_faculty')->insert(['term_id' => self::TERM, 'id' => 'teacher-c', 'name' => 'Bea Cruz', 'active' => true, 'cisc' => true]);
+        $say('Let Bea take this lecture.')->assertSee('Bea Cruz')->assertSee('Bea Demo');
+        $this->assertNull(app(Proposals::class)->pending(self::OWNER));
+    }
+
+    public function test_file_purposes_respect_negation_and_block_uncertain_builds(): void
+    {
+        $this->rehearsalDraft();
+        $sample = file_get_contents(base_path('output/pdf/tuki-timetable/weekly-timetable.txt'));
+        $cards = $this->intake('cards.txt', $sample, caption: 'Only build the missing cards.');
+        $rows = $this->review($cards)->assertOk()->json('rows');
+        $this->assertSame(['class_cards'], array_values(array_unique(array_column($rows, 'dataset'))));
+        $source = $this->intake('unresolved.txt', str_replace('Bea Demo', 'Unknown Demo', $sample), caption: 'Prepare placements and build the missing cards.');
+        $rows = $this->review($source)->assertOk()->json('rows');
+        $this->assertSame(2, count(array_filter($rows, fn ($row) => $row['status'] === 'blocked')));
+        $this->assertDatabaseCount(Proposals::TABLE, 0);
+    }
+
+    public function test_a_short_file_followup_and_conflicting_existing_duration(): void
+    {
+        $this->rehearsalDraft();
+        $sample = file_get_contents(base_path('output/pdf/tuki-timetable/weekly-timetable.txt'));
+        $source = $this->intake('weekly.txt', str_replace('one 180-minute lecture with Ari', 'one 120-minute lecture with Ari', $sample));
+        $url = $this->base().'/chats/'.$source['chatId'].'/messages';
+        $this->postJson($url, ['requestId' => $turn = (string) Str::uuid(), 'view' => 'draft', 'text' => 'Cards and placements, please.'])
+            ->assertOk()->assertJsonPath('reply.metadata.intakeJob.purpose', 'build-and-place');
+        $rows = $this->review($source + ['requestId' => $turn])->assertOk()->json('rows');
+        $blocked = array_values(array_filter($rows, fn ($row) => $row['status'] === 'blocked'));
+        $this->assertCount(1, $blocked);
+        $this->assertStringContainsString('duration', $blocked[0]['message']);
+        $this->assertDatabaseCount(Proposals::TABLE, 0);
+    }
+
+    public function test_mismatched_semester_or_subject_title_cannot_create_a_card(): void
+    {
+        $this->rehearsalDraft();
+        $sample = file_get_contents(base_path('output/pdf/tuki-timetable/weekly-timetable.txt'));
+        $caption = 'Schedule these and build the missing cards.';
+        $wrongTerm = $this->intake('wrong-term.txt', str_replace('First semester', 'Second semester', $sample), caption: $caption);
+        $this->review($wrongTerm)->assertUnprocessable();
+        $badTitle = $this->intake('mismatched.txt', str_replace('IT 62 is Technopreneurship', 'IT 62 is Research Methods for IT', $sample), caption: $caption);
+        $rows = $this->review($badTitle)->assertOk()->json('rows');
+        $this->assertSame(2, count(array_filter($rows, fn ($row) => $row['status'] === 'blocked')));
+    }
+
+    public function test_occupied_slot_blocks_its_derived_card_and_leaves_other_meeting_available(): void
+    {
+        $state = $this->rehearsalDraft();
+        $state['entries'][] = ['id' => 'busy', 'cardId' => 'lecture', 'part' => 0, 'roomId' => 'g1', 'day' => 2, 'start' => 9, 'end' => 12, 'mode' => 'schedule'];
+        DB::table('scheduling.drafts')->where('term_id', self::TERM)->update(['state' => json_encode($state)]);
+        $sample = preg_replace('/^IT 95 \|.*$/m', '', file_get_contents(base_path('output/pdf/tuki-timetable/weekly-timetable.txt')));
+        $source = $this->intake('busy.txt', $sample, caption: 'Schedule these and build the missing cards.');
+        $review = $this->review($source)->assertOk()->json();
+        $this->assertSame(['blocked', 'blocked'], array_column($review['rows'], 'status'));
+        $this->assertDatabaseCount(Proposals::TABLE, 0);
+    }
+
+    public static function cardPhrasings(): array
+    {
+        return json_decode(file_get_contents(__DIR__.'/../../Fixtures/TukiLanguage/companion-holdout.json'), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    #[DataProvider('cardPhrasings')]
+    public function test_paraphrased_card_request_preserves_untouched_fields(string $language, string $text, string $expected): void
+    {
+        $original = $this->rehearsalDraft();
+        $chat = (string) Str::uuid();
+        $this->postJson($this->base().'/chats', ['id' => $chat])->assertOk();
+        $answer = $this->postJson($this->base()."/chats/$chat/messages", ['text' => $text, 'view' => 'draft', 'requestId' => (string) Str::uuid(), 'selection' => 'lecture', 'editorRevision' => 9])->assertOk();
+        $pending = app(Proposals::class)->pending(self::OWNER);
+        if ($expected === 'edit') {
+            $this->assertNotNull($pending, $answer->json('reply.content'));
+            $candidate = Proposals::decode($pending->candidate);
+            $this->assertSame('Bea Demo', $candidate['cards'][0]['instructor']);
+            $this->assertSame($original['entries'], $candidate['entries']);
+            $this->assertSame('lecture', $candidate['cards'][0]['id']);
+        } else {
+            $this->assertNull($pending);
+            if ($expected === 'clarify') {
+                $answer->assertJsonPath('reply.metadata.interpretation.reason', 'clarify');
+            } else {
+                $answer->assertSee($language === 'fil' ? 'Ari Demo' : 'Bea Demo');
+            }
+        }
     }
 
     public function test_matching_slot_still_requires_source_duration_to_match_the_card(): void

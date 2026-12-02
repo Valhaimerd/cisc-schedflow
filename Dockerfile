@@ -47,4 +47,5 @@ RUN mkdir -p bootstrap/cache storage/app/private/tuki storage/app/public \
     && chown -R www-data:www-data bootstrap/cache storage /config/caddy /data/caddy
 USER www-data
 EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=8s CMD php -r 'exit(@file_get_contents("http://127.0.0.1:".(getenv("PORT") ?: "8000")."/up") === false ? 1 : 0);'
 CMD ["sh", "/app/docker/start.sh"]

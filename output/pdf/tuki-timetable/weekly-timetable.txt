@@ -1,0 +1,13 @@
+BSIT 3A weekly timetable
+First semester, AY 2026-2027
+Fictional planning example. Partial weekly schedule. All times are campus local.
+
+Class details
+IT 95 is Research Methods for IT. BSIT 3A takes one 180-minute lecture with Ari Demo.
+IT 62 is Technopreneurship. BSIT 3A takes one 180-minute lecture with Bea Demo.
+
+Weekly meetings
+IT 95 | BSIT 3A | Monday | 09:00-12:00 | CISC Room 3
+IT 62 | BSIT 3A | Wednesday | 09:00-12:00 | CISC Room 3
+
+This handout describes only the two meetings above.

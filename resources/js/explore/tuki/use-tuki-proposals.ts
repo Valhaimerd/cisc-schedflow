@@ -44,6 +44,7 @@ export function useTukiProposals(props: { termId: string; csrf: string; prepareW
   const issue = shallowRef("");
   let request: AbortController | undefined;
   let latestRead: Promise<boolean> | undefined;
+  let loaded = false;
   let reportReadError = false;
   let retry: { key: string; id: string } | undefined;
   let mounted = true;
@@ -55,11 +56,21 @@ export function useTukiProposals(props: { termId: string; csrf: string; prepareW
   }
 
   function reload(report = false) {
+    loaded = false;
     reportReadError = report || (!!request && reportReadError);
     request?.abort();
     const active = new AbortController();
     request = active;
     return latestRead = readList(active);
+  }
+
+  function ensure() {
+    if (request) return latestRead;
+    if (!loaded) return reload();
+  }
+
+  function refreshIfStarted() {
+    if (latestRead) void reload();
   }
 
   async function readList(active: AbortController): Promise<boolean> {
@@ -70,6 +81,7 @@ export function useTukiProposals(props: { termId: string; csrf: string; prepareW
       if (active.signal.aborted) return latestRead ?? false;
       const before = completeReview(pending.value) ? pending.value : null;
       list.value = result;
+      loaded = true;
       const after = completeReview(pending.value) ? pending.value : null;
       if (before?.id !== after?.id || before?.version !== after?.version) changed();
       return true;
@@ -140,5 +152,5 @@ export function useTukiProposals(props: { termId: string; csrf: string; prepareW
   }
 
   onUnmounted(() => { mounted = false; request?.abort(); });
-  return { pending, history, shown, busy, issue, close, reload, inspect, act };
+  return { pending, history, shown, busy, issue, close, ensure, refreshIfStarted, inspect, act };
 }

@@ -6,14 +6,45 @@ use App\Scheduling\TransferData;
 
 class ReadAnswer
 {
-    public function __construct(private ReadTools $tools, private PilotProvider $provider) {}
+    public function __construct(private ReadTools $tools, private GuideProvider $provider, private SmallTalk $smallTalk) {}
 
     public function compose(string $owner, array $snapshot, string $question, ?string $selection, array $memory, ?callable $onText = null): array
     {
         $interpretation = app(ReleaseAnswer::class)->answer($owner, $snapshot, $question)
-            ?? app(OperationAnswer::class)->answer($owner, $snapshot, $question, $selection)
-            ?? app(LanguageAnswer::class)->answer($owner, $snapshot, $question, $selection, $memory);
+            ?? app(OperationAnswer::class)->answer($owner, $snapshot, $question, $selection);
         if ($interpretation !== null) {
+            return $interpretation;
+        }
+        $preference = $memory['languagePreference'] ?? null;
+        $previousReply = $memory['previous']['content'] ?? null;
+        $localUsage = ['inputTokens' => 0, 'outputTokens' => 0, 'contextEstimate' => null, 'remainingQuota' => null];
+        $local = ['source' => 'local', 'view' => $snapshot['view'], 'revision' => $snapshot['revision'], 'usage' => $localUsage];
+        if (preg_match('/^(?:(?:can|could) you )?(?:show(?: me)?|open|select|find) (?:the )?(other|another) ([A-Z]{2,10}\s?\d{1,3}[A-Z]?)(?: cards?)?[?.!]*$/iuD', trim($question), $other)) {
+            $records = $this->tools->findRecords($snapshot, '', ['code' => $other[2]]);
+            $choices = [];
+            foreach ($records as $record) {
+                if ($record['id'] !== $selection) {
+                    $choices[] = ['id' => $record['id'], 'label' => $this->label($record)];
+                }
+            }
+
+            return ['content' => $choices ? 'Choose the card you want to discuss.' : 'There is no other matching card in this view.',
+                'metadata' => $local + ['cardChoices' => $choices]];
+        }
+        if (FileRequest::asksForPicker($question)) {
+            if (! config('tuki.worker_available')) {
+                return ['content' => IntakeJobs::WORKER_UNAVAILABLE, 'metadata' => $local];
+            }
+            return ['content' => 'Choose Attach file, then send the PDF, TXT or CSV with what you want me to do with it.',
+                'metadata' => $local + ['attachFile' => true]];
+        }
+        $previous = $memory['previous'] ?? [];
+        $sameView = ($previous['metadata']['view'] ?? null) === $snapshot['view']
+            && (empty($memory['replyTo']) || $memory['replyTo'] === $previous['requestId']);
+        if (($reply = $this->smallTalk->reply($question, $preference, $sameView ? $previous : [], $snapshot['view'])) !== null) {
+            return ['content' => $reply['content'], 'metadata' => $local + ['companion' => $reply['companion']]];
+        }
+        if (($interpretation = app(LanguageAnswer::class)->answer($owner, $snapshot, $question, $selection, $memory)) !== null) {
             return $interpretation;
         }
         $guides = $this->tools->findGuidance($question);
@@ -50,12 +81,14 @@ class ReadAnswer
             $citations[] = $guide['citation'];
         }
         if ($lines === []) {
-            $lines[] = 'Select a card, give its subject code and section, or ask about a workspace control such as Publish.';
+            $lines[] = $this->smallTalk->scopeReply($question, $preference, $previousReply);
         }
+        $answer = null;
         if (preg_match('/^(please\s+)?(move|delete|place|publish|remove|change|approve|build|create)\b/i', $question)) {
             array_unshift($lines, 'Tuki can currently inspect records and explain the workflow. Your schedule has not changed.');
+        } else {
+            $answer = $this->provider->answer($guides, $onText);
         }
-        $answer = $this->provider->answer($owner, $snapshot['termId'], $question, $memory, $card, $guides, $onText);
         if ($answer) {
             array_unshift($lines, $answer['text']);
         }
@@ -63,9 +96,7 @@ class ReadAnswer
         return ['content' => implode("\n\n", $lines), 'metadata' => [
             'source' => $answer ? 'gemini' : 'local', 'view' => $snapshot['view'], 'revision' => $snapshot['revision'],
             'selection' => $card['id'] ?? null, 'choiceTurn' => $choiceTurn,
-            'citations' => array_values(array_unique($citations)), 'usage' => $answer['usage'] ?? [
-                'inputTokens' => 0, 'outputTokens' => 0, 'contextEstimate' => null, 'remainingQuota' => null,
-            ],
+            'citations' => array_values(array_unique($citations)), 'usage' => $answer['usage'] ?? $localUsage,
         ]];
     }
 

@@ -2,6 +2,24 @@
 
 The [frontend implementation plan](superpowers/plans/2026-11-28-class-scheduler-assistant-frontend.md) groups the first Class Schedule release into three frontend phases. The [workspace UI notes](WORKSPACE-UI.md) describe the existing room editor and the new walkthrough controls.
 
+## Tuki launcher and panel review · 3 December 2026
+
+The square launcher reveals a larger chat bubble. The simplified header puts History beside Minimize and doubles as the panel’s drag handle. Review covered desktop mouse and keyboard interaction, the dark theme at tablet width, and touch on a 320 px phone. Screenshot review tightened the title focus ring and moved the initial phone panel toward the side with more space. [Chat UI and motion](stage4/CHAT-UI-AND-MOTION.md)
+
+The Tuki lifecycle regression delays the first conversation response, minimizes twice, and reopens after a completed job. That sequence dropped from 11 reads to four, all belonging to the initial load. The browser fixtures also cover a reply received while minimized, workspace version changes, and a term switch with an unfinished conversation read. [Playwright coverage](../tests/browser/tuki-chat.spec.ts)
+
+The follow-up keeps the square launcher fixed and selected while Tuki is active. The panel opens with one click, and minimizing places the draggable bubble at the panel’s last position. The delayed-reply walkthrough checks that Enter clears the composer and scrolls the transcript to Thinking before the response arrives. [Chat UI and motion](stage4/CHAT-UI-AND-MOTION.md)
+
+The open panel now hides the floating bubble. Motion covers the panel entrance and collapse, new outgoing messages, and the loading and Thinking indicators. The browser checks exercise the transition and the reduced-motion setting. [Playwright coverage](../tests/browser/tuki-chat.spec.ts)
+
+## Tuki card edits and file rehearsal · 3 December 2026
+
+English, Filipino and Taglish chat requests can propose an instructor change against the current card and roster. Searchable PDF and TXT each passed a rehearsal with one card reused, one built and both weekly meetings staged in a single proposal. Approval, decline, retries, duplicate imports and conflicting rows were exercised with an isolated draft. [Plan and model evaluation](superpowers/plans/2026-12-03-tuki-companion-context.md) · [Registrar instructions](stage4/README.md#review-scheduling-files)
+
+## Stage 4 Tuki conversation · 3 December 2026
+
+Tuki now gives local greetings and reviewed lizard facts and answers broad scheduling questions with a workspace guide. A provider-disabled Chromium rehearsal used disposable PostgreSQL and fixture sign-in. The desktop editor at 1440 × 900 and phone viewer at 390 × 844 preserved greetings, facts, and the scheduling overview across reload, then returned the expected fixture placement. The two chats saved 16 messages with zero provider tokens, scheduling writes, or proposals. [Personality and small talk plan](superpowers/plans/2026-12-03-tuki-personality-and-small-talk.md)
+
 ## Stage 4 release rehearsal · 3 December 2026
 
 Disposable PostgreSQL and live Chromium verified that a registrar can recover and adjust a Tuki proposal, retry approval after an interruption, and release the approved draft with Publish. The local report records the builder-save slowdown under concurrent semester planning and the outstanding hosted Development and Gemini rehearsals. [Release verification and readiness](stage4/RELEASE-VERIFICATION.md)

@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Scheduling;
 use App\Scheduling\TransferData;
 use App\Scheduling\Tuki\Attachments;
 use App\Scheduling\Tuki\Conversations;
+use App\Scheduling\Tuki\FileRequest;
 use App\Scheduling\Tuki\IntakeJobs;
 use App\Scheduling\Tuki\PlanningAnswer;
 use App\Scheduling\Tuki\Proposals;
 use App\Scheduling\Tuki\ReadAnswer;
+use App\Scheduling\Tuki\SmallTalk;
 use App\Scheduling\Tuki\WorkspaceContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,20 +39,22 @@ class TukiMessageController
         $streaming = false;
         try {
             if ($fileIds !== []) {
+                abort_unless(config('tuki.worker_available'), 503, IntakeJobs::WORKER_UNAVAILABLE);
                 $result = DB::transaction(function () use ($chats, $owner, $term, $chat, $id, $view, $selection, $text, $fileIds) {
                     $context = ['view' => $view, 'selection' => $selection, 'attachmentIds' => $fileIds];
                     $turn = $chats->begin($owner, $term, $chat, $id, $text, $context,
                         fn () => app(Attachments::class)->forSend($owner, $term, $chat, $fileIds));
 
                     return ['reply' => $turn['reply'] ?? $chats->finish($owner, $term, $chat, $id,
-                        'Your files are saved and queued for local review.', ['source' => 'local'])];
+                        FileRequest::notice(FileRequest::purpose($text)), ['source' => 'local', 'view' => $view])];
                 });
 
                 return response()->json($result)->header('Cache-Control', 'private, no-store');
             }
             $mayStage = $view === 'draft' && isset($input['editorRevision']);
-            $sectionPlan = PlanningAnswer::sectionRequest($text);
-            $semesterPlan = PlanningAnswer::semesterRequest($text);
+            $intentText = SmallTalk::stripLeadingGreeting($text);
+            $sectionPlan = PlanningAnswer::sectionRequest($intentText);
+            $semesterPlan = PlanningAnswer::semesterRequest($intentText);
             $admission = $mayStage ? $proposals->admission($owner) : null;
             $planContext = ($sectionPlan !== null || $semesterPlan !== null) && $view === 'draft' && $proposals->available()
                 ? ($admission ?? $proposals->admission($owner)) : ['generation' => 0, 'pending' => false];
@@ -68,6 +72,9 @@ class TukiMessageController
                 return ['reply' => $turn['reply']];
             }
             if ($semesterPlan !== null) {
+                if (! config('tuki.worker_available')) {
+                    return ['reply' => $chats->finish($owner, $term, $chat, $id, IntakeJobs::WORKER_UNAVAILABLE, ['source' => 'local', 'view' => $view])];
+                }
                 if ($view === 'published') {
                     return ['reply' => $chats->finish($owner, $term, $chat, $id,
                         'Open Editor Mode for the term to plan its loaded classes.', ['source' => 'local', 'view' => $view])];
@@ -92,13 +99,17 @@ class TukiMessageController
                 });
             }
             $memory = $chats->memory($owner, $term, $chat, $turn['ordinal'], $view);
-            $finish = function (?callable $delta) use ($chats, $answers, $proposals, $owner, $term, $chat, $id, $snapshot, $input, $text, $selection, $memory, $recorded, $turn, $sectionPlan, $planContext) {
+            $followUp = FileRequest::followUp($text, $memory, $view, $id);
+            if ($followUp !== null) {
+                return ['reply' => $chats->finish($owner, $term, $chat, $id, $followUp['content'], $followUp['metadata'])];
+            }
+            $finish = function (?callable $delta) use ($chats, $answers, $proposals, $owner, $term, $chat, $id, $snapshot, $input, $intentText, $selection, $memory, $recorded, $turn, $sectionPlan, $planContext) {
                 if ($recorded !== null) {
                     $answer = $this->staged($recorded);
                 } else {
                     $answer = $sectionPlan !== null
                         ? app(PlanningAnswer::class)->section($snapshot, $sectionPlan, $planContext)
-                        : $answers->compose($owner, $snapshot, $text, $selection, $memory, $delta);
+                        : $answers->compose($owner, $snapshot, $intentText, $selection, $memory, $delta);
                     $interpretation = $answer['metadata']['interpretation'] ?? [];
                     $admission = $turn['admission'];
                     $command = $interpretation['operationCommand'] ?? $interpretation['placementCommand'] ?? null;
@@ -111,6 +122,9 @@ class TukiMessageController
                             $receipt = $proposals->stage($owner, $term, $chat, $id, $snapshot['revision'],
                                 $admission['generation'], $command, $turn['ordinal']);
                             $staged = $this->staged($receipt, $answer['metadata']);
+                            if (isset($command['operations'][0]['input']['facultyId']) && $command['operations'][0]['name'] === 'edit_class') {
+                                $staged['content'] = $answer['content'].' Ready for review.';
+                            }
 
                             return ['reply' => $chats->finish($owner, $term, $chat, $id, $staged['content'], $staged['metadata'])];
                         });
