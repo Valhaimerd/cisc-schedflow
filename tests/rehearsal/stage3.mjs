@@ -89,7 +89,7 @@ try {
        grant create on database postgres to schedflow_app; grant usage on schema auth to schedflow_app;
        grant references on auth.users to schedflow_app;`);
   const migrations = join(root, "supabase", "migrations");
-  const files = (await readdir(migrations)).filter(file => /_stage[123]_.*\.sql$/.test(file)).sort();
+  const files = (await readdir(migrations)).filter(file => /_stage[1234]_.*\.sql$/.test(file)).sort();
   assert(files.some(file => file.includes("stage3_transfer_batches")));
   for (const file of files) sql("set role schedflow_app;\n" + await readFile(join(migrations, file), "utf8"));
   sql(await readFile(join(root, "tests", "stage3-database.sql"), "utf8"));
@@ -99,6 +99,9 @@ try {
     "-e", "SCHEDFLOW_FACULTY_ENABLED=true", "-e", "SCHEDFLOW_STANDARD_CARDS=false", "-e", "SCHEDFLOW_REGISTRAR_ID=" + registrarId,
     "-e", "SUPABASE_URL=http://identity:8090", "-e", "SUPABASE_PUBLISHABLE_KEY=rehearsal", "-e", "DB_CONNECTION=pgsql",
     "-e", "DB_HOST=database", "-e", "DB_DATABASE=postgres", "-e", "DB_USERNAME=schedflow_app", "-e", "DB_PASSWORD=" + password,
+    "-e", "SESSION_DRIVER=database", "-e", "SESSION_TABLE=scheduling.web_sessions",
+    "-e", "CACHE_STORE=database", "-e", "DB_CACHE_TABLE=scheduling.web_cache",
+    "-e", "DB_CACHE_LOCK_TABLE=scheduling.web_cache_locks",
     "-e", "DB_SSLMODE=disable", "-e", "APP_KEY=base64:" + randomBytes(32).toString("base64"), image]);
   const url = "http://" + docker(["port", app, "8000/tcp"]).trim();
   await waitFor(async () => (await fetch(url + "/up")).ok, "Laravel");
@@ -106,6 +109,9 @@ try {
 
   const registrar = await client(url, "registrar1@cisc.schedflow");
   const guest = await client(url), faculty = await client(url, "faculty1@cisc.schedflow");
+  assert(Number(sql("select count(*) from scheduling.web_sessions")) >= 3);
+  assert(Number(sql("select count(*) from scheduling.web_cache")) >= 1);
+  console.log("PostgreSQL sessions and login rate limiting verified.");
   const terms = await (await checked(registrar.api.get("/schedules/terms"))).json();
   const term = terms.terms.find(t => t.year === terms.current.year && t.semester === terms.current.semester);
   assert(term && /^[0-9a-f-]{36}$/.test(term.id));
@@ -180,7 +186,25 @@ try {
   const otherFaculty = await (await checked(faculty.api.get(transfer + "/timetable?scope=faculty&mode=exam&keys[]=teacher-two"))).json();
   assert.equal(otherFaculty.entryCount, 1);
   assert.equal(otherFaculty.groups[0].entries[0].proctor, "Fixture Proctor");
+  const facultyPath = path + "/faculty-requirements";
+  const requirements = await (await checked(faculty.api.get(facultyPath))).json();
+  assert.equal(requirements.sources.length, 1);
+  const preference = await (await checked(faculty.api.put(facultyPath + "/preferences", {
+    headers: faculty.headers,
+    data: { expectedRevision: 0, minSubjects: 3, maxSubjects: 5, minUnits: 6, maxUnits: 15,
+      years: [], sections: [], subjects: [] },
+  }))).json();
+  assert.equal(preference.preference.revision, 1);
+  const assessment = await (await checked(faculty.api.post(facultyPath + "/requests", {
+    headers: faculty.headers, data: { sourceId: requirements.sources[0].id, type: "Exam", roomType: "lecture" },
+  }))).json();
+  const registrarRequirements = await (await checked(registrar.api.get(facultyPath))).json();
+  assert(registrarRequirements.requests.some(entry => entry.id === assessment.id && entry.status === "requested"));
+  console.log("Faculty preferences and assessment request verified with the registrar review.");
+
   const scoped = transfer + "/timetable?source=published&scope=all&mode=all&version=" + release.releaseId;
+  const csv = await (await checked(registrar.api.get(scoped + "&format=csv"))).text();
+  assert(csv.includes("QA 1A") && csv.includes("Timetable Workshop"));
   const ics = await (await checked(registrar.api.get(scoped + "&format=ics"))).text();
   assert.equal(ics.match(/BEGIN:VEVENT/g)?.length, 2);
   assert(ics.includes("RRULE:FREQ=WEEKLY"));

@@ -96,6 +96,8 @@ npm run build
 
 Set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, the HTTPS `APP_URL`, and a stable `APP_KEY`. Keep `storage/` and `bootstrap/cache/` writable. Persist file sessions and cache across restarts, or configure shared storage when running multiple instances.
 
+For the Vercel container setup, use the [three-role deployment guide](docs/stage3/VERCEL.md).
+
 Production hosting, deployment verification, and the live URL remain pending.
 
 ## Documentation and D1–D4 PDFs

@@ -8,13 +8,14 @@ COPY resources/ resources/
 COPY public/ public/
 RUN npm run build
 
-FROM php:8.4-cli-alpine AS php-runtime
+FROM dunglas/frankenphp:1-php8.4-bookworm AS php-runtime
 WORKDIR /app
-RUN apk add --no-cache libpq libzip poppler-utils \
-    && apk add --no-cache --virtual .php-build-deps $PHPIZE_DEPS libpq-dev libzip-dev \
-    && docker-php-ext-install pdo_pgsql zip \
-    && apk del .php-build-deps \
+RUN install-php-extensions pdo_pgsql zip \
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && printf 'upload_max_filesize=10M\npost_max_size=12M\n' > "$PHP_INI_DIR/conf.d/schedule-files.ini"
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
 
 FROM php-runtime AS dependencies
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
@@ -39,9 +40,11 @@ COPY docs/CLASS-SCHEDULE-COVERAGE.md docs/
 COPY public/ public/
 COPY --from=assets /app/public/build/ public/build/
 COPY --from=dependencies /app/vendor/ vendor/
+COPY docker/Caddyfile /etc/frankenphp/Caddyfile
+COPY docker/start.sh /app/docker/start.sh
 RUN mkdir -p bootstrap/cache storage/app/private/tuki storage/app/public \
-        storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
-    && chown -R www-data:www-data bootstrap/cache storage
+        storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs /config/caddy /data/caddy \
+    && chown -R www-data:www-data bootstrap/cache storage /config/caddy /data/caddy
 USER www-data
 EXPOSE 8000
-CMD ["sh", "-ec", "if [ -z \"${APP_KEY:-}\" ]; then APP_KEY=$(php artisan key:generate --show --no-ansi --no-interaction); export APP_KEY; fi; exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload"]
+CMD ["sh", "/app/docker/start.sh"]

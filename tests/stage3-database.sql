@@ -6,7 +6,11 @@ declare
   term_key uuid;
   batch_key uuid := gen_random_uuid();
 begin
-  foreach tbl in array array['scheduling.transfer_batches'::regclass, 'scheduling.transfer_sources'::regclass] loop
+  foreach tbl in array array[
+    'scheduling.transfer_batches'::regclass, 'scheduling.transfer_sources'::regclass,
+    'scheduling.web_sessions'::regclass, 'scheduling.web_cache'::regclass,
+    'scheduling.web_cache_locks'::regclass
+  ] loop
     if not (select relrowsecurity from pg_class where oid = tbl)
        or has_table_privilege('anon', tbl, 'SELECT,INSERT,UPDATE,DELETE')
        or has_table_privilege('authenticated', tbl, 'SELECT,INSERT,UPDATE,DELETE') then
