@@ -398,6 +398,17 @@
   cursor: grabbing;
 }
 
+@media (forced-colors: none) {
+  .floor-canvas.light-theme {
+    cursor: url("./cursors/map-grab.svg") 12 12, grab;
+  }
+
+  .floor-canvas.light-theme.dragging,
+  .floor-canvas.light-theme.dragging .map-room {
+    cursor: url("./cursors/map-grabbing.svg") 12 12, grabbing;
+  }
+}
+
 .map-room {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;

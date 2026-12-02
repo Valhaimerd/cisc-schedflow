@@ -2,6 +2,7 @@
 import { Head, usePage } from "@inertiajs/vue3";
 import { computed, nextTick, onMounted, onUnmounted, provide, shallowReactive, shallowRef, useTemplateRef, watch } from "vue";
 import { rooms } from "../../../lib/rooms";
+import { theme } from "../theme";
 import AcademicTermPicker from "../explore/AcademicTermPicker.vue";
 import CardBuilderPanels from "../explore/CardBuilderPanels.vue";
 import ClassBuilderDialog from "../explore/ClassBuilderDialog.vue";
@@ -1344,7 +1345,7 @@ function clearRoomFromMap() {
 
     <svg
       class="floor-canvas"
-      :class="{ dragging }"
+      :class="{ dragging, 'light-theme': theme === 'light' }"
       :viewBox="viewBox"
       role="group"
       :aria-label="`${currentFloor.label} floor plan and rooms`"

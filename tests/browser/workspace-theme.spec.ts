@@ -54,6 +54,43 @@ test("theme preference works for the current page when storage is denied", async
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#151617");
 });
 
+test("light mode keeps the map cursor outlined before and during mouse pan", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Mouse cursors apply to the desktop workspace.");
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/explore");
+  const map = page.locator(".floor-canvas");
+  const room = map.getByRole("button", { name: "CISC Room 3", exact: true });
+  const outlinedGrab = /url\(.+\) 12 12, grab$/;
+  const outlinedGrabbing = /url\(.+\) 12 12, grabbing$/;
+
+  await expect(map).toHaveCSS("cursor", outlinedGrab);
+  await expect(room).toHaveCSS("cursor", "pointer");
+
+  const bounds = (await map.boundingBox())!;
+  const x = bounds.x + 15;
+  const y = bounds.y + bounds.height - 36;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(x + 50, y, { steps: 4 });
+    await expect(map).toHaveClass(/\bdragging\b/);
+    await expect(map).toHaveCSS("cursor", outlinedGrabbing);
+    await expect(room).toHaveCSS("cursor", outlinedGrabbing);
+  } finally {
+    await page.mouse.up();
+  }
+  await expect(map).toHaveCSS("cursor", outlinedGrab);
+
+  await page.emulateMedia({ colorScheme: "light", forcedColors: "active" });
+  await expect(map).toHaveCSS("cursor", "grab");
+  await page.emulateMedia({ colorScheme: "dark", forcedColors: "none" });
+  await expect(map).toHaveCSS("cursor", "grab");
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await expect(map).toHaveCSS("cursor", outlinedGrab);
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await expect(map).toHaveCSS("cursor", "grab");
+});
+
 test("floor outlines and theme changes preserve the selected timetable", async ({ page, isMobile }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/explore");
