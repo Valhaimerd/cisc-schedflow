@@ -30,7 +30,7 @@ jobs:
       - run: git ls-files -z 'app/*.php' 'routes/*.php' 'bootstrap/*.php' 'config/*.php' 'tests/*.php' 'docker/course/*.php' | xargs -0 -r -n 1 php -l
       - run: cp .env.example .env && php artisan key:generate
       - run: npm ci && npm run build
-      - run: mkdir -p coverage && vendor/bin/phpunit --coverage-clover coverage/course-clover.xml --coverage-text
+      - run: mkdir -p coverage && php -d "pcov.directory=$GITHUB_WORKSPACE/app" vendor/bin/phpunit --coverage-clover coverage/course-clover.xml --coverage-text
       - run: php docker/course/check-coverage.php coverage/course-clover.xml
       - uses: actions/upload-artifact@v4
         if: always()
