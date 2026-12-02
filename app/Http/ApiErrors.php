@@ -45,7 +45,7 @@ class ApiErrors
 
     public static function workspace(Response $response, Throwable $error, Request $request): Response
     {
-        if (! $request->is('schedules/*') || ! $response instanceof JsonResponse || $response->getStatusCode() < 400) {
+        if (! $request->is('schedules/*', 'internal/tuki/*') || ! $response instanceof JsonResponse || $response->getStatusCode() < 400) {
             return $response;
         }
 

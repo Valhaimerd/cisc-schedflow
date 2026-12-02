@@ -38,6 +38,10 @@
     },
     {
       "name": "Tuki"
+    },
+    {
+      "name": "Internal worker",
+      "description": "Service-to-service job dispatch and private attachment retention."
     }
   ],
   "paths": {
@@ -4085,6 +4089,9 @@
           },
           "500": {
             "$ref": "#/components/responses/Workspace500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Workspace503"
           }
         }
       }
@@ -5053,6 +5060,9 @@
           },
           "500": {
             "$ref": "#/components/responses/Workspace500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Workspace503"
           }
         }
       },
@@ -5537,6 +5547,74 @@
           }
         }
       }
+    },
+    "/internal/tuki/{task}": {
+      "post": {
+        "tags": [
+          "Internal worker"
+        ],
+        "summary": "Dispatch a Tuki worker task",
+        "operationId": "dispatchTukiWorkerTask",
+        "description": "Required role: Authorized worker service. The scheduler sends a fresh signed request with no body. Work processes one eligible intake or semester job. Prune clears expired jobs, attachments and orphaned storage objects. A stale signature, reused nonce, unsupported task or disabled worker backend returns 404. A successful call returns 204 even when the queue is empty.",
+        "security": [
+          {
+            "workerSignature": []
+          }
+        ],
+        "x-role": "Authorized worker service",
+        "parameters": [
+          {
+            "name": "task",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "work",
+                "prune"
+              ]
+            },
+            "description": "work runs one job. prune runs retention cleanup."
+          },
+          {
+            "name": "X-Tuki-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "description": "Current Unix timestamp in seconds. Accepted within 120 seconds of the server clock."
+          },
+          {
+            "name": "X-Tuki-Nonce",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Fresh UUID for this call. The server rejects a replay."
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The requested worker cycle completed. The response body is empty."
+          },
+          "404": {
+            "$ref": "#/components/responses/Workspace404"
+          },
+          "413": {
+            "$ref": "#/components/responses/Workspace413"
+          },
+          "500": {
+            "$ref": "#/components/responses/Workspace500"
+          },
+          "503": {
+            "$ref": "#/components/responses/Workspace503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5546,6 +5624,12 @@
         "in": "cookie",
         "name": "cisc-schedflow-session",
         "description": "Laravel session. SESSION_COOKIE overrides the default name. Secure production cookies use HttpOnly and SameSite."
+      },
+      "workerSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Tuki-Signature",
+        "description": "A service-generated HMAC-SHA256 for this task, timestamp and nonce. The signing key stays on authorized worker and API hosts."
       }
     },
     "schemas": {

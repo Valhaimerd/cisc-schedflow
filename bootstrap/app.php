@@ -28,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*', 'schedules/terms/*/tuki/*') || $request->expectsJson());
+        $exceptions->shouldRenderJsonWhen(fn (Request $request) => $request->is('api/*', 'schedules/terms/*/tuki/*', 'internal/tuki/*') || $request->expectsJson());
         $exceptions->render(\App\Http\ApiErrors::render(...));
         $exceptions->respond(\App\Http\ApiErrors::workspace(...));
     })

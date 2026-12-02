@@ -47,12 +47,17 @@ function payload(content) {
 function operation(path, method, op) {
     const params = (op.parameters || []).map(resolve);
     const query = params.filter((p) => p.in === 'query');
+    const serviceHeaders = params.filter((p) => p.in === 'header' && p.name !== 'X-CSRF-TOKEN');
+    const signature = op.security?.some((requirement) => Object.hasOwn(requirement, 'workerSignature'));
     const successes = Object.entries(op.responses).filter(([status, value]) => Number(status) < 400 || !value.$ref);
     const errors = Object.entries(op.responses).filter(([status, value]) => Number(status) >= 400 && value.$ref);
     return '<article class="operation"><h3>' + html(op.summary) + '</h3><div class="path">' +
         '<b>' + method.toUpperCase() + '</b> ' + html(path) + '</div><p class="role">' + html(op['x-role']) +
-        (params.some((p) => p.in === 'header') ? ' · Session CSRF token required' : '') + '</p><p>' +
+        (params.some((p) => p.name === 'X-CSRF-TOKEN') ? ' · Session CSRF token required' : '') + '</p><p>' +
         html(op.description.split('. ').slice(1).join('. ')) + '</p>' +
+        (signature ? '<h4>Service authentication</h4><p>' + code('X-Tuki-Signature') + ' · ' +
+            html(api.components.securitySchemes.workerSignature.description) + '</p>' : '') +
+        serviceHeaders.map((p) => '<p>' + code(p.name) + ' · ' + html(p.description) + '</p>').join('') +
         (query.length ? '<h4>Query</h4><ul>' + query.map((p) => '<li>' + code(p.name) +
             (p.required ? ' (required)' : '') + ' · ' + html(type(p.schema)) + '. ' + html(p.description) + '</li>').join('') + '</ul>' : '') +
         (op.requestBody ? '<h4>Request</h4>' + payload(op.requestBody.content) : '') +
@@ -61,11 +66,13 @@ function operation(path, method, op) {
         (errors.length ? '<p class="errors"><b>Error responses</b> ' + errors.map(([status]) => status).join(', ') + '. See Error responses.</p>' : '') + '</article>';
 }
 
-const sections = api.tags.map((tag) => {
+function renderTag(tag) {
     const operations = Object.entries(api.paths).flatMap(([path, methods]) => Object.entries(methods)
         .filter(([, op]) => op.tags.includes(tag.name)).map(([method, op]) => operation(path, method, op)));
-    return '<section><h2>' + html(tag.name) + '</h2>' + operations.join('') + '</section>';
-});
+    return '<section' + (tag.name === 'Internal worker' ? ' class="worker"' : '') + '><h2>' + html(tag.name) + '</h2>' + operations.join('') + '</section>';
+}
+const sections = api.tags.filter((tag) => tag.name !== 'Internal worker').map(renderTag);
+const internal = api.tags.filter((tag) => tag.name === 'Internal worker').map(renderTag);
 const codes = [...new Set(Object.keys(api.components.responses).map((name) => name.match(/\d+$/)[0]))].sort();
 const errors = codes.map((status) => {
     const v1 = api.components.responses['Api' + status];
@@ -84,7 +91,7 @@ const models = Object.entries(api.components.schemas).map(([name, schema]) =>
 
 const style = [
     '@page {size:A4} * {box-sizing:border-box} body {margin:0;color:#182b24;font:9.6pt/1.37 Arial,sans-serif}',
-    'section {margin-top:6mm} section:first-of-type {break-before:page} h1 {font-size:38pt;line-height:1.08;letter-spacing:-1.3pt;color:#174e3e;margin:9mm 0}',
+    'section {margin-top:6mm} section:first-of-type, section.worker {break-before:page} h1 {font-size:38pt;line-height:1.08;letter-spacing:-1.3pt;color:#174e3e;margin:9mm 0}',
     'h2 {font-size:22pt;color:#174e3e;margin:0 0 6mm} h3 {font-size:14pt;color:#174e3e;margin:1mm 0}',
     'h4,small {font-size:8pt;font-weight:700;color:#38524b} h4 {margin:3mm 0 1mm} p {margin:1.7mm 0} ul {margin:1mm 0 2mm;padding-left:6mm}',
     'article {break-inside:avoid;border-top:1px solid #a4bbb3;padding:3mm 0 4mm} code,.path,pre,.shape {font:8.2pt/1.4 Consolas,monospace;overflow-wrap:anywhere}',
@@ -102,7 +109,7 @@ const cover = '<div class="cover"><div class="eyebrow">ITSD 85 · BSIT 4C · Fin
     '<li>Read a draft collection to obtain the current revision. Send it as ' + code('expectedRevision') + ' when creating, replacing or deleting a resource. After a 409, reload the affected draft before retrying.</li>' +
     '<li>Review changes in the workspace. Publishing requires an explicit registrar action.</li></ol>' +
     '<h3>Reading the entries</h3><p>Each operation includes its role, inputs, examples, successful response and error statuses. Names ending in a question mark are optional. Braced path parameters are UUIDs except for ' + code('{id}') +
-    ', which identifies a card or placement. JSON examples use fictional records. See Error responses and Schema dictionary for shared definitions.</p><p>' +
+    ' for a card or placement and ' + code('{task}') + ' for a worker action. JSON examples use fictional records. See Error responses and Schema dictionary for shared definitions.</p><p>' +
     code('/api/docs') + ' · Interactive reference<br>' + code('/api/openapi.yaml') + ' · Machine-readable contract<br>OpenAPI ' + html(api.openapi) + ' · API ' + html(api.info.version) + '</p></div>';
 
 const browser = await chromium.launch();
@@ -110,7 +117,7 @@ try {
     const page = await browser.newPage();
     await page.setContent('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>CISC SchedFlow API reference</title><style>' +
         style + '</style></head><body>' + cover + sections.join('') + '<section><h2>Error responses</h2>' + errors +
-        '</section><section><h2>Schema dictionary</h2>' + models + '</section></body></html>');
+        '</section><section><h2>Schema dictionary</h2>' + models + '</section>' + internal.join('') + '</body></html>');
     await page.pdf({
         path: fileURLToPath(target), format: 'A4', printBackground: true, outline: true, tagged: true,
         margin: {top: '19mm', bottom: '17mm', left: '18mm', right: '18mm'},

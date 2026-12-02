@@ -22,6 +22,8 @@ The placement resource uses zero-based weekday and meeting-part numbers. Monday 
 
 ## Monitor and reproduce
 
+The scheduled worker calls `POST /internal/tuki/{task}` for `work` or `prune`. This service-to-service endpoint verifies a fresh signature, timestamp and nonce. The signing key stays on the worker and API hosts. The final D3 page documents the caller and response statuses.
+
 `GET /api/health` checks the configured database and returns HTTP 200 when the check succeeds or 503 when it fails. The response includes the running build version. Set `APP_VERSION` to the deployed commit SHA. The Vercel commit SHA is the fallback, followed by `development` for an unversioned local run.
 
 Scheduling HTTP request records go to standard error with method, route template and status. Successful requests use the info level, client errors use warning and server errors use error. `SCHEDFLOW_REQUEST_LOG_LEVEL` controls the minimum level. Routes carry placeholders so the log retains neither resource identifiers nor user input.

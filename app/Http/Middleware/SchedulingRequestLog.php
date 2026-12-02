@@ -16,7 +16,7 @@ class SchedulingRequestLog
 
     public function terminate(Request $request, Response $response): void
     {
-        if (! $request->is('api/*', 'schedules/*')) {
+        if (! $request->is('api/*', 'schedules/*', 'internal/tuki/*')) {
             return;
         }
 

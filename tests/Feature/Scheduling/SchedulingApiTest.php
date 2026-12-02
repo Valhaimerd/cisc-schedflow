@@ -93,7 +93,7 @@ class SchedulingApiTest extends TukiTestCase
         $expected = [];
         foreach (Route::getRoutes() as $route) {
             $uri = '/'.$route->uri();
-            if (! preg_match('#^/(schedules|api)/#', $uri)) {
+            if (! preg_match('#^/(schedules|api|internal/tuki)/#', $uri)) {
                 continue;
             }
             $paths = str_contains($uri, '{resource}')
@@ -125,6 +125,10 @@ class SchedulingApiTest extends TukiTestCase
             'method' => 'GET', 'route' => 'api/v1/terms/{term}/{resource}', 'status' => 401,
         ]);
         $this->getJson(self::BASE.'/cards?q=private-value')->assertUnauthorized();
+        $logger->shouldReceive('log')->once()->with('warning', 'Scheduling HTTP request', [
+            'method' => 'POST', 'route' => 'internal/tuki/{task}', 'status' => 404,
+        ]);
+        $this->postJson('/internal/tuki/work')->assertNotFound()->assertJsonPath('error.code', 'NOT_FOUND');
     }
 
     public function test_versioned_login_requires_csrf_and_establishes_a_shared_workspace_session(): void
