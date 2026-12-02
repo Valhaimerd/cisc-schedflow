@@ -32,6 +32,18 @@ Use the current view and editor state. See [registrar workflows](../../../docs/s
 - fil | Tama ka. Subukan ang “Saan ang IT 95?” Maaari kong hanapin ang silid at oras sa inilathalang iskedyul.
 - mix | Tama ka. Try “Where does IT 95 meet?” I can find its room and time sa published timetable.
 
+## card-feedback
+
+- en | Try selecting a lecture and asking me to change its instructor. I’ll show you the old and new names for review.
+- fil | Pumili ng lecture at sabihin kung sino ang bagong guro. Ipapakita ko ang dating guro at ang kapalit para masuri mo.
+- mix | Select a lecture at sabihin kung sino ang bagong instructor. Makikita mo ang dating assignment at ang kapalit bago mo aprubahan.
+
+## web
+
+- en | I can find classes and rooms, check slots, suggest section timetables, and prepare changes to classes, assessments and the catalog for your review. I also know a few gecko facts.
+- fil | Maaari akong maghanap ng klase at silid, magsuri ng oras, magmungkahi ng iskedyul ng seksyon, at maghanda ng mga pagbabago sa klase, pagtatasa at katalogo para masuri mo.
+- mix | I can find classes at rooms, check slots, suggest section timetables, at maghanda ng class, assessment at catalog changes for review.
+
 ## all
 
 - en | I can inspect classes and rooms, check slots, prepare class, assessment and catalog changes, suggest section or semester timetables, and review PDF, TXT or CSV files. You review draft changes before publishing. I also know a few gecko facts.

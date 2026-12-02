@@ -43,10 +43,12 @@ class SmallTalk
             default => null,
         };
         if ($reply !== null) {
+            $fullList = config('tuki.worker_available') ? 'all' : 'web';
+            $example = config('tuki.worker_available') ? 'feedback' : 'card-feedback';
             $content = match ($reply) {
                 'capabilities' => $view === 'published' ? $caps['view'][$language] : $caps['capabilities'][$language].' '.$caps['example'][$language],
-                'all' => $caps[$view === 'published' ? 'view' : 'all'][$language],
-                'repetition' => ($last['topic'] ?? '') === 'capabilities' ? $caps[$view === 'published' ? 'view-feedback' : 'feedback'][$language] : $voice['repetition'][$language],
+                'all' => $caps[$view === 'published' ? 'view' : $fullList][$language],
+                'repetition' => ($last['topic'] ?? '') === 'capabilities' ? $caps[$view === 'published' ? 'view-feedback' : $example][$language] : $voice['repetition'][$language],
                 default => $voice[$reply][$language],
             };
 

@@ -35,6 +35,11 @@ class TukiAttachmentTest extends TukiTestCase
         }
         $this->postJson($this->chat.'/messages', ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'text' => 'Hello'])
             ->assertOk()->assertSee('Tuki');
+        $this->postJson($this->chat.'/messages', ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'text' => 'Full list'])
+            ->assertOk()->assertSee('section')->assertDontSee('PDF');
+        $this->postJson($this->chat.'/messages', ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'text' => 'What can you do?'])->assertOk();
+        $this->postJson($this->chat.'/messages', ['requestId' => (string) Str::uuid(), 'view' => 'draft', 'text' => 'You keep repeating yourself'])
+            ->assertOk()->assertSee('instructor')->assertDontSee('attach');
         $this->assertDatabaseCount('scheduling.tuki_intake_jobs', 0);
     }
 
