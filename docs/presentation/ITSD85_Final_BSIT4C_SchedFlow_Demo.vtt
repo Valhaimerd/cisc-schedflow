@@ -1,0 +1,199 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:06.024
+SchedFlow helps the College of Information Sciences and Computing answer a common question.
+
+00:00:06.024 --> 00:00:14.829
+If a class moves, what happens to the room, the section, the instructor, and the timetable students can see?
+
+00:00:14.829 --> 00:00:20.853
+This walkthrough follows one example from the public map to a private proposal.
+
+00:00:20.853 --> 00:00:26.877
+The recording uses the local course deployment, with fictional schedules and staff accounts.
+
+00:00:26.877 --> 00:00:30.121
+The team also maintains a public workspace.
+
+00:00:30.121 --> 00:00:35.218
+The addresses and setup commands for both are in the repository.
+
+00:00:35.218 --> 00:00:39.279
+A guest opens the map and selects CISC Room Three.
+
+00:00:39.279 --> 00:00:43.746
+The weekly grid shows Research Methods for IT on Tuesday afternoon.
+
+00:00:43.746 --> 00:00:48.620
+Students can also look up a section when the venue is unknown.
+
+00:00:48.620 --> 00:00:55.930
+The term selector matters because two sections with the same name in different semesters can have different meetings.
+
+00:00:55.930 --> 00:00:59.179
+The published entry gives us a reference point.
+
+00:00:59.179 --> 00:01:06.083
+Later, we will propose a change in this same term without changing what a student can see.
+
+00:01:06.083 --> 00:01:09.288
+Staff sign in from the same map.
+
+00:01:09.288 --> 00:01:16.156
+In this example, the fictional faculty account belongs to a lecturer with a published assignment.
+
+00:01:16.156 --> 00:01:19.820
+A faculty member can view their own schedule.
+
+00:01:19.820 --> 00:01:26.688
+The faculty workspace also supports preferences and assessment requests when the term and assignment qualify.
+
+00:01:26.688 --> 00:01:29.893
+A request still needs a registrar decision.
+
+00:01:29.893 --> 00:01:37.678
+An account with a faculty role cannot use the registrar's private card inventory or approve a proposal.
+
+00:01:37.678 --> 00:01:41.341
+The session controls which actions the server accepts.
+
+00:01:41.341 --> 00:01:46.877
+The registrar opens Editor Mode on a wide screen and selects the semester.
+
+00:01:46.877 --> 00:01:51.136
+A class card describes who meets and for which subject.
+
+00:01:51.136 --> 00:01:56.247
+A placement describes when and where one part of that class meets.
+
+00:01:56.247 --> 00:02:00.080
+One card can therefore have more than one meeting.
+
+00:02:00.080 --> 00:02:03.488
+Saving a placement updates the private working schedule.
+
+00:02:03.488 --> 00:02:05.617
+Publishing is a separate action.
+
+00:02:05.617 --> 00:02:13.709
+This lets the registrar resolve conflicts and correct missing information while guests continue to see the last released version.
+
+00:02:13.709 --> 00:02:17.847
+The registrar can also ask Tuki what it can do.
+
+00:02:17.847 --> 00:02:24.053
+Its answer depends on the available tools and whether the person is viewing or editing.
+
+00:02:24.053 --> 00:02:28.604
+A registrar can describe an intended change in their own words.
+
+00:02:28.604 --> 00:02:35.224
+If the wording could refer to several classes, Tuki can ask which one the registrar means.
+
+00:02:35.224 --> 00:02:42.671
+For example, moving a lecture should preserve the instructor and the section unless the request specifically changes them.
+
+00:02:42.671 --> 00:02:45.154
+The final change goes through review.
+
+00:02:45.154 --> 00:02:50.743
+For this example the source file describes two meetings for the same section.
+
+00:02:50.743 --> 00:02:54.183
+Research Methods for IT already has a card.
+
+00:02:54.183 --> 00:02:57.193
+The other subject needs a new one.
+
+00:02:57.193 --> 00:03:02.783
+The registrar attaches the timetable and asks Tuki to build what is missing.
+
+00:03:02.783 --> 00:03:05.793
+A local worker processes the private file.
+
+00:03:05.793 --> 00:03:10.953
+This step matters when the timetable contains real people or unpublished assignments.
+
+00:03:10.953 --> 00:03:18.693
+In the course setup the integration can carry out this task with the external language provider turned off.
+
+00:03:18.693 --> 00:03:24.589
+Before staging the import, the registrar sees the proposed changes and their source.
+
+00:03:24.589 --> 00:03:28.217
+There are three intended rows in this example.
+
+00:03:28.217 --> 00:03:32.299
+One creates the missing card for IT sixty two.
+
+00:03:32.299 --> 00:03:39.102
+The other two propose its meeting and the meeting for the existing Research Methods card.
+
+00:03:39.102 --> 00:03:45.451
+The registrar can check the room, section, times, and instructor against the original file.
+
+00:03:45.451 --> 00:03:49.080
+A conflicting or unrecognized value needs attention here.
+
+00:03:49.080 --> 00:03:53.162
+This is where a mistaken interpretation should be caught.
+
+00:03:53.162 --> 00:03:55.452
+Staging opens a second decision.
+
+00:03:55.452 --> 00:04:01.864
+The proposed plan is available for the registrar to compare with the current state.
+
+00:04:01.864 --> 00:04:06.444
+Approving would apply the accepted change to the private draft.
+
+00:04:06.444 --> 00:04:09.192
+Declining leaves the starting draft available.
+
+00:04:09.192 --> 00:04:13.314
+Neither the upload nor staging releases a public schedule.
+
+00:04:13.314 --> 00:04:18.810
+The sample text file was also exercised with the same expected outcome.
+
+00:04:18.810 --> 00:04:22.474
+These checks cover the supplied formats and layout.
+
+00:04:22.474 --> 00:04:27.970
+A new departmental design or a scanned image may require separate handling.
+
+00:04:27.970 --> 00:04:32.245
+Here is the room timetable in the recorded import rehearsal.
+
+00:04:32.245 --> 00:04:39.940
+The proposed meetings give the registrar a visual way to check the rows against weekdays and time slots.
+
+00:04:39.940 --> 00:04:46.780
+The registrar can go back to the source if a class appears in an unexpected place.
+
+00:04:46.780 --> 00:04:49.772
+Publication remains an explicit decision after review.
+
+00:04:49.772 --> 00:05:00.459
+For a defense demonstration, begin with the published timetable, show the private proposal, and reopen the guest view to explain which version each person sees.
+
+00:05:00.459 --> 00:05:06.700
+The repository also includes the API contract, tests, and the evaluation materials.
+
+00:05:06.700 --> 00:05:13.980
+The language test exercised twenty one fictional registrar requests across English, Filipino, and Taglish.
+
+00:05:13.980 --> 00:05:20.221
+All twenty one matched the expected result or clarification in that test.
+
+00:05:20.221 --> 00:05:24.901
+Several phrases describe the same situation in different languages.
+
+00:05:24.901 --> 00:05:28.021
+Those results measure the tested cases.
+
+00:05:28.021 --> 00:05:35.822
+The separate user study asks actual participants to complete role specific tasks and rate usability.
+
+00:05:35.822 --> 00:05:41.542
+Only those participants can supply the scores reported for that study.

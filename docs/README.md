@@ -2,6 +2,8 @@
 
 Start with the [system plan](PRODUCT.md) for the purpose, users, scheduling workflows, and proposed path from preview to production.
 
+For ITSD 85, the [submission record](COURSE-SUBMISSION.md) links the technical manual, user manual, API contract, paper, defense materials and outstanding course requirements.
+
 ## Stage 1 production proposal
 
 - [Stage 1 — Production scheduling](stage1/README.md) defines the proposed transition from the reviewed prototype to persistent class and assessment scheduling. It links the functional specification, data and release design, and implementation plan.
