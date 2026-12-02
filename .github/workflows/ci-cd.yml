@@ -1,0 +1,131 @@
+name: Course CI and deployment
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, zip, pdo_pgsql, pdo_sqlite
+          coverage: pcov
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - run: composer install --no-interaction --prefer-dist
+      - run: git ls-files -z 'app/*.php' 'routes/*.php' 'bootstrap/*.php' 'config/*.php' 'tests/*.php' 'docker/course/*.php' | xargs -0 -r -n 1 php -l
+      - run: cp .env.example .env && php artisan key:generate
+      - run: npm ci && npm run build
+      - run: mkdir -p coverage && vendor/bin/phpunit --coverage-clover coverage/course-clover.xml --coverage-text
+      - run: php docker/course/check-coverage.php coverage/course-clover.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-clover
+          path: coverage/course-clover.xml
+          if-no-files-found: warn
+      - name: Boot isolated PostgreSQL, run real role checks and rehearse a restore
+        env:
+          APP_VERSION: ${{ github.sha }}
+        run: |
+          docker compose -f compose.course.yaml up -d --build --wait --wait-timeout 180
+          docker compose -f compose.course.yaml exec -T db psql -Xq -v ON_ERROR_STOP=1 -U postgres -d schedflow_course < tests/stage3-database.sql
+          node tests/rehearsal/course-smoke.mjs
+          docker compose -f compose.course.yaml run --rm --no-deps --entrypoint sh migrate /course/restore-test.sh
+      - name: Stop this job's disposable stack
+        if: always()
+        run: docker compose -f compose.course.yaml down --volumes
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pdo_sqlite, zip
+          coverage: none
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser -- --workers=2
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-traces
+          path: test-results
+          retention-days: 7
+
+  deploy:
+    name: deploy course stack
+    needs: [backend, frontend]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.COURSE_DEPLOY_ENABLED == 'true'
+    runs-on: [self-hosted, linux, deploy]
+    timeout-minutes: 20
+    concurrency:
+      group: course-production
+      cancel-in-progress: false
+    env:
+      APP_VERSION: ${{ github.sha }}
+      COURSE_PUBLIC_URL: ${{ vars.COURSE_PUBLIC_URL }}
+      COURSE_SECURE_COOKIE: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy to the course runner and verify the exact commit through HTTPS
+        shell: bash
+        run: |
+          [[ "$COURSE_PUBLIC_URL" == https://* ]]
+          docker compose -f compose.course.yaml up -d --build --wait --wait-timeout 180
+          curl --fail --retry 5 --retry-all-errors --max-time 10 "$COURSE_PUBLIC_URL/api/health" |
+            jq --exit-status --arg sha "$APP_VERSION" '.status == "ok" and .database == "connected" and .version == $sha'
+
+  verify-vercel:
+    name: verify Vercel production health
+    needs: [backend, frontend]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: vercel-production-health
+      cancel-in-progress: true
+    env:
+      APP_VERSION: ${{ github.sha }}
+    steps:
+      - name: Wait for the Git-connected production deployment
+        shell: bash
+        run: |
+          for _ in {1..40}; do
+            if curl --silent --show-error --fail --max-time 5 'https://cisc-schedflow.vercel.app/api/health' |
+                jq --exit-status --arg sha "$APP_VERSION" '.status == "ok" and .database == "connected" and .version == $sha'; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "The production URL did not report this commit and a connected database." >&2
+          exit 1

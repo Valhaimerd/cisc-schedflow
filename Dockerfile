@@ -33,6 +33,7 @@ COPY config/ config/
 COPY routes/ routes/
 COPY resources/views/ resources/views/
 COPY resources/scheduling/ resources/scheduling/
+COPY docs/03-api/openapi.yaml docs/03-api/openapi.yaml
 COPY docs/stage1/FUNCTIONAL-SPEC.md docs/stage1/
 COPY docs/stage3/README.md docs/stage3/
 COPY docs/stage4/README.md docs/stage4/

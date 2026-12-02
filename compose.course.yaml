@@ -1,0 +1,162 @@
+name: schedflow-course
+
+x-runtime: &runtime
+  image: schedflow-course-app:${APP_VERSION:-development}
+  pull_policy: never
+  environment:
+    APP_ENV: production
+    APP_DEBUG: "false"
+    APP_URL: ${COURSE_PUBLIC_URL:-http://127.0.0.1:8185}
+    APP_VERSION: ${APP_VERSION:-development}
+    ASSET_URL: /
+    LOG_CHANNEL: stderr
+    SESSION_DRIVER: database
+    SESSION_TABLE: scheduling.web_sessions
+    SESSION_SECURE_COOKIE: ${COURSE_SECURE_COOKIE:-false}
+    CACHE_STORE: database
+    DB_CACHE_TABLE: scheduling.web_cache
+    DB_CACHE_LOCK_TABLE: scheduling.web_cache_locks
+    DB_CONNECTION: pgsql
+    DB_HOST: db
+    DB_DATABASE: schedflow_course
+    DB_USERNAME: schedflow_app
+    DB_SSLMODE: disable
+    SUPABASE_URL: http://identity:8090
+    SUPABASE_PUBLISHABLE_KEY: isolated-course-demo
+    SCHEDFLOW_REGISTRAR_ID: cb55c534-4939-40c7-8e11-000000000001
+    SCHEDFLOW_SCHEDULING_ENABLED: "true"
+    SCHEDFLOW_FACULTY_ENABLED: "true"
+    SCHEDFLOW_STANDARD_CARDS: "false"
+    SCHEDFLOW_TUKI_ENABLED: "true"
+    TUKI_WORKER_AVAILABLE: "true"
+  entrypoint: ["sh", "/course/start.sh"]
+  volumes:
+    - app-secrets:/app-secrets:ro
+    - ./docker/course:/course:ro
+    - originals:/app/storage/app/private/tuki
+
+services:
+  secrets:
+    image: postgres:17-alpine
+    user: "0:0"
+    entrypoint: ["sh", "/course/secrets.sh"]
+    volumes:
+      - ./docker/course:/course:ro
+      - db-admin:/admin
+      - app-secrets:/app-secrets
+    network_mode: none
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: schedflow_course
+      POSTGRES_PASSWORD_FILE: /admin/password
+    volumes:
+      - db-admin:/admin:ro
+      - database:/var/lib/postgresql/data
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "schedflow_course"]
+      interval: 3s
+      timeout: 2s
+      retries: 35
+    networks: [private]
+
+  migrate:
+    image: postgres:17-alpine
+    entrypoint: ["sh", "/course/migrate.sh"]
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - db-admin:/admin:ro
+      - app-secrets:/app-secrets:ro
+      - ./supabase/migrations:/migrations:ro
+      - ./docker/course:/course:ro
+    networks: [private]
+
+  identity:
+    image: php:8.4-cli-alpine
+    restart: unless-stopped
+    command: ["php", "-S", "0.0.0.0:8090", "/course/identity.php"]
+    volumes:
+      - ./docker/course/identity.php:/course/identity.php:ro
+    networks: [private]
+
+  seed:
+    <<: *runtime
+    command: ["php", "/course/seed.php"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [private]
+
+  api:
+    <<: *runtime
+    build: .
+    command: []
+    restart: unless-stopped
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      identity: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [private]
+
+  worker:
+    <<: *runtime
+    restart: unless-stopped
+    command: ["php", "artisan", "tuki:work-intake"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(str_contains(file_get_contents('/proc/1/cmdline'),'tuki:work-intake') && is_writable('storage/app/private/tuki') ? 0 : 1);"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    networks: [private]
+
+  frontend:
+    image: schedflow-course-app:${APP_VERSION:-development}
+    pull_policy: never
+    restart: unless-stopped
+    entrypoint: ["frankenphp", "run", "--config", "/course/Caddyfile", "--adapter", "caddyfile"]
+    volumes:
+      - ./docker/course/Frontend.Caddyfile:/course/Caddyfile:ro
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8081/manifest.webmanifest') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    networks: [private]
+
+  proxy:
+    image: schedflow-course-app:${APP_VERSION:-development}
+    pull_policy: never
+    restart: unless-stopped
+    entrypoint: ["frankenphp", "run", "--config", "/course/Caddyfile", "--adapter", "caddyfile"]
+    volumes:
+      - ./docker/course/Caddyfile:/course/Caddyfile:ro
+    ports: ["127.0.0.1:${COURSE_PORT:-8185}:8080"]
+    depends_on:
+      frontend: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/up') === false ? 1 : 0);"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    networks: [private, edge]
+
+networks:
+  private: { internal: true }
+  edge: {}
+volumes:
+  db-admin:
+  app-secrets:
+  database:
+  originals:

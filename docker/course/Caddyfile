@@ -1,0 +1,18 @@
+{
+    admin off
+    auto_https off
+}
+
+:8080 {
+    log {
+        output stdout
+        format json
+    }
+    @api path /api /api/* /schedules/* /up
+    handle @api {
+        reverse_proxy api:8000
+    }
+    handle {
+        reverse_proxy frontend:8081
+    }
+}
