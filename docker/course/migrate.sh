@@ -22,8 +22,12 @@ grant create on database schedflow_course to schedflow_app;
 grant usage on schema auth to schedflow_app;
 grant references on auth.users to schedflow_app;
 SQL
-for file in /migrations/*_stage[1-4]_*.sql; do
+for file in /migrations/*.sql; do
     filename=$(basename "$file")
+    case "${filename#*_}" in
+        stage[1-4]_*|tuki_*) ;;
+        *) continue ;;
+    esac
     checksum=$(sha256sum "$file" | cut -d' ' -f1)
     printf "\\set filename '%s'\n\\set checksum '%s'\n" "$filename" "$checksum"
     cat <<'SQL'

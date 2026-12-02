@@ -89,7 +89,7 @@ try {
        grant create on database postgres to schedflow_app; grant usage on schema auth to schedflow_app;
        grant references on auth.users to schedflow_app;`);
   const migrations = join(root, "supabase", "migrations");
-  const files = (await readdir(migrations)).filter(file => /_stage[1234]_.*\.sql$/.test(file)).sort();
+  const files = (await readdir(migrations)).filter(file => /^\d+_(stage[1-4]|tuki)_.*\.sql$/.test(file)).sort();
   assert(files.some(file => file.includes("stage3_transfer_batches")));
   for (const file of files) sql("set role schedflow_app;\n" + await readFile(join(migrations, file), "utf8"));
   sql(await readFile(join(root, "tests", "stage3-database.sql"), "utf8"));

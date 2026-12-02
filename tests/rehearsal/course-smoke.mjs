@@ -67,7 +67,7 @@ try {
   for (const url of ["/explore", "/manifest.webmanifest", "/api/docs", "/api/openapi.yaml", "/vendor/swagger-ui/swagger-ui-bundle.js", "/vendor/swagger-ui/swagger-ui.css"]) {
     const res = await guest.get(url);
     assert.equal(res.status(), 200, url);
-    if (url.endsWith(".yaml")) assert.match(await res.text(), /openapi: ['"]?3\./);
+    if (url.endsWith(".yaml")) assert.match((await res.json()).openapi, /^3\./);
     if (url.endsWith(".js")) assert.match(res.headers()["content-type"], /javascript/);
   }
   const { current, data: terms } = await json(guest.get("/api/v1/terms"));

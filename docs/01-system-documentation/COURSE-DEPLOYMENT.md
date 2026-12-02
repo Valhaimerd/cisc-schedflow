@@ -10,6 +10,8 @@ Install Docker with Compose v2 and run the following from the repository root. T
 docker compose -f compose.course.yaml up -d --build --wait
 ```
 
+The local build marker defaults to `development`. To rehearse release stamping on a clean checkout, export `APP_VERSION=$(git rev-parse HEAD)` in Bash or set `$env:APP_VERSION = git rev-parse HEAD` in PowerShell before starting Compose. The deployment workflow supplies its checked-out SHA automatically.
+
 Open the [building map](http://127.0.0.1:8185/explore), [interactive API reference](http://127.0.0.1:8185/api/docs) or [database health](http://127.0.0.1:8185/api/health). Choose First semester AY 2026–2027 for the supplied PDF and TXT samples. The seeded public release has a Tuesday class assigned to Bea Demo. The private draft has that class assigned to Ari Demo and awaiting placement.
 
 | Session | Sign-in | Password |
@@ -20,7 +22,7 @@ Open the [building map](http://127.0.0.1:8185/explore), [interactive API referen
 
 The proxy binds loopback port 8185. It forwards `/api/*`, workspace data requests and health to Laravel. A separate frontend container serves Vite assets and delegates dynamic Inertia pages to Laravel. PostgreSQL, the two-account identity fixture and the worker are reachable on the internal Docker network. The application uses the existing session, CSRF, draft-authorization, proposal and publication logic. The course identity service accepts the password-grant request used by SchedFlow. It has no account administration or real Supabase tokens.
 
-Compose generates database passwords and the Laravel encryption key on first startup. It keeps them in separate named volumes. The migration service applies each Stage 1–4 scheduling migration once and checks its digest on the next run. The seed service initializes the fictional fixture. API and worker share a named private-upload volume. Gemini is disabled in the course stack, and the worker processes the fixtures locally. The team's ordinary `docker compose up` command still starts its existing configuration. [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/)
+Compose generates database passwords and the Laravel encryption key on first startup. It keeps them in separate named volumes. The migration service applies each Stage 1–4 and Tuki scheduling migration once and checks its digest on the next run. In plain PostgreSQL the hosted storage/cron migrations detect that Supabase infrastructure is absent and exit normally. The seed service initializes the fictional fixture. API and worker share a named private-upload volume. Gemini is disabled in the course stack, and the worker processes the fixtures locally. The team's ordinary `docker compose up` command still starts its existing configuration. [Compose startup order](https://docs.docker.com/compose/how-tos/startup-order/)
 
 ```sh
 docker compose -f compose.course.yaml ps --all
