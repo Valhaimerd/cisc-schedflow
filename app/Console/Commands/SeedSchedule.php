@@ -82,7 +82,7 @@ class SeedSchedule extends Command
                     throw new \InvalidArgumentException('A scheduled assessment would fall outside the revised term.');
                 }
             }
-            PlacementConflicts::check($state['entries'], array_column($state['suspensions'], 'placementIds', 'date'), $dates);
+            PlacementConflicts::check($state['entries']);
         }
         $seen = [];
         foreach ($item['faculty'] as $person) {

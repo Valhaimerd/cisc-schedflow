@@ -45,7 +45,7 @@ function chooseDate(event: Event) {
   padding: 4px 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--app-surface);
   color: inherit;
   font: inherit;
   font-size: 13px;
@@ -61,6 +61,6 @@ function chooseDate(event: Event) {
 }
 
 .exam-week-controls button:hover:enabled {
-  background: #eef3e9;
+  background: var(--app-hover);
 }
 </style>

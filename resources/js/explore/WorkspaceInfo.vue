@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { nextTick, shallowRef, useTemplateRef } from "vue";
+import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
+import FloorPlanArt from "./FloorPlanArt.vue";
 import WorkspaceNavIcon from "./WorkspaceNavIcon.vue";
+import WorkspaceThemeToggle from "./WorkspaceThemeToggle.vue";
 import { dialogBackdrop } from "./dialog-backdrop";
-import { scheduleRequest } from "./schedule-workspace-api";
+import { scheduleRequest, type StaffSession } from "./schedule-workspace-api";
 
-const props = defineProps<{ live?: boolean; registrar?: boolean; csrf: string; loading?: boolean }>();
-const emit = defineEmits<{ session: [registrar: boolean, csrf: string] }>();
+const props = defineProps<{ live?: boolean; registrar?: boolean; faculty?: boolean; csrf: string; loading?: boolean }>();
+const emit = defineEmits<{ session: [session: StaffSession] }>();
+const signedIn = computed(() => props.registrar || props.faculty);
+const account = computed(() => props.registrar ? "Registrar" : props.faculty ? "Faculty" : "Log in");
 const dialog = useTemplateRef<HTMLDialogElement>("dialog");
 const passwordInput = useTemplateRef<HTMLInputElement>("passwordInput");
 const email = shallowRef("");
@@ -32,11 +36,11 @@ async function changeSession() {
   busy.value = true;
   error.value = "";
   try {
-    const session = await scheduleRequest<{ registrar: boolean; csrfToken: string }>("session", {
-      method: props.registrar ? "DELETE" : "POST", csrf: props.csrf,
-      body: props.registrar ? undefined : { email: email.value.trim(), password: password.value },
+    const session = await scheduleRequest<StaffSession>("session", {
+      method: signedIn.value ? "DELETE" : "POST", csrf: props.csrf,
+      body: signedIn.value ? undefined : { email: email.value.trim(), password: password.value },
     });
-    emit("session", session.registrar, session.csrfToken);
+    emit("session", session);
     dialog.value?.close();
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : "Unable to change the session.";
@@ -57,15 +61,18 @@ async function changeSession() {
     <div class="mode-buttons account-card" role="group" aria-label="Account">
       <button type="button" aria-haspopup="dialog" :disabled="loading || busy" :data-loading="loading || busy || undefined" @click="openLogin">
         <WorkspaceNavIcon name="account" />
-        {{ registrar ? "Registrar" : "Log in" }}
+        {{ account }}
       </button>
     </div>
-    <a class="overlay-toggle about-schedflow" href="/welcome">
-      <WorkspaceNavIcon name="info" />
-      About SchedFlow
+    <a class="overlay-toggle workspace-icon-control about-schedflow" href="/welcome" aria-label="About SchedFlow">
+      <WorkspaceNavIcon name="info" label="About SchedFlow" />
     </a>
+    <WorkspaceThemeToggle />
+    <button type="button" class="overlay-toggle workspace-icon-control workspace-gecko" aria-label="Tiko the gecko" disabled>
+      <WorkspaceNavIcon name="gecko" />
+    </button>
 
-    <dialog ref="dialog" class="workspace-info-dialog" aria-labelledby="workspace-info-title" aria-describedby="workspace-info-copy"
+    <dialog ref="dialog" class="workspace-info-dialog" aria-labelledby="workspace-info-title" :aria-describedby="live ? undefined : 'workspace-info-copy'"
       v-on="backdrop" @cancel="busy && $event.preventDefault()" @close="resetLogin" @keydown.esc.stop>
       <div class="account-dialog-layout">
         <div class="account-dialog-brand">
@@ -74,7 +81,7 @@ async function changeSession() {
           </div>
           <figure class="account-brand-plan">
             <div class="account-plan-art" aria-hidden="true">
-              <img src="/floor-plans/ground-floor.png" alt="" width="1536" height="1024" />
+              <svg viewBox="0 0 1536 1024"><FloorPlanArt :floor="0" /></svg>
               <span class="account-plan-highlight"></span>
             </div>
             <figcaption>CISC ground floor</figcaption>
@@ -85,16 +92,14 @@ async function changeSession() {
         </button>
         <div class="account-dialog-body">
           <h2 id="workspace-info-title">
-            <span v-if="!registrar" class="login-symbol">
+            <span v-if="!signedIn" class="login-symbol">
               <img src="/schedflow-gradient-icon.png" alt="" width="1254" height="1254" />
             </span>
-            {{ registrar ? "Registrar account" : "Log in" }}
+            {{ signedIn ? `${account} account` : "Log in" }}
           </h2>
-          <p id="workspace-info-copy">{{ registrar ? "Log out to return to guest access." : live
-            ? "Use your SchedFlow account email."
-            : "Sign-in is unavailable in this preview. You can browse the map and schedules as a guest." }}</p>
+          <p v-if="!live" id="workspace-info-copy">Sign-in is unavailable in this preview. You can browse the map and schedules as a guest.</p>
           <form v-if="live" class="account-dialog-form" @submit.prevent="changeSession">
-            <template v-if="!registrar">
+            <template v-if="!signedIn">
               <div class="account-field">
                 <label for="workspace-login-email">Email</label>
                 <input id="workspace-login-email" v-model="email" name="email" type="email" autocomplete="username"
@@ -114,8 +119,8 @@ async function changeSession() {
               </div>
             </template>
             <p v-if="error" class="account-dialog-error" role="alert">{{ error }}</p>
-            <button type="submit" class="account-dialog-primary" :disabled="busy" :autofocus="registrar">
-              {{ registrar ? (busy ? "Logging out…" : "Log out") : (busy ? "Logging in…" : "Log in") }}
+            <button type="submit" class="account-dialog-primary" :disabled="busy" :autofocus="signedIn">
+              {{ signedIn ? (busy ? "Logging out…" : "Log out") : (busy ? "Logging in…" : "Log in") }}
             </button>
           </form>
           <form v-else class="account-dialog-form" method="dialog">
@@ -134,7 +139,7 @@ async function changeSession() {
 }
 
 .account-card button:hover {
-  background: #eef3e9;
+  background: var(--app-hover);
 }
 
 .login-symbol {
@@ -152,18 +157,20 @@ async function changeSession() {
   height: auto;
 }
 
-.about-schedflow {
-  text-decoration: none;
-  white-space: nowrap;
+.about-schedflow { text-decoration: none; }
+
+.overlay-toggle.workspace-gecko:disabled {
+  background: var(--app-surface);
+  cursor: default;
 }
 
 .workspace-info-dialog {
   width: min(744px, calc(100% - 32px));
   max-height: calc(100dvh - 24px);
   padding: 0;
-  border: 1px solid #eff6ee80;
+  border: 1px solid var(--app-line);
   border-radius: 22px;
-  background: #fcfdf9;
+  background: var(--app-surface);
   color: var(--ink);
   font: inherit;
   box-shadow: 0 32px 90px #061b1580;
@@ -172,7 +179,7 @@ async function changeSession() {
 }
 
 .workspace-info-dialog::backdrop {
-  background: #0a231bd1;
+  background: var(--app-backdrop);
   backdrop-filter: blur(6px);
 }
 
@@ -184,12 +191,14 @@ async function changeSession() {
 
 .account-dialog-brand {
   --map-accent: #f3c64e;
+  --map-wall: light-dark(#9dc2af, #d9dddb);
   display: grid;
   align-content: space-between;
   gap: 28px;
   padding: 26px 24px;
   overflow: hidden;
-  background: radial-gradient(#abcdb64d 1px, transparent 1px) 0 0 / 16px 16px, #103f2e;
+  background: radial-gradient(light-dark(#abcdb64d, #c1cbc329) 1px, transparent 1px) 0 0 / 16px 16px,
+    light-dark(#103f2e, #242927);
   color: #e7f2e6;
 }
 
@@ -218,13 +227,10 @@ async function changeSession() {
   margin-inline: -6px;
 }
 
-.account-plan-art img {
+.account-plan-art svg {
   display: block;
   width: 100%;
   height: auto;
-  filter: grayscale(1) contrast(1.25);
-  mix-blend-mode: luminosity;
-  opacity: .67;
 }
 
 .account-plan-highlight {
@@ -264,14 +270,14 @@ async function changeSession() {
   height: 44px;
   place-items: center;
   padding: 0;
-  border: 1px solid #cddbd0;
+  border: 1px solid var(--app-line);
   border-radius: 50%;
-  background: #fff;
+  background: var(--app-surface);
   color: var(--ink);
   cursor: pointer;
 }
 
-.account-dialog-close:hover:enabled { background: #e7f0e7; }
+.account-dialog-close:hover:enabled { background: var(--app-hover); }
 
 .account-dialog-body {
   min-width: 0;
@@ -291,12 +297,16 @@ async function changeSession() {
 
 .account-dialog-body > p {
   margin: 9px 0 27px;
-  color: #4e6358;
+  color: var(--app-muted);
 }
 
 .account-dialog-form {
   display: grid;
   gap: 16px;
+}
+
+.account-dialog-body > h2 + .account-dialog-form {
+  margin-top: 20px;
 }
 
 .account-field {
@@ -311,9 +321,9 @@ async function changeSession() {
 .account-password {
   width: 100%;
   min-width: 0;
-  border: 1px solid #adbfb3;
+  border: 1px solid var(--app-line);
   border-radius: 9px;
-  background: #fff;
+  background: var(--app-surface);
   color: var(--ink);
 }
 
@@ -353,9 +363,9 @@ async function changeSession() {
   cursor: pointer;
 }
 
-.account-password-toggle:hover:enabled { background: #eef3e9; }
+.account-password-toggle:hover:enabled { background: var(--app-hover); }
 .account-field > input:focus-visible,
-.account-password:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.account-password:has(input:focus-visible) { outline: 2px solid var(--app-focus); outline-offset: 2px; }
 .account-password input:focus-visible { outline: none; }
 
 .account-dialog-primary {
@@ -364,22 +374,22 @@ async function changeSession() {
   padding: 9px 16px;
   border: 0;
   border-radius: 9px;
-  background: var(--ink);
-  color: #fff;
+  background: var(--app-action);
+  color: var(--app-on-action);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
 }
 
-.account-dialog-primary:hover:enabled { background: #1b573e; }
+.account-dialog-primary:hover:enabled { background: var(--app-action-hover); }
 .workspace-info-dialog button:disabled { opacity: .65; cursor: default; }
 
 .account-dialog-error {
   margin: 0;
   padding: 9px 11px;
   border-radius: 7px;
-  background: #fff2ef;
-  color: #802d22;
+  background: var(--app-danger-surface);
+  color: var(--app-danger);
   overflow-wrap: anywhere;
 }
 
@@ -421,11 +431,11 @@ async function changeSession() {
 
   .account-dialog-close {
     inset: 12px 12px auto auto;
-    background: #eff6ee;
+    background: var(--app-surface);
   }
 
   .account-dialog-close:focus-visible {
-    outline-color: #fff;
+    outline-color: var(--app-focus);
   }
 
   .account-dialog-body {
@@ -447,9 +457,5 @@ async function changeSession() {
     padding-inline: 3px;
   }
 
-  .about-schedflow {
-    gap: 4px;
-    padding-inline: 6px;
-  }
 }
 </style>

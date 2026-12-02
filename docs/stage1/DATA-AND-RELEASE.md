@@ -41,6 +41,14 @@ Subject rules apply across semesters by default. An explicitly approved semester
 
 Planning dates let a registrar prepare classes in advance. Confirmed dates are required for assessment placement and release. Confirming a calendar revalidates any preliminary placements against its teaching dates and reports existing conflicts before allowing release. Automatic horizon creation never overwrites approved dates or reopens closed terms.
 
+### Standard draft provisioning
+
+The application stores its initial default offering rules by catalog code, program, year level, and semester. The resolver applies existing term exceptions before generating drafts. Courses with uncertain year or semester placement can remain selectable without generating a draft for every plausible combination. Track drafts still need a confirmed section-to-track mapping. [Default offering rules](../../config/scheduling-standard.php) · [BSIT semester map](../subject-catalog/BSIT.md#semester-evidence-and-planning-defaults) · [CISC service-subject semester map](../subject-catalog/CISC-SERVICE-SUBJECTS.md#semester-evidence-by-receiving-program)
+
+The term initialization command provisions open first and second semesters within the current and upcoming academic years. Opening an eligible term in the registrar editor also provisions it if needed. The term transaction stores the draft cards and a one-time provisioning marker in the existing term draft. It skips existing lectures for the same subject and section and preserves existing assignments, placements, releases, and custom section settings. The marker prevents reruns from recreating removed cards.
+
+A standard draft stores the subject, section, and any required lab links. An unset room and off-site venue represent the **Internal** default. The registrar chooses instructors and lab groups in the card builder. Existing validation applies and saves the completed lecture and lab package together. Unassigned drafts stay out of placement, assessment eligibility, and publication. **Clear edits** restores the published schedule while retaining current unassigned templates. [Current draft validation](../../app/Scheduling/DraftRules.php)
+
 ## Transactions and calendar checks
 
 - Keep term-scoped writes in one PostgreSQL transaction. Lock the term row before loading resources, current locks, and the working revision. Validate and commit the complete change, including dependent cards and placements. Increment the term revision once per successful operation. Version-check writes after acquiring the lock. Serialize effective catalog edits with the affected term writes and advance the revisions of affected open terms. Locks, failed validation, and failed database operations leave the previous saved state intact.

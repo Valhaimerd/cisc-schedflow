@@ -1,5 +1,75 @@
-import type { Page } from "@playwright/test";
-import { expect, test } from "./workspace-test";
+import type { Locator, Page } from "@playwright/test";
+import { academicTermMenu, academicTermPicker, chooseAcademicTerm, expect, test } from "./workspace-test";
+import { academicYearLabel, semesterLabels } from "../../resources/js/explore/academic-terms";
+
+test("the compact term picker applies a year only after a semester is chosen", async ({ page }) => {
+  await page.goto("/explore");
+  const picker = academicTermPicker(page);
+  const menu = academicTermMenu(page);
+  await expect(picker).toHaveText("2026–2027 · Sem 1", { timeout: 2000 });
+  expect((await picker.boundingBox())!.width).toBeLessThan(180);
+  await picker.press("Enter");
+  const years = menu.getByRole("group", { name: "Academic years" });
+  const semesters = menu.getByRole("group", { name: "Semesters" });
+  await expect(years.getByRole("button")).toHaveText(["2025–2026", "2026–2027"]);
+  await expect(years.getByRole("button", { name: "2026–2027" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(semesters.getByRole("button")).toHaveText(["First semester", "Second semester", "Midyear"]);
+  await expect(picker).toHaveText("2026–2027 · Sem 1");
+  await menu.getByRole("button", { name: "Back to academic years" }).click();
+  await years.getByRole("button", { name: "2026–2027" }).click();
+  await expect(semesters.getByRole("button")).toHaveText(["First semester"]);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveText("2026–2027 · Sem 1");
+
+  await picker.click();
+  await years.getByRole("button", { name: "2025–2026" }).click();
+  await semesters.getByRole("button", { name: "Second semester" }).click();
+  await expect(menu).toBeHidden();
+  await expect(picker).toBeFocused();
+  await expect(picker).toHaveText("2025–2026 · Sem 2");
+  await picker.click();
+  await page.getByRole("button", { name: "Fit Center", exact: true }).click();
+  await expect(menu).toBeHidden();
+  await expect(picker).toHaveText("2025–2026 · Sem 2");
+});
+
+test("the term picker slides between steps and respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/explore");
+  const picker = academicTermPicker(page);
+  const menu = academicTermMenu(page);
+  const years = menu.getByRole("group", { name: "Academic years" });
+  const semesters = menu.getByRole("group", { name: "Semesters" });
+  const activeYear = years.getByRole("button", { name: "2026–2027" });
+
+  const slideOffset = (step: Locator) => step.evaluate((list) => {
+    const animation = list.closest(".term-step")?.getAnimations()[0];
+    const transform = (animation?.effect as KeyframeEffect | undefined)?.getKeyframes()[0]?.transform;
+    return typeof transform === "string" ? new DOMMatrix(transform).m41 : 0;
+  });
+
+  await picker.click();
+  await activeYear.click();
+  expect(await slideOffset(semesters)).toBeGreaterThan(0);
+  await expect(semesters.getByRole("button", { name: "First semester" })).toBeFocused();
+  await menu.getByRole("button", { name: "Back to academic years" }).click();
+  expect(await slideOffset(years)).toBeLessThan(0);
+  await expect(activeYear).toBeFocused();
+
+  await activeYear.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeFocused();
+  await picker.press("Enter");
+  expect(await slideOffset(years)).toBe(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await activeYear.press("Enter");
+  await expect(semesters.getByRole("button", { name: "First semester" })).toBeFocused();
+  expect(await slideOffset(semesters)).toBe(0);
+});
 
 async function buildRequiredLab(page: Page) {
   const toggle = page.getByRole("button", { name: "Faculty Loading Cards", exact: true });
@@ -18,17 +88,32 @@ async function buildRequiredLab(page: Page) {
   await toggle.click();
 }
 
-test("manual finalization lists and blocks missing lab placements", async ({ page, isMobile }) => {
+test("manual finalization skips untouched groups and flags a missing lab after the lecture is placed", async ({ page, isMobile }) => {
   test.skip(isMobile);
   await page.clock.setFixedTime(new Date("2026-12-15T10:00:00+08:00"));
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   await buildRequiredLab(page);
-  await page.getByRole("button", { name: "Finalize", exact: true }).click();
+  const finalize = page.getByRole("button", { name: "Finalize", exact: true });
+  await finalize.click();
   const warning = page.getByRole("dialog", { name: "Finalize academic term" });
-  await expect(warning.getByText(/required lab.*unplaced/i)).toBeVisible();
-  await expect(warning.getByText(/Computer Programming.*BSIT 1A/i)).toBeVisible();
-  await expect(warning.getByRole("button", { name: "Finalize", exact: true })).toBeDisabled();
+  const confirm = warning.getByRole("button", { name: "Finalize", exact: true });
+  await warning.getByRole("checkbox", { name: /I understand/ }).check();
+  await expect(confirm).toBeEnabled();
+  await expect(warning.getByRole("listitem")).toHaveCount(0);
+  await warning.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("button", { name: "Schedule Builder", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Room schedule editor" });
+  const lecture = editor.getByRole("region", { name: "Premade cards" }).getByRole("button", { name: /Computer Programming 1(?!, Lab).*BSIT 1A/ });
+  const grid = editor.getByRole("region", { name: "Monday to Sunday timetable" });
+  await lecture.dragTo(grid.locator(".week-column").nth(6), { targetPosition: { x: 20, y: 4 } });
+  await expect(grid.getByRole("button", { name: /Computer Programming 1.*Sunday/ })).toBeVisible();
+  await editor.getByRole("button", { name: "Close editor" }).click();
+  await finalize.click();
+  await warning.getByRole("checkbox", { name: /I understand/ }).check();
+  await expect(warning.getByRole("listitem").filter({ hasText: /Computer Programming 1.*BSIT 1A.*Unplaced part 1/ })).toBeVisible();
+  await expect(confirm).toBeDisabled();
 });
 
 test("the registrar can close a term early only in its final month after confirmation", async ({ page, isMobile }) => {
@@ -39,8 +124,7 @@ test("the registrar can close a term early only in its final month after confirm
   const finalize = terms.getByRole("button", { name: "Finalize", exact: true });
   const warning = page.getByRole("dialog", { name: "Finalize academic term" });
   const confirm = warning.getByRole("button", { name: "Finalize", exact: true });
-  const year = terms.getByRole("combobox", { name: "Academic year" });
-  const semester = terms.getByRole("combobox", { name: "Semester" });
+  const picker = academicTermPicker(page);
   const finalized = terms.getByText("Term finalized", { exact: true });
 
   await expect(page.getByRole("button", { name: "Finalize", exact: true })).toHaveCount(0);
@@ -65,9 +149,17 @@ test("the registrar can close a term early only in its final month after confirm
   await expect(booking).toBeVisible();
   await page.getByRole("button", { name: "Close editor" }).click();
   await finalize.click();
+  await warning.getByRole("checkbox", { name: /I understand/ }).check();
   await expect(confirm).toBeDisabled();
+  await expect(warning.getByRole("listitem").filter({ hasText: /Computer Programming 1.*Lecture.*Unplaced part 1/ })).toBeVisible();
   await warning.getByRole("button", { name: "Cancel" }).click();
   await expect(finalize).toBeFocused();
+
+  await page.getByRole("button", { name: "Schedule Builder", exact: true }).click();
+  const lecture = labs.getByRole("button", { name: /Computer Programming 1(?!, Lab).*BSIT 1A/ });
+  await lecture.dragTo(grid.locator(".week-column").nth(5), { targetPosition: { x: 20, y: 4 } });
+  await expect(grid.getByRole("button", { name: /Computer Programming 1.*Saturday/ })).toBeVisible();
+  await page.getByRole("button", { name: "Close editor" }).click();
   await finalize.click();
   await warning.getByRole("checkbox", { name: /I understand/ }).check();
   await confirm.click();
@@ -91,38 +183,36 @@ test("the registrar can close a term early only in its final month after confirm
   await expect(booking).toHaveAttribute("draggable", "false");
   await page.getByRole("button", { name: "Close editor" }).click();
 
-  await semester.selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await expect(builder.getByRole("textbox", { name: "Subject", exact: true })).toBeEnabled();
   await finalize.click();
   await expect(warning.getByText(/May 31, 2027/)).toBeVisible();
   await expect(confirm).toBeDisabled();
   await warning.getByRole("button", { name: "Cancel" }).click();
   await editor.click();
-  await expect(semester).toHaveValue("1");
+  await expect(picker).toHaveText("2026–2027 · Sem 1");
   await editor.click();
   await expect(finalized).toBeVisible();
 
-  await year.selectOption("2027");
-  await semester.selectOption("3");
+  await chooseAcademicTerm(page, 2027, 3);
   await finalize.click();
   await expect(warning.getByText(/July 31, 2028/)).toBeVisible();
   await expect(confirm).toBeDisabled();
 });
 
 for (const { name, lastMinute, nextMinute, academicYear, semester, nextSemester } of [
-  { name: "First semester", lastMinute: "2026-12-31T23:59:59+08:00", nextMinute: "2027-01-01T00:00:00+08:00", academicYear: "2026", semester: "1", nextSemester: "2" },
-  { name: "Second semester", lastMinute: "2027-05-31T23:59:59+08:00", nextMinute: "2027-06-01T00:00:00+08:00", academicYear: "2026", semester: "2", nextSemester: "3" },
-  { name: "Midyear", lastMinute: "2027-07-31T23:59:59+08:00", nextMinute: "2027-08-01T00:00:00+08:00", academicYear: "2026", semester: "3", nextSemester: "1" },
-]) {
+  { name: "First semester", lastMinute: "2026-12-31T23:59:59+08:00", nextMinute: "2027-01-01T00:00:00+08:00", academicYear: 2026, semester: 1, nextSemester: 2 },
+  { name: "Second semester", lastMinute: "2027-05-31T23:59:59+08:00", nextMinute: "2027-06-01T00:00:00+08:00", academicYear: 2026, semester: 2, nextSemester: 3 },
+  { name: "Midyear", lastMinute: "2027-07-31T23:59:59+08:00", nextMinute: "2027-08-01T00:00:00+08:00", academicYear: 2026, semester: 3, nextSemester: 1 },
+] as const) {
   test(`${name} becomes read-only when its final month ends`, async ({ page, isMobile }) => {
     test.skip(isMobile);
     const editor = page.getByRole("switch", { name: "Editor mode" });
-    const year = page.getByRole("combobox", { name: "Academic year" });
-    const term = page.getByRole("combobox", { name: "Semester" });
+    const picker = academicTermPicker(page);
     await page.clock.setFixedTime(new Date(lastMinute));
     await page.goto("/explore");
-    await expect(year).toHaveValue(academicYear);
-    await expect(term).toHaveValue(semester);
+    await expect(picker).toContainText(academicYearLabel(academicYear));
+    await expect(picker).toHaveAccessibleDescription(name);
     await editor.click();
     await expect(page.getByRole("button", { name: "Finalize", exact: true })).toBeEnabled();
 
@@ -130,10 +220,9 @@ for (const { name, lastMinute, nextMinute, academicYear, semester, nextSemester 
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.getByText("Term finalized", { exact: true })).toBeVisible();
     await page.reload();
-    await expect(term).toHaveValue(nextSemester);
+    await expect(picker).toHaveAccessibleDescription(semesterLabels[nextSemester]);
     await editor.click();
-    await year.selectOption(academicYear);
-    await term.selectOption(semester);
+    await chooseAcademicTerm(page, academicYear, semester);
     await expect(page.getByText("Term finalized", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Finalize", exact: true })).toHaveCount(0);
   });

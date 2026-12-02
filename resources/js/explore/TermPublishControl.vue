@@ -220,10 +220,9 @@ async function confirm() {
 </script>
 
 <template>
-  <button ref="launcher" type="button" class="overlay-toggle publish-launcher" aria-haspopup="dialog"
+  <button ref="launcher" type="button" class="overlay-toggle workspace-icon-control publish-launcher" aria-label="Publish" aria-haspopup="dialog"
     :disabled="disabled" :data-loading="loadingSnapshot || loading || undefined" @click="open">
-    <WorkspaceNavIcon name="publish" />
-    Publish
+    <WorkspaceNavIcon name="publish" label="Publish" />
   </button>
   <dialog ref="dialog" class="publish-dialog" aria-labelledby="publish-heading" v-on="backdrop" @cancel.prevent="cancel">
     <div class="publish-layout">
@@ -318,11 +317,11 @@ async function confirm() {
 }
 
 .publish-dialog {
-  --publish-muted: #4d6459;
-  --publish-soft: #f2f6f0;
-  --publish-positive: #eaf3eb;
-  --publish-negative: #843226;
-  --publish-warning: #fff1e9;
+  --publish-muted: var(--app-muted);
+  --publish-soft: var(--app-inset);
+  --publish-positive: var(--app-positive-surface);
+  --publish-negative: var(--app-danger);
+  --publish-warning: light-dark(#fff1e9, #4d3029);
   box-sizing: border-box;
   width: min(880px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
@@ -330,10 +329,10 @@ async function confirm() {
   border: 1px solid var(--line);
   border-radius: 12px;
   color: var(--ink);
-  background: #fff;
+  background: var(--app-surface);
 }
 
-.publish-dialog::backdrop { background: #173d33a6; }
+.publish-dialog::backdrop { background: var(--app-backdrop); }
 .publish-layout { display: flex; flex-direction: column; max-height: inherit; }
 .publish-layout :is(h2, h3, p, ul, dl, dd) { margin: 0; }
 .publish-layout h2 { font-size: 1.25rem; }
@@ -371,8 +370,8 @@ async function confirm() {
 .publish-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
 .publish-clear { margin-inline-end: auto; }
 .publish-clear:enabled { color: var(--publish-negative); }
-.publish-primary:enabled { background: var(--ink); color: #fff; }
-.publish-danger:enabled { background: var(--publish-negative); color: #fff; }
+.publish-primary:enabled { background: var(--app-action); color: var(--app-on-action); }
+.publish-danger:enabled { background: var(--app-danger-action); color: var(--app-on-danger-action); }
 .publish-retry { justify-self: start; }
 
 @media (max-width: 480px) {

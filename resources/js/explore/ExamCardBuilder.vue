@@ -296,7 +296,7 @@ function promote(kind: Category) {
         <button v-for="(name, kind) in categoryNames" :key="kind" type="button" :aria-pressed="category === kind" @click="selectCategory(kind)">{{ name }}</button>
       </div>
     </header>
-    <BuilderCatalog :items="shownOptions" :category="category" :open="open" :locked="editingLocked"
+    <BuilderCatalog :items="shownOptions" :category="category" :open="open" :locked="editingLocked" show-hint
       :empty="category !== 'proctor' && !assessmentCatalog.sections.length ? 'Place a class with an active instructor in this term to add its section and subject.' : `No matching ${categoryNames[category].toLowerCase()} cards.`"
       @dragstart="(event, option) => startDrag(event, category, option.value)" @dragend="dragged = null"
       @add="(option) => addComponent(category, option.value)" />

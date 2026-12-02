@@ -3,7 +3,9 @@
 namespace Tests\Feature\Scheduling;
 
 use App\Scheduling\ClassCatalog;
+use App\Scheduling\TransferFiles;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -36,6 +38,205 @@ class PublicationTest extends TestCase
         DB::table('scheduling.term_faculty')->insert([
             'term_id' => self::TERM, 'id' => 'teacher', 'name' => 'Fixture Instructor', 'active' => true, 'cisc' => false,
         ]);
+    }
+
+    public function test_transfer_timetable_limits_guest_print_to_one_published_resource_and_pins_downloads(): void
+    {
+        $this->storeTransferFixture();
+        $url = $this->termUrl.'/transfer/timetable?scope=venue&keys[]=g3';
+        $this->getJson($url)->assertOk()->assertJsonPath('entryCount', 1)
+            ->assertJsonPath('groups.0.entries.0.start', 9)
+            ->assertJsonMissingPath('groups.0.entries.0.instructor')->assertJsonPath('options.faculty', []);
+        $this->getJson($url.'&source=draft')->assertForbidden();
+        $this->getJson($url.'&keys[]=g2')->assertForbidden();
+        $this->getJson($url.'&format=xlsx')->assertForbidden();
+        $this->getJson($this->termUrl.'/transfer/timetable?scope=faculty')->assertForbidden();
+        $this->getJson($url.'&version=obsolete')->assertConflict();
+        $this->getJson($url.'&mode=exam&week=2026-11-23')->assertOk()->assertJsonPath('entryCount', 0);
+        $this->getJson($url.'&mode=exam&week=2027-05-24')->assertUnprocessable();
+        DB::table('scheduling.releases')->where('id', self::TERM)->update(['draft_checkpoint' => json_encode([
+            'calendar' => ['startsOn' => '2026-08-10', 'endsOn' => '2026-12-18', 'nonTeachingDates' => []],
+        ])]);
+        $this->getJson($url)->assertOk()->assertJsonPath('term.startsOn', '2026-08-10')->assertJsonPath('term.endsOn', '2026-12-18');
+        $this->getJson($url.'&mode=exam&week=2026-12-21')->assertUnprocessable();
+        $this->signIn();
+        $this->getJson($url.'&source=draft')->assertOk()->assertJsonPath('version', '4')
+            ->assertJsonPath('groups.0.entries.0.start', 10);
+        $this->getJson($url)->assertOk()->assertJsonPath('groups.0.entries.0.start', 9);
+    }
+
+    public function test_transfer_print_uses_published_faculty_identity_and_counts_dual_roles_once(): void
+    {
+        $this->storeTransferFixture();
+        config(['scheduling.faculty_enabled' => true]);
+        DB::statement('create table scheduling.faculty_accounts (auth_id text, faculty_id text)');
+        DB::table('scheduling.faculty_accounts')->insert(['auth_id' => self::REGISTRAR, 'faculty_id' => 'viewer']);
+        DB::statement('alter table scheduling.releases add column faculty_meetings text');
+        $member = ['id' => 'teacher', 'name' => 'Released Faculty'];
+        DB::table('scheduling.releases')->update(['faculty_meetings' => json_encode([
+            'exam-meeting' => ['instructor' => $member, 'proctor' => $member],
+        ])]);
+        $this->withSession(['schedule_faculty' => ['id' => self::REGISTRAR, 'expires' => now()->addHour()->timestamp]]);
+        $url = $this->termUrl.'/transfer/timetable?scope=faculty&keys[]=teacher&mode=exam&week=2026-11-30';
+        $this->getJson($url)->assertOk()->assertJsonPath('entryCount', 1)
+            ->assertJsonPath('groups.0.entries.0.proctor', 'Released Faculty');
+        $this->getJson($url.'&format=ics')->assertForbidden();
+    }
+
+    public function test_registrar_downloads_selected_revision_using_real_file_writers(): void
+    {
+        $this->storeTransferFixture();
+        $this->signIn();
+        $url = $this->termUrl.'/transfer/timetable?scope=section&keys[]=BSIT%201A&mode=all&version='.self::TERM;
+        $csv = $this->get($url.'&format=csv')->assertOk()->streamedContent();
+        $this->assertStringContainsString('Understanding the Self', $csv);
+        $this->assertStringContainsString('09:00', $csv);
+        $book = $this->get($url.'&format=xlsx')->assertOk()->baseResponse;
+        $path = $book->getFile()->getPathname();
+        try {
+            $sheets = (new TransferFiles)->readTables(new UploadedFile($path, 'example.xlsx', null, null, true));
+            $this->assertArrayHasKey('Class Schedule', $sheets);
+            $this->assertArrayHasKey('Reserved Schedule', $sheets);
+        } finally {
+            unlink($path);
+        }
+        $calendar = $this->get($url.'&format=ics')->assertOk()->streamedContent();
+        $this->assertStringContainsString('BEGIN:VCALENDAR', $calendar);
+        $this->assertSame(2, substr_count($calendar, 'BEGIN:VEVENT'));
+        $this->assertStringContainsString('RRULE:FREQ=WEEKLY;', $calendar);
+    }
+
+    private function storeTransferFixture(): void
+    {
+        $draft = $this->draft();
+        DB::table('scheduling.releases')->insert(['term_id' => self::TERM, 'id' => self::TERM, 'working_revision' => 3,
+            'entries' => json_encode($draft['entries']), 'published_at' => '2026-11-24 12:00:00']);
+        $draft['entries'][0]['start'] = 10;
+        $draft['entries'][0]['end'] = 13;
+        DB::table('scheduling.drafts')->insert(['term_id' => self::TERM, 'state' => json_encode($draft)]);
+    }
+
+    public function test_dated_assessments_use_the_calendar_day_and_selected_version_bounds_in_every_timetable_format(): void
+    {
+        $this->storeTransferFixture();
+        $draft = $this->draft();
+        $exam = array_replace($draft['entries'][1], ['day' => 6, 'date' => '2026-12-01']);
+        unset($exam['roomLabel']);
+        $draft['entries'] = [$draft['entries'][0], $exam,
+            array_replace($exam, ['id' => 'later', 'date' => '2026-12-02']),
+            array_replace($exam, ['id' => 'invalid', 'date' => '2026-11-31']),
+        ];
+        $this->storeDraft($draft);
+        DB::table('scheduling.releases')->where('id', self::TERM)->update([
+            'entries' => json_encode($draft['entries']),
+            'draft_checkpoint' => json_encode(['calendar' => ['startsOn' => '2026-08-01', 'endsOn' => '2026-12-01']]),
+        ]);
+        $url = $this->termUrl.'/transfer/timetable?scope=venue&keys[]=g3&mode=exam&week=2026-11-30';
+        $this->getJson($url)->assertOk()->assertJsonPath('entryCount', 1)
+            ->assertJsonPath('groups.0.label', 'CISC Room 1')
+            ->assertJsonPath('groups.0.entries.0.date', '2026-12-01')->assertJsonPath('groups.0.entries.0.day', 1);
+        $this->signIn();
+        $this->getJson($url.'&source=draft')->assertOk()->assertJsonPath('entryCount', 2)
+            ->assertJsonPath('groups.0.entries.0.day', 1)->assertJsonPath('groups.0.entries.1.day', 2);
+        $csv = $this->get($url.'&format=csv')->assertOk()->streamedContent();
+        $this->assertStringContainsString('Tuesday,2026-12-01,13:00,14:00', $csv);
+        $file = $this->get($url.'&format=xlsx')->assertOk()->baseResponse->getFile()->getPathname();
+        try {
+            $sheets = (new TransferFiles)->readTables(new UploadedFile($file, 'exam.xlsx', null, null, true));
+            $this->assertSame(['Tuesday'], array_column($sheets['Reserved Schedule']['rows'], 'Weekday'));
+            $this->assertSame(['2026-12-01'], array_column($sheets['Reserved Schedule']['rows'], 'Date'));
+            $this->assertSame(['CISC Room 1'], array_column($sheets['Reserved Schedule']['rows'], 'Room or venue'));
+        } finally {
+            unlink($file);
+        }
+        $ics = $this->get($url.'&format=ics')->assertOk()->streamedContent();
+        $this->assertSame(1, substr_count($ics, 'BEGIN:VEVENT'));
+        $this->assertStringContainsString('DTSTART:20261201T050000Z', $ics);
+        $this->assertStringContainsString('LOCATION:CISC Room 1', $ics);
+    }
+
+    public function test_standard_cards_are_private_term_drafts_and_removals_persist(): void
+    {
+        config(['scheduling.standard_cards' => true]);
+        $this->signIn();
+        $snapshot = $this->getJson($this->termUrl.'/editor')->assertOk()->json();
+        $cards = collect($snapshot['cards']);
+        $lecture = $cards->firstWhere(fn ($card) => $card['label'] === 'IT51' && $card['section'] === 'BSIT 2A');
+        $external = $cards->firstWhere(fn ($card) => $card['label'] === 'GEC 11' && $card['section'] === 'BSIT 1A');
+        $this->assertTrue($lecture['standardTemplate']);
+        $this->assertSame('', $lecture['instructor']);
+        $this->assertSame(['curriculum:it51a'], $lecture['requiredLabComponentIds']);
+        $this->assertTrue($external['externalSubject']);
+        $this->assertArrayNotHasKey('externalVenue', $external);
+        $this->assertTrue($cards->contains(fn ($card) => $card['label'] === 'ESC33' && $card['section'] === 'BSEE 2A'));
+        $this->assertFalse($cards->contains(fn ($card) => $card['section'] === 'BSEE 2B' || $card['label'] === 'IT 52'));
+        $bsee = array_values(array_filter($snapshot['catalog']['sections'], fn ($section) => $section['programs'] === ['BSEE']));
+        $this->assertSame(['bsee2a'], array_column($bsee, 'id'));
+        $this->assertNull($bsee[0]['students']);
+        $this->getJson($this->termUrl.'/weekly')->assertJsonCount(0, 'entries');
+        $this->getJson($this->termUrl.'/release')->assertJsonPath('unplacedCards', 0);
+        $releaseId = $this->postJson($this->termUrl.'/release', ['expectedRevision' => $snapshot['revision']])->assertCreated()->json('releaseId');
+
+        $this->postJson($this->termUrl.'/commands', ['expectedRevision' => $snapshot['revision'], 'action' => 'schedule', 'input' => [
+            'cards' => $snapshot['cards'], 'entries' => [['id' => 'attempt', 'cardId' => $external['id'], 'part' => 0,
+                'roomId' => 'g1', 'day' => 0, 'start' => 8]],
+        ]])->assertUnprocessable()->assertJsonPath('message', 'Assign faculty before placing a standard class card.');
+
+        $retained = $cards->reject(fn ($card) => $card['id'] === $external['id'])->values()->all();
+        $revision = $this->postJson($this->termUrl.'/commands', ['expectedRevision' => $snapshot['revision'], 'action' => 'schedule',
+            'input' => ['cards' => $retained, 'entries' => []]])->assertOk()->json('revision');
+        $this->getJson($this->termUrl.'/editor')->assertOk()->assertJsonPath('revision', $revision)->assertJsonPath('cards', $retained);
+        $this->getJson($this->termUrl.'/release')->assertJsonPath('hasScheduleEdits', false);
+        $this->postJson($this->termUrl.'/commands', ['expectedRevision' => $revision, 'action' => 'clear-unpublished',
+            'input' => ['publishedReleaseId' => $releaseId]])->assertOk()->assertJsonPath('cards', $retained);
+    }
+
+    public function test_standard_card_can_be_completed_as_an_internal_class(): void
+    {
+        config(['scheduling.standard_cards' => true]);
+        $this->signIn();
+        $snapshot = $this->getJson($this->termUrl.'/editor')->assertOk()->json();
+        $cards = $snapshot['cards'];
+        $index = collect($cards)->search(fn ($card) => $card['label'] === 'GEC 11' && $card['section'] === 'BSIT 1A');
+        $cards[$index]['instructor'] = 'Fixture Instructor';
+        $command = $this->termUrl.'/commands';
+        $updated = $this->postJson($command, ['expectedRevision' => $snapshot['revision'], 'action' => 'schedule', 'input' => [
+            'cards' => $cards, 'entries' => [['id' => 'class-meeting', 'cardId' => $cards[$index]['id'], 'part' => 0,
+                'roomId' => 'g1', 'day' => 0, 'start' => 8]],
+        ]])->assertOk();
+        $updated->assertJsonMissingPath("cards.$index.standardTemplate")
+            ->assertJsonPath('entries.0.roomId', 'g1')
+            ->assertJsonPath('entries.0.externalSubject', true);
+        $this->getJson($this->termUrl.'/weekly')->assertJsonCount(0, 'entries');
+    }
+
+    public function test_standard_cards_follow_the_semester_and_leave_midyear_empty(): void
+    {
+        config(['scheduling.standard_cards' => true]);
+        $this->signIn();
+        foreach ([2, 3] as $semester) {
+            $term = 'a6731091-5853-44f0-95dc-ad570dae3eb'.($semester + 1);
+            DB::table('scheduling.terms')->insert([
+                'id' => $term, 'academic_year_start' => 2027, 'semester' => $semester, 'starts_on' => '2028-01-01',
+                'ends_on' => '2028-07-31', 'early_close_on' => '2028-07-01', 'calendar_confirmed' => false, 'revision' => 0,
+            ]);
+            $snapshot = $this->getJson('/schedules/terms/'.$term.'/editor')->assertOk()->json();
+            if ($semester === 3) {
+                $this->assertSame([], $snapshot['cards']);
+                $this->assertSame(0, $snapshot['revision']);
+
+                continue;
+            }
+            $cards = collect($snapshot['cards']);
+            $this->assertTrue($cards->contains(fn ($card) => $card['label'] === 'IT 52' && $card['section'] === 'BSIT 2A'));
+            $this->assertFalse($cards->contains(fn ($card) => $card['label'] === 'IT51'));
+            $this->assertTrue($cards->contains(fn ($card) => $card['label'] === 'GEE 22' && $card['section'] === 'BSMA 1A'
+                && $card['requiredLabComponentIds'] === ['service:gee22a']));
+            $sections = collect($snapshot['catalog']['sections'])->keyBy('id');
+            $this->assertContains('service:gee13', $sections['abphilo1a']['subjectIds']);
+            $this->assertContains('service:gee13', $sections['abphilo2a']['subjectIds']);
+            $this->assertFalse($cards->contains(fn ($card) => str_starts_with($card['section'], 'ABPHILO')));
+        }
     }
 
     public function test_registrar_can_approve_exact_revision_and_live_editor_saves_stay_private_until_approved(): void
@@ -195,6 +396,26 @@ class PublicationTest extends TestCase
             ->assertOk()->assertJsonPath('revision', 5)->assertJsonPath('entries.1.date', '2026-12-31');
     }
 
+    public function test_assessment_can_be_placed_and_published_in_a_recurring_class_slot(): void
+    {
+        $draft = $this->draft();
+        unset($draft['entries'][1]['proctor']);
+        $this->storeDraft($draft);
+        $this->signIn();
+
+        $draft['entries'][1]['start'] = 9;
+        $draft['entries'][1]['end'] = 10;
+        $this->postJson($this->termUrl.'/commands', [
+            'action' => 'schedule',
+            'expectedRevision' => 4,
+            'input' => ['cards' => $draft['cards'], 'entries' => $draft['entries']],
+        ])->assertOk()->assertJsonPath('entries.1.start', 9)
+            ->assertJsonCount(0, 'suspensions');
+
+        $this->getJson($this->termUrl.'/release')->assertOk()->assertJsonPath('blockers', []);
+        $this->postJson($this->termUrl.'/release', ['expectedRevision' => 5])->assertCreated();
+    }
+
     public function test_builder_saves_ordered_changes_in_one_revision_or_rolls_back_the_entire_draft(): void
     {
         $draft = $this->draft();
@@ -323,6 +544,39 @@ class PublicationTest extends TestCase
         }
         $this->assertArrayHasKey('curriculum:it51', $definitions);
         $this->assertFalse($definitions['curriculum:it51']['external'] ?? false);
+    }
+
+    public function test_finalize_requires_both_lecture_and_lab_only_after_the_group_is_started(): void
+    {
+        $this->travelTo(now('Asia/Manila')->setDate(2026, 12, 15));
+        $this->signIn();
+        $draft = $this->draft();
+        $lecture = $draft['cards'][0] + ['requiredLabComponentIds' => ['lab-component']];
+        $lab = array_replace($draft['cards'][0], [
+            'id' => 'lab-1', 'label' => 'GEC 11 Lab', 'componentId' => 'lab-component', 'parts' => [90, 90],
+            'lab' => ['lectureId' => $lecture['id'], 'baseSection' => $lecture['section']],
+        ]);
+        $draft['cards'] = [$lecture, $lab];
+        $lectureMeeting = $draft['entries'][0];
+        $labMeeting = array_replace($lectureMeeting, [
+            'id' => 'lab-meeting-1', 'cardId' => $lab['id'], 'start' => 12, 'end' => 13.5,
+        ]);
+        $secondLabMeeting = array_replace($labMeeting, ['id' => 'lab-meeting-2', 'part' => 1, 'start' => 13.5, 'end' => 15]);
+        $finalize = fn () => $this->postJson($this->termUrl.'/commands', [
+            'action' => 'finalize', 'expectedRevision' => 4, 'input' => [],
+        ]);
+
+        foreach ([[$lectureMeeting], [$labMeeting, $secondLabMeeting], [$lectureMeeting, $labMeeting]] as $placements) {
+            $this->storeDraft(array_replace($draft, ['entries' => $placements]));
+            $finalize()->assertUnprocessable();
+        }
+
+        $this->storeDraft(array_replace($draft, ['entries' => []]));
+        $finalize()->assertOk()
+            ->assertJsonPath('term.closed', true)
+            ->assertJsonCount(2, 'cards')
+            ->assertJsonCount(0, 'entries');
+        $this->assertDatabaseCount('scheduling.releases', 0);
     }
 
     private function signIn(string $email = 'registrar1@cisc.schedflow'): void

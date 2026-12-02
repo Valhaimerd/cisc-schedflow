@@ -1,8 +1,12 @@
+<script setup lang="ts">
+withDefaults(defineProps<{ message?: string }>(), { message: "Saving…" });
+</script>
+
 <template>
   <div class="builder-saving-overlay">
     <div class="builder-saving-card" role="status">
       <span class="card-save-spinner" aria-hidden="true"></span>
-      <span>Saving…</span>
+      <span>{{ message }}</span>
     </div>
   </div>
 </template>
@@ -27,7 +31,7 @@
   padding: 16px 20px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--app-surface);
   color: var(--ink);
   font-size: 14px;
   font-weight: 750;

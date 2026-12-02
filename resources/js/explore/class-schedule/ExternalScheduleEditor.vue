@@ -13,7 +13,7 @@ import { assessmentDate, assessmentDateLabel, assessmentWeekDates, duration, mon
 import { clickedScheduleBackground, useScheduleMove } from "../use-schedule-move";
 import { placementShapeIssue } from "../schedule-placement";
 import { externalCardMatches, externalResourcesFor, isMappedRoom, resourceTypes, type ExternalResource, type ExternalResourceKey, type ResourceType } from "./external-resources";
-import { blockStates, describeConflict, entryVenue, externalEntryForCard, externalPlacementIssue, resourceKey, scheduleConflicts, type ScheduleConflictContext } from "./external-schedule";
+import { blockStates, describeConflict, entryVenue, externalEntryForCard, externalPlacementIssue, resourceKey, scheduleConflicts } from "./external-schedule";
 import { venueName } from "./fixtures";
 
 const scheduleFaculty = useScheduleFaculty();
@@ -23,7 +23,7 @@ const props = defineProps<{
   locked: boolean; externalSourcesLocked: boolean; lockedCardIds: ReadonlySet<string>; termClosed: boolean;
   externalSourceCardIds: ReadonlySet<string>;
   duplicateCardIds: ReadonlySet<string>;
-  conflictContext: ScheduleConflictContext;
+  calendar?: TermDateBounds & { confirmed: boolean };
   examDateBounds: TermDateBounds;
   assessmentEligibilityIssue: (card: PreviewCard) => string;
   updateEntries: (entries: ScheduledEntry[]) => string;
@@ -89,7 +89,7 @@ const scopedCards = computed(() => {
 const states = computed(() => blockStates(props.entries));
 const activeEntry = computed(() => entries.value.find(({ id }) => id === inspecting.value));
 const activeCard = computed(() => activeEntry.value?.source === "partner" ? scopedCards.value.find(({ id }) => id === activeEntry.value?.cardId) : undefined);
-const activeConflicts = computed(() => activeEntry.value ? scheduleConflicts(activeEntry.value, props.entries, props.conflictContext) : []);
+const activeConflicts = computed(() => activeEntry.value ? scheduleConflicts(activeEntry.value, props.entries) : []);
 const selectedCard = computed(() => scopedCards.value.find(({ id }) => id === selection.value?.cardId));
 const detailsItem = computed(() => selectedCard.value ?? activeEntry.value);
 const placements = computed(() => selectedCard.value
@@ -186,8 +186,8 @@ function entryAt(target: ScheduleDrop) {
 
 function placementIssue(entry: ScheduledEntry, otherEntries: readonly ScheduledEntry[] = props.entries) {
   const card = scopedCards.value.find(({ id }) => id === entry.cardId);
-  return placementShapeIssue(entry, card, props.term, props.conflictContext.calendar)
-    || (isExam.value && card && assessmentPlacementProblem(card, entry)) || externalPlacementIssue(entry, otherEntries, props.conflictContext);
+  return placementShapeIssue(entry, card, props.term, props.calendar)
+    || (isExam.value && card && assessmentPlacementProblem(card, entry)) || externalPlacementIssue(entry, otherEntries);
 }
 
 function slotIssue(target: ScheduleDrop) {

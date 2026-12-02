@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, shallowRef, useTemplateRef, watch } from "vue";
 import BuilderSavingOverlay from "./BuilderSavingOverlay.vue";
-import ClassProgramPicker from "./ClassProgramPicker.vue";
+import SearchablePicker from "./SearchablePicker.vue";
 import { dialogBackdrop } from "./dialog-backdrop";
 import { revealWorkspaceContent } from "./workspace-motion";
 import type { AssessmentRequest } from "./assessment-requests";
@@ -37,6 +37,7 @@ const sections = reactive({
 });
 const initialSectionSignature = sectionSignature();
 const programCode = shallowRef("");
+const programChoices = computed(() => sections.programs.map(({ code, name }) => ({ id: code, label: `${code} · ${name}` })));
 const programDraft = reactive({ code: "", name: "", error: "" });
 const selectedProgram = computed(() => sections.programs.find(({ code }) => code === programCode.value));
 const rows = computed(() => configuredSectionRows(sections));
@@ -234,7 +235,8 @@ async function close() {
           <section v-for="group in sectionGroups" :key="group.id" class="class-section-group" :aria-labelledby="group.id">
             <h4 :id="group.id">{{ group.title }}</h4>
             <div v-if="group.id === 'other-programs'" class="class-other-program-controls">
-              <ClassProgramPicker v-model="programCode" :programs="sections.programs" :disabled="locked" />
+              <SearchablePicker v-model="programCode" :choices="programChoices" label="Other program" list-label="Programs"
+                placeholder="Choose or search a program" empty-message="No programs match." :disabled="locked" clear-selection />
               <button ref="addProgramButton" type="button" aria-haspopup="dialog" :disabled="locked" @click="openProgramDialog">Add program</button>
               <button type="button" :disabled="locked || !selectedProgram || !!programRemovalIssue" @click="removeProgram">Delete program</button>
             </div>

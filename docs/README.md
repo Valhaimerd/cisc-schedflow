@@ -6,6 +6,14 @@ Start with the [system plan](PRODUCT.md) for the purpose, users, scheduling work
 
 - [Stage 1 — Production scheduling](stage1/README.md) defines the proposed transition from the reviewed prototype to persistent class and assessment scheduling. It links the functional specification, data and release design, and implementation plan.
 
+## Stage 2 faculty workspace proposal
+
+- [Stage 2 — Faculty workspace](stage2/README.md) records faculty timetable access, teaching load preferences, assessment requests, and the decisions needed before implementation.
+
+## Stage 3 import and export
+
+- [Import / Export guide](stage3/README.md) covers the workspace panel, role permissions, seven editable datasets, file review and publication. The [verification record](stage3/VERIFICATION.md) distinguishes browser fixtures, a disposable database rehearsal and the official Development deployment.
+
 ## Active Class Schedule prototype
 
 - [CISC scheduling coverage](CLASS-SCHEDULE-COVERAGE.md) defines which classes belong in the workspace and walks through BSIT 1A PE at the Tennis Yard.

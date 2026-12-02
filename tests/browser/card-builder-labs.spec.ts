@@ -264,6 +264,14 @@ test("the builder filters the curriculum and saves separately schedulable labs",
   await statusFilter.selectOption("all");
   await labTile.click();
   await expect(built.getByRole("button", { name: "Edit group", exact: true })).toBeDisabled();
+  await expect(built.getByRole("button", { name: "Remove group", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Schedule Builder", exact: true }).click();
+  for (const roomName of ["CISC Room 3", "CISC Room 2"]) {
+    await room.getByRole("button", { name: roomName, exact: true }).click();
+    await bookedLab.dragTo(library.getByRole("heading", { name: "Premade cards" }));
+    await expect(bookedLab).toHaveCount(0);
+  }
+  await room.getByRole("button", { name: "Close editor" }).click();
   await built.getByRole("button", { name: "Remove group", exact: true }).click();
   await expect(lectureTile).toHaveCount(0);
   await expect(labTile).toHaveCount(0);

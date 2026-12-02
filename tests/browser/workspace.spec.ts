@@ -1,4 +1,5 @@
-import { expect, test } from "./workspace-test";
+import { placementScenario } from "./placement-scenario";
+import { academicTermMenu, academicTermPicker, chooseAcademicTerm, expect, test } from "./workspace-test";
 import { buildExamCard } from "./exam-builder-workflow";
 
 test("phones only offer viewing mode, including in landscape", async ({ page, isMobile }) => {
@@ -78,11 +79,11 @@ test("narrowing an editor session returns to viewing mode", async ({ page, isMob
 
   await page.goto("/explore");
   const editor = page.getByRole("switch", { name: "Editor mode" });
-  const semester = page.getByRole("combobox", { name: "Semester" });
+  const picker = academicTermPicker(page);
   const room = page.getByRole("button", { name: "CISC Room 3", exact: true });
   const dialog = page.getByRole("dialog", { name: "Room schedule editor" });
   await editor.click();
-  await semester.selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await page.getByRole("button", { name: "Faculty requirements", exact: true }).click();
   await room.press("Enter");
   await page.getByRole("button", { name: "Schedule Builder", exact: true }).press("Enter");
@@ -92,7 +93,7 @@ test("narrowing an editor session returns to viewing mode", async ({ page, isMob
   await expect(editor).toHaveCount(0);
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Building floor" })).toBeFocused();
-  await expect(semester).toHaveValue("1");
+  await expect(picker).toHaveText("2026–2027 · Sem 1");
   await expect(page.getByRole("complementary", { name: "Weekly schedule" })).toBeVisible();
 
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -185,14 +186,13 @@ test("floating controls switch timetable and editor state without moving the map
   await expect(floor).toHaveValue("0");
   await expect(header.locator(".floor-mark")).toHaveText("G");
   await expect(weeklyToggle).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  for (const control of [reservedSchedule, floor, fit, weeklyToggle, about, footer.getByRole("combobox", { name: "Semester" })]) {
+  for (const control of [reservedSchedule, floor, fit, weeklyToggle, about, academicTermPicker(page)]) {
     await expect(control).toHaveCSS("font-size", textSize);
   }
   for (const control of [classSchedule, reservedSchedule, fit, about]) {
     await expect(control.locator("svg[aria-hidden=true]")).toBeVisible();
   }
-  await expect(footer.getByText("Academic year", { exact: true })).toHaveCount(0);
-  await expect(footer.getByText("Semester", { exact: true })).toHaveCount(0);
+  await expect(academicTermMenu(page)).toBeHidden();
   await expect(fit).toBeVisible();
   await expect(page.getByRole("button", { name: /^Zoom (in|out)$/ })).toHaveCount(0);
   await expect(page.getByLabel("Zoom level")).toHaveCount(0);
@@ -213,7 +213,7 @@ test("floating controls switch timetable and editor state without moving the map
     const tabBounds = (await classSchedule.boundingBox())!;
     expect(editorBounds.height).toBe(tabBounds.height);
     expect(editorBounds.y).toBe(tabBounds.y);
-    expect(editorBounds.width).toBeGreaterThan(100);
+    expect(editorBounds.width).toBe(editorBounds.height);
     await expect(editor).toHaveCSS("font-size", await classSchedule.evaluate((button) => getComputedStyle(button).fontSize));
   }
   expect(fitBounds.x).toBeGreaterThan(floorBounds.x + floorBounds.width);
@@ -279,22 +279,20 @@ test("floating controls switch timetable and editor state without moving the map
 test("academic year and semester follow the viewing and editing ranges", async ({ page, isMobile }) => {
   await page.goto("/explore");
   const editor = page.getByRole("switch", { name: "Editor mode" });
-  const year = page.getByRole("combobox", { name: "Academic year" });
-  const semester = page.getByRole("combobox", { name: "Semester" });
+  const picker = academicTermPicker(page);
+  const menu = academicTermMenu(page);
+  const years = menu.getByRole("group", { name: "Academic years" });
+  const semesters = menu.getByRole("group", { name: "Semesters" });
   const map = page.locator(".floor-canvas");
   const layout = await map.boundingBox();
   const view = await map.getAttribute("viewBox");
-  await expect(year).toHaveValue("2026", { timeout: 2000 });
-  await expect(year.getByRole("option")).toHaveText(["2025–2026", "2026–2027"]);
-  await expect(semester.getByRole("option")).toHaveText(["First semester"]);
+  await expect(picker).toHaveText("2026–2027 · Sem 1");
   await page.evaluate(async () => { await document.fonts.ready; });
   const term = page.getByRole("group", { name: "Schedule term" });
-  const termLayout = () => Promise.all([term.boundingBox(), year.boundingBox(), semester.boundingBox()]);
+  const termLayout = () => Promise.all([term.boundingBox(), picker.boundingBox()]);
   const viewingTermLayout = await termLayout();
 
-  await year.selectOption("2025");
-  await expect(semester.getByRole("option")).toHaveText(["First semester", "Second semester", "Midyear"]);
-  await semester.selectOption("2");
+  await chooseAcademicTerm(page, 2025, 2);
   expect(await termLayout()).toEqual(viewingTermLayout);
   await page.getByRole("button", { name: "Weekly schedule" }).click();
   const week = page.getByRole("complementary", { name: "Weekly schedule" });
@@ -307,12 +305,11 @@ test("academic year and semester follow the viewing and editing ranges", async (
   const sections = week.getByRole("combobox", { name: "Find a section" });
   await expect(sections).toBeDisabled();
   await expect(sections.getByRole("option")).toHaveText(["No sections for this term"]);
-  await year.selectOption("2026");
+  await chooseAcademicTerm(page, 2026, 1);
   await expect(sections).toBeEnabled();
   await expect(sections).toHaveValue("BSIT 1A");
-  await expect(week.getByRole("button", { name: /Physical Education/ })).toBeVisible();
-  await year.selectOption("2025");
-  await semester.selectOption("2");
+  await expect(week.getByRole("button", { name: /PATH-Fit I/ })).toBeVisible();
+  await chooseAcademicTerm(page, 2025, 2);
   if (isMobile) {
     await page.setViewportSize({ width: 320, height: 600 });
     await expect(term).toBeInViewport({ ratio: 1 });
@@ -320,32 +317,29 @@ test("academic year and semester follow the viewing and editing ranges", async (
   }
 
   await editor.click();
-  await expect(year).toHaveValue("2025");
-  await expect(semester).toHaveValue("2");
-  await expect(year.getByRole("option")).toHaveText(["2025–2026", "2026–2027", "2027–2028"]);
-  await expect(semester.getByRole("option")).toHaveText(["First semester", "Second semester", "Midyear"]);
-  await year.selectOption("2026");
-  await expect(year).toHaveValue("2026");
-  const [editorTerm, editorYear, editorSemester] = (await termLayout()).map((bounds) => bounds!);
-  const [viewingTerm, viewingYear, viewingSemester] = viewingTermLayout.map((bounds) => bounds!);
+  await expect(picker).toHaveText("2025–2026 · Sem 2");
+  await picker.click();
+  await expect(years.getByRole("button")).toHaveText(["2025–2026", "2026–2027", "2027–2028"]);
+  await years.getByRole("button", { name: "2026–2027" }).click();
+  await expect(semesters.getByRole("button")).toHaveText(["First semester", "Second semester", "Midyear"]);
+  await semesters.getByRole("button", { name: "Second semester" }).click();
+  await expect(picker).toHaveText("2026–2027 · Sem 2");
+  const [editorTerm, editorPicker] = (await termLayout()).map((bounds) => bounds!);
+  const [viewingTerm, viewingPicker] = viewingTermLayout.map((bounds) => bounds!);
   expect(editorTerm.x + editorTerm.width).toBeCloseTo(viewingTerm.x + viewingTerm.width, 0);
   expect(editorTerm.height).toBe(viewingTerm.height);
-  expect(editorYear).toMatchObject({ width: viewingYear.width, height: viewingYear.height, y: viewingYear.y });
-  expect(editorSemester).toMatchObject({ width: viewingSemester.width, height: viewingSemester.height, y: viewingSemester.y });
+  expect(editorPicker).toMatchObject({ width: viewingPicker.width, height: viewingPicker.height, y: viewingPicker.y });
   await expect(term.getByRole("button", { name: "Finalize", exact: true })).toBeVisible();
-  await semester.selectOption("2");
   await page.getByRole("button", { name: "Schedule Builder", exact: true }).press("Enter");
   const dialog = page.getByRole("dialog", { name: "Room schedule editor" });
   await expect(dialog.getByText(/Second semester · 2026–2027/)).toBeVisible();
   await expect(dialog.getByText("No sample entries for this room.")).toBeVisible();
   await dialog.getByRole("button", { name: "Close editor" }).click();
 
-  await year.selectOption("2027");
-  await expect(semester).toHaveValue("2");
+  await chooseAcademicTerm(page, 2027, 2);
+  await expect(picker).toHaveText("2027–2028 · Sem 2");
   await editor.click();
-  await expect(year).toHaveValue("2026");
-  await expect(semester).toHaveValue("1");
-  await expect(year.getByRole("option")).toHaveText(["2025–2026", "2026–2027"]);
+  await expect(picker).toHaveText("2026–2027 · Sem 1");
   expect(await termLayout()).toEqual(viewingTermLayout);
   await expect(week.getByRole("button", { name: /Introduction to Computing, Monday/ })).toBeVisible();
   expect(await map.boundingBox()).toEqual(layout);
@@ -447,7 +441,8 @@ test("weekly schedule and details float over the map in viewing mode", async ({ 
 });
 
 test("classes repeat by weekday and reservations keep calendar navigation", async ({ page, isMobile }) => {
-  await page.clock.setFixedTime(new Date("2026-12-12T12:00:00+08:00"));
+  await page.clock.setSystemTime(new Date("2026-12-12T12:00:00+08:00"));
+  await placementScenario(page);
   await page.goto("/explore");
   const weekToggle = page.getByRole("button", { name: "Weekly schedule" });
   await weekToggle.click();
@@ -488,7 +483,7 @@ test("classes repeat by weekday and reservations keep calendar navigation", asyn
   await expect(calendar).toHaveCount(0);
   await page.getByRole("button", { name: "Reserved Schedule", exact: true }).click();
   const sampleBooking = week.getByRole("button", { name: /Lab Practical, Monday/ });
-  await expect(calendar).toHaveCount(0);
+  await expect(calendar).toBeVisible();
   await venue.selectOption({ label: "CISC Laboratory 11" });
   await expect(date).toHaveValue("2026-11-23", { timeout: 2000 });
   await expect(weekRange).toHaveText(/November 23\s*–\s*29, 2026/);
@@ -515,16 +510,17 @@ test("classes repeat by weekday and reservations keep calendar navigation", asyn
   await expect(week.getByRole("heading", { name: "CISC Laboratory 11", exact: true })).toBeVisible();
   await expect(calendar.locator("time")).toHaveText(["30", "1", "2", "3", "4", "5", "6"]);
   await expect(sampleBooking).toHaveCount(0);
-  await expect(week.getByText("No sample schedules for this week.")).toBeVisible();
+  await expect(week.getByText("No published assessments for this week.")).toBeVisible();
   await week.getByRole("button", { name: "Previous week" }).click();
   await expect(sampleBooking).toBeVisible();
 
-  await date.fill("2027-01-01");
+  await date.fill("2026-12-31");
   await expect(weekRange).toHaveText(/December 28, 2026\s*–\s*January 3, 2027/);
   await expect(calendar.locator("time")).toHaveText(["28", "29", "30", "31", "1", "2", "3"]);
   await weekToggle.click();
   await weekToggle.click();
-  await expect(date).toHaveValue("2026-11-23");
+  await expect(date).toHaveValue("2026-12-31");
+  await date.fill("2026-11-23");
   await expect(sampleBooking).toBeVisible();
 
   await sectionView.press("Enter");
@@ -605,7 +601,7 @@ test("editor map panels fit above the bottom controls and the card library stays
   const dialog = page.getByRole("dialog", { name: "Room schedule editor" });
   const library = dialog.getByRole("region", { name: "Premade cards" });
   await expect(library).toBeVisible({ timeout: 2000 });
-  await expect(library.getByRole("button", { name: /Data Structures, Part 2 of 3/ })).toBeVisible();
+  await expect(library.getByRole("button", { name: /ITCC43, Introduction to Computing,/ })).toBeVisible();
   const cards = (await library.boundingBox())!;
   const timetable = (await dialog.getByRole("region", { name: "Monday to Sunday timetable" }).boundingBox())!;
   expect(cards.x + cards.width).toBeLessThan(timetable.x);
@@ -640,6 +636,8 @@ test("faculty requirements show the current class load and update as cards chang
   expect(middle.height).toBeCloseTo(a!.height, 0);
 
   const faculty = center.getByRole("article", { name: "Morgan Cruz" });
+  await faculty.click();
+  await expect(faculty.getByRole("button", { name: "Highlight Morgan Cruz", exact: true })).toHaveAttribute("aria-pressed", "true");
   await center.getByRole("searchbox", { name: "Search faculty" }).fill("Morgan");
   await expect(center.getByRole("article")).toHaveCount(1);
   await expect(faculty.getByText("Satisfied", { exact: true })).toBeVisible();
@@ -656,19 +654,19 @@ test("faculty requirements show the current class load and update as cards chang
 
   await build("Research Methods for IT", "BSIT 3C");
   await expect(faculty.getByText("Exceeding", { exact: true })).toBeVisible();
-  await expect(faculty.getByText("3 units over")).toBeVisible();
+  await expect(faculty.getByText("2 units over")).toBeVisible();
 
   const search = right.getByRole("searchbox", { name: "Search loaded cards" });
-  await search.fill("IS 221");
-  await expect(right.getByRole("button", { name: /Information Systems.*Morgan Cruz/ })).toBeVisible();
+  await search.fill("GEE 22");
+  await expect(right.getByRole("button", { name: /GEE 22 .*Business Logic.*Morgan Cruz/ })).toBeVisible();
   await expect(right.getByRole("button", { name: /Research Methods for IT.*Morgan Cruz/ })).toHaveCount(0);
   await search.clear();
   await right.getByRole("button", { name: /Research Methods for IT.*Morgan Cruz/ }).click();
   await right.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(faculty.getByText("Satisfied", { exact: true })).toBeVisible();
-  await center.getByRole("combobox", { name: "Filter by status" }).selectOption("exceeding");
+  await center.getByRole("combobox", { name: "Filter by teaching load" }).selectOption("exceeding");
   await expect(center.getByText("No faculty match your filters.")).toBeVisible();
-  await page.getByRole("combobox", { name: "Semester", exact: true }).selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await expect(center.getByText("No faculty requirements for this term.")).toBeVisible();
 });
 
@@ -732,11 +730,12 @@ test("build, inspect, edit, and remove cards from the map editor panels", async 
   await expect(built.getByRole("button", { name: /Research Methods for IT.*BSIT 3B/ })).toBeVisible();
   await built.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(built.getByRole("button", { name: /Research Methods for IT.*BSIT 3B/ })).toHaveCount(0);
-  await expect(built.getByRole("button", { name: /Introduction to Computing.*BSIT 1A.*Placed/ })).toBeVisible();
+  await expect(built.getByRole("button", { name: /ITCC43 .*Introduction to Computing.*BSIT 1A.*Placed/ })).toBeVisible();
 });
 
 test("room editor previews scheduled cards and finds cards built from the map", async ({ page, isMobile }, testInfo) => {
   test.skip(isMobile, "Editor mode requires a wide viewport.");
+  await placementScenario(page);
   await page.goto("/explore");
   const map = page.locator(".floor-canvas");
   const view = await map.getAttribute("viewBox");
@@ -798,7 +797,7 @@ test("room editor previews scheduled cards and finds cards built from the map", 
   await builder.getByRole("combobox", { name: "CISC room", exact: true }).selectOption({ label: "CISC Room 3" });
   await builder.getByRole("button", { name: "Build", exact: true }).click();
   const loaded = page.getByRole("region", { name: "Loaded Faculty Cards" });
-  await expect(loaded.getByRole("button", { name: /Applied Computing/ })).toContainText("Taylor Reyes");
+  await expect(loaded.getByRole("button", { name: /Applied Computing/ })).toHaveAccessibleName(/Taylor Reyes/);
   await page.getByRole("button", { name: "Faculty Loading Cards", exact: true }).click();
   await page.getByRole("button", { name: "Loaded Faculty Cards", exact: true }).click();
   await expect(map).toHaveAttribute("viewBox", view!);
@@ -814,6 +813,7 @@ test("room editor previews scheduled cards and finds cards built from the map", 
 
 test("room editor shows the full room schedule and places split cards on the weekly grid", async ({ page, isMobile }) => {
   test.skip(isMobile, "Editor mode requires a wide viewport.");
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   const launcher = page.getByRole("button", { name: "Schedule Builder", exact: true });
@@ -822,7 +822,7 @@ test("room editor shows the full room schedule and places split cards on the wee
   const grid = editor.getByRole("region", { name: "Monday to Sunday timetable" });
   const library = editor.getByRole("region", { name: "Premade cards" });
   const details = editor.getByRole("region", { name: "Card details" });
-  const status = library.getByRole("combobox", { name: "Filter cards" });
+  const status = library.getByRole("combobox", { name: "Filter cards", exact: true });
   const search = library.getByRole("searchbox", { name: "Search cards" });
   const searchBounds = (await search.boundingBox())!;
   const statusBounds = (await status.boundingBox())!;
@@ -898,8 +898,6 @@ test("room editor shows the full room schedule and places split cards on the wee
   await grid.press("Enter");
   await expect(editor.getByRole("status")).toContainText(/Instructor Jamie Lim.*BSIT 2B.*Database Management.*CISC Laboratory 26.*Monday 8:00 AM–10:00 AM/i);
   await grid.press("ArrowRight");
-  await grid.press("Enter");
-  await expect(editor.getByRole("status")).toContainText(/Database Practical/i);
   await grid.press("ArrowRight");
   await grid.press("ArrowUp");
   await grid.press("Enter");
@@ -911,11 +909,12 @@ test("room editor shows the full room schedule and places split cards on the wee
   await editor.getByRole("button", { name: "Close editor" }).click();
   await page.getByRole("switch", { name: "Editor mode" }).click();
   await page.getByRole("button", { name: "Weekly schedule", exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "Weekly schedule" }).getByRole("button", { name: /Data Structures/ })).toHaveCount(2);
+  await expect(page.getByRole("complementary", { name: "Weekly schedule" }).getByRole("button", { name: /Data Structures/ })).toHaveCount(0);
 });
 
 test("an off-site class blocks a placement and the three views share the saved meeting", async ({ page, isMobile }) => {
   test.skip(isMobile, "Editor mode requires a wide viewport.");
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   await page.getByRole("button", { name: "Schedule Builder", exact: true }).press("Enter");
@@ -953,6 +952,7 @@ test("an off-site class blocks a placement and the three views share the saved m
 
 test("an external exam blocks the section in an otherwise empty room", async ({ page, isMobile }) => {
   test.skip(isMobile, "Editor mode requires a wide viewport.");
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("button", { name: "Reserved Schedule", exact: true }).click();
   await page.getByRole("switch", { name: "Editor mode" }).click();
@@ -984,6 +984,7 @@ test("an external exam blocks the section in an otherwise empty room", async ({ 
 
 test("editor card parts stay in a row and can be merged and split", async ({ page, isMobile }, testInfo) => {
   test.skip(isMobile, "Editor mode requires a wide viewport.");
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   const launcher = page.getByRole("button", { name: "Schedule Builder", exact: true });
@@ -1043,32 +1044,25 @@ test("only two-hour and three-hour cards are eligible to split", async ({ page, 
   const splitInThree = editor.getByRole("button", { name: "Split in 3", exact: true });
 
   const builder = page.getByRole("region", { name: "Faculty Loading Cards" });
-  for (const subject of ["Computer Networks", "Custom topic"]) {
+  for (const [subject, minutes] of [["Two-hour workshop", "120"], ["Short workshop", "90"]]) {
     await editor.getByRole("button", { name: "Close editor" }).click();
     await page.getByRole("button", { name: "Faculty Loading Cards", exact: true }).click();
+    const instructor = "Taylor Reyes";
+    const section = "BSIT 2C";
     await builder.getByRole("textbox", { name: "Subject", exact: true }).fill(subject);
-    const instructor = subject === "Computer Networks" ? "Jamie Lim" : "Taylor Reyes";
-    if (subject === "Computer Networks") {
-      await builder.getByRole("button", { name: "Faculty", exact: true }).click();
-      await builder.getByRole("button", { name: "Jamie Lim", exact: true }).dblclick();
-    } else {
-      await builder.getByRole("textbox", { name: "Faculty", exact: true }).fill(instructor);
-    }
-    const section = subject === "Computer Networks" ? "BSIT 2C" : "BSBA 2C";
+    await builder.getByRole("textbox", { name: "Faculty", exact: true }).fill(instructor);
     await builder.getByRole("textbox", { name: "Section", exact: true }).fill(section);
-    const roomField = builder.getByRole("combobox", { name: "CISC room", exact: true });
-    if (subject === "Custom topic") await roomField.selectOption({ label: "CISC Room 3" });
-    else await expect(roomField).toHaveCount(0);
+    await builder.getByRole("combobox", { name: "Total time", exact: true }).selectOption(minutes);
     await builder.getByRole("button", { name: "Build", exact: true }).click();
     await page.getByRole("button", { name: "Faculty Loading Cards", exact: true }).click();
     await page.getByRole("button", { name: "Loaded Faculty Cards", exact: true }).click();
     await launcher.press("Enter");
     await editor.getByRole("button", { name: new RegExp(`${subject}.*${instructor}.*${section}`) }).click();
     await expect(splitInThree).toBeDisabled({ timeout: 2000 });
-    if (subject === "Computer Networks") {
+    if (minutes === "120") {
       await expect(splitInTwo).toBeEnabled();
       await splitInTwo.click();
-      const parts = editor.getByRole("group", { name: "Computer Networks parts" });
+      const parts = editor.getByRole("group", { name: "Two-hour workshop parts" });
       await expect(parts.getByRole("button", { name: /1h,/ })).toHaveCount(2);
     } else {
       await expect(splitInTwo).toBeDisabled();

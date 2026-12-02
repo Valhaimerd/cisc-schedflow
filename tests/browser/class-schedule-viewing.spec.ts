@@ -9,6 +9,7 @@ test("both builder catalogs preview on hover and add on double-click", async ({ 
 
   async function previewAndAdd(builderName: string, name: string, fact: string) {
     const builder = page.getByRole("region", { name: builderName, exact: true });
+    await expect(builder.getByText("Hover for details. Double-click or press Enter to add.")).toHaveCount(builderName === "Faculty Loading Cards" ? 0 : 1);
     const row = builder.getByRole("article", { name, exact: true });
     const card = row.getByRole("button", { name, exact: true });
     const preview = page.getByRole("tooltip");
@@ -46,10 +47,8 @@ test("both builder catalogs preview on hover and add on double-click", async ({ 
 test("workspace dropdown menus keep their control styling and keyboard selection", async ({ page, isMobile }) => {
   test.skip(isMobile, "Editor filters require a wide viewport.");
   await page.goto("/explore");
-  for (const name of ["Building floor", "Academic year", "Semester"]) {
-    await expect(page.getByRole("combobox", { name, exact: true })).toHaveCSS("align-items", "center");
-  }
   const floor = page.getByRole("combobox", { name: "Building floor", exact: true });
+  await expect(floor).toHaveCSS("align-items", "center");
   await floor.focus();
   await floor.press("Space");
   expect(await floor.evaluate((select) => {
@@ -94,7 +93,9 @@ test("tablet taps preview then add catalog cards in both schedules", async ({ br
       const catalog = tablet.getByRole("region", { name: "Component catalog", exact: true });
       const card = catalog.getByRole("button", { name, exact: true });
       const preview = tablet.getByRole("tooltip");
-      await expect(catalog.getByText("Tap for details. Tap the same card again to add.")).toBeVisible();
+      const hint = catalog.getByText("Tap for details. Tap the same card again to add.");
+      if (name === "Alex Reyes") await expect(hint).toHaveCount(0);
+      else await expect(hint).toBeVisible();
       await card.tap();
       await expect(preview).toBeVisible();
       await expect(card).toHaveAttribute("aria-pressed", "false");

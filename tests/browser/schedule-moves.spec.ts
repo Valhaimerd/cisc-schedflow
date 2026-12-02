@@ -1,3 +1,4 @@
+import { placementScenario } from "./placement-scenario";
 import type { Locator } from "@playwright/test";
 import { expect, test } from "./workspace-test";
 import { buildLoadingCard, openExternal } from "./external-card-helpers";
@@ -156,6 +157,7 @@ test("an internal card stays picked while changing rooms and a move commits only
 
 test("room bookings can move, swap and return to the card library", async ({ page, isMobile }) => {
   test.skip(isMobile);
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   await page.getByRole("button", { name: "Schedule Builder", exact: true }).click();
@@ -199,6 +201,7 @@ test("room bookings can move, swap and return to the card library", async ({ pag
 
 test("external sources lock protects typed cards and off-site bookings while regular placements stay editable", async ({ page, isMobile }) => {
   test.skip(isMobile);
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   await buildLoadingCard(page, { subject: "Visiting Seminar", section: "BSIT 1A" });
@@ -259,6 +262,7 @@ test("external sources lock protects typed cards and off-site bookings while reg
 
 test("a blue partner booking in a CISC room stays in place while external sources are locked", async ({ page, isMobile }) => {
   test.skip(isMobile);
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   await page.getByRole("button", { name: "Schedule Builder", exact: true }).click();
@@ -287,6 +291,7 @@ test("a blue partner booking in a CISC room stays in place while external source
 
 test("schedule lock prevents edits across both editors", async ({ page, isMobile }) => {
   test.skip(isMobile);
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   await buildLoadingCard(page, { subject: "Partner PE", venue: "Tennis Yard" });

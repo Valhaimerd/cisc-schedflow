@@ -29,10 +29,9 @@ const bookings: readonly AssessmentBooking[] = [
   { sectionId: "bsit1a", subjectId: "curriculum:pe31", type: "Practical", minutes: 60, date: "2026-12-05", start: 9, roomId: "tennis-yard", proctor: "Riley Dizon" },
 ];
 
-export function buildPrototypeAssessments(catalog: AssessmentCatalog, classEntries: readonly ScheduledEntry[], term: number) {
+export function buildPrototypeAssessments(catalog: AssessmentCatalog, term: number) {
   const cards: PreviewCard[] = [];
   const entries: ScheduledEntry[] = [];
-  const context = { term, suspensions: [] };
   for (const { sectionId, subjectId, type, minutes, date, start, roomId, proctor } of bookings) {
     const pair = assessmentPairFor(catalog, sectionId, subjectId);
     if (!pair) throw new Error(`Missing prototype assessment pairing ${sectionId} / ${subjectId}.`);
@@ -43,7 +42,7 @@ export function buildPrototypeAssessments(catalog: AssessmentCatalog, classEntri
     const entry = venue ? externalEntryForCard(card, 0, slot, venue) : roomEntryForCard(card, 0, slot, roomId);
     if (!entry || (!venue && !isCiscExamVenue(roomId)) || !examProctorAllowed(roomId, proctor)
       || assessmentPairIssue(catalog, card) || placementShapeIssue(entry, card, term)
-      || scheduleConflicts(entry, [...classEntries, ...entries], context).length) {
+      || scheduleConflicts(entry, entries).length) {
       throw new Error(`Invalid prototype assessment placement ${id}.`);
     }
     cards.push(card);

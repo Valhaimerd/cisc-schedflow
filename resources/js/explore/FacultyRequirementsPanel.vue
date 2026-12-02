@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from "vue";
 import { catalog } from "./card-builder-catalog";
-import { facultyAssignedLoad, type FacultyLoadTarget } from "./faculty-load";
+import { facultyAssignedLoad, facultyLoadLabels, type FacultyLoadTarget } from "./faculty-load";
 import type { PreviewCard } from "./preview-schedule";
 
 const props = defineProps<{ cards: PreviewCard[]; termLabel: string; targets: FacultyLoadTarget[] }>();
@@ -11,10 +11,12 @@ const formatCount = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 
 type Status = keyof typeof statusLabels;
 type Range = readonly [minimum: number, maximum: number];
 const query = shallowRef("");
+const selectedFacultyId = shallowRef("");
 const statusFilter = shallowRef<Status | "">("");
 watch(() => props.termLabel, () => {
   query.value = "";
   statusFilter.value = "";
+  selectedFacultyId.value = "";
 });
 const facultyCards = computed(() => props.targets.flatMap((requirement) => {
   const faculty = catalog.faculty.find(({ id }) => id === requirement.facultyId);
@@ -60,9 +62,9 @@ function checkRange(unit: "subject" | "unit", count: number, range: Range) {
       <p>Sample class load · {{ termLabel }}</p>
       <div class="builder-filters">
         <input v-model="query" type="search" aria-label="Search faculty" placeholder="Search faculty" />
-        <select v-model="statusFilter" aria-label="Filter by status">
-          <option value="">All statuses</option>
-          <option v-for="(label, status) in statusLabels" :key="status" :value="status">{{ label }}</option>
+        <select v-model="statusFilter" aria-label="Filter by teaching load">
+          <option value="">All loads</option>
+          <option v-for="(label, status) in facultyLoadLabels" :key="status" :value="status">{{ label }}</option>
         </select>
       </div>
     </header>
@@ -72,9 +74,12 @@ function checkRange(unit: "subject" | "unit", count: number, range: Range) {
       <article
         v-for="card in shownFaculty"
         :key="card.faculty.id"
-        class="faculty-requirement-card"
+        class="faculty-requirement-card faculty-requirement-selectable"
         :aria-label="card.faculty.name"
+        :data-selected="selectedFacultyId === card.faculty.id"
       >
+        <button type="button" class="faculty-requirement-select" :aria-label="`Highlight ${card.faculty.name}`"
+          :aria-pressed="selectedFacultyId === card.faculty.id" @click="selectedFacultyId = card.faculty.id"></button>
         <header>
           <div>
             <h3>{{ card.faculty.name }}</h3>

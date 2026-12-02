@@ -255,6 +255,7 @@ const draftProblem = computed(() => {
   }
   if (subject && !keepsSubject && !loadingSubjects.value.some(({ id }) => id === subject.id)) return "This subject is unavailable in the selected term.";
   if (!keepsSubject && isCiscServiceSubject(subject) && !chosenSection.value) return "Choose an active section for this CISC service subject.";
+  if (editing?.standardTemplate && !draftDetails.value.instructor) return "Assign faculty before completing this card.";
   if (facultySubjectProblem.value) return facultySubjectProblem.value;
   const invalidLab = labFacultyProblems.value.findIndex(Boolean);
   if (invalidLab >= 0) return `Lab ${invalidLab + 1}. ${labFacultyProblems.value[invalidLab]}`;
@@ -577,7 +578,8 @@ async function editCard(id: string) {
   const savedSubject: Subject | undefined = card.externalSubject || course ? {
     ...course, id: subject, kind: "subject", name: card.subject, code: card.label, programs: course?.programs ?? [],
     units: course?.units ?? totalMinutes(card) / 60, minutes: totalMinutes(card),
-    external: course?.custom ? undefined : card.externalSubject, labMinutes: labs[0] ? totalMinutes(labs[0]) : undefined,
+    external: course?.custom ? undefined : card.externalSubject,
+    labMinutes: labs[0] ? totalMinutes(labs[0]) : card.standardTemplate ? course?.labMinutes : undefined,
     labComponentId: card.requiredLabComponentIds?.[0] ?? labs[0]?.componentId,
   } : undefined;
   draft.value = {
@@ -593,12 +595,18 @@ async function editCard(id: string) {
   draftRoom.value = card.roomId ?? "";
   draftVenue.value = card.externalVenue?.name ?? (card.roomId && !needsRoom.value ? scheduleRoomName(card.roomId) : "");
   if (typedSubject.value) draftMinutes.value = totalMinutes(card);
-  labFaculty.value = chosenSubject.value?.labMinutes && props.mode === "schedule"
-    ? labs.map((lab) => lab.manualFields?.includes("faculty") ? undefined
-      : scheduleFaculty.value.find((item): item is Faculty => item.kind === "faculty" && item.id === lab.components?.faculty))
-    : [];
-  manualDraft.labs = labs.map(({ instructor }) => instructor);
-  groupIds.value = labs.map(({ id }) => id);
+  if (card.standardTemplate && savedSubject?.labMinutes) {
+    labFaculty.value = [undefined];
+    manualDraft.labs = [""];
+    groupIds.value = [`${card.id}-lab-1`];
+  } else {
+    labFaculty.value = chosenSubject.value?.labMinutes && props.mode === "schedule"
+      ? labs.map((lab) => lab.manualFields?.includes("faculty") ? undefined
+        : scheduleFaculty.value.find((item): item is Faculty => item.kind === "faculty" && item.id === lab.components?.faculty))
+      : [];
+    manualDraft.labs = labs.map(({ instructor }) => instructor);
+    groupIds.value = labs.map(({ id }) => id);
+  }
   const labIndex = labs.findIndex((lab) => lab.id === selection?.id);
   facultyTarget.value = labIndex < 0 ? undefined : labIndex;
   if (labIndex >= 0) selectCategory("faculty");

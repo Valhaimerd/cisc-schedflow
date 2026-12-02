@@ -1,5 +1,6 @@
+import { placementScenario } from "./placement-scenario";
 import type { Locator } from "@playwright/test";
-import { expect, test } from "./workspace-test";
+import { chooseAcademicTerm, expect, test } from "./workspace-test";
 import { buildLoadingCard, createPreviewSubject, facultyLoading, loadedCards, openExternal } from "./external-card-helpers";
 
 const gridName = "Monday to Sunday timetable";
@@ -60,7 +61,7 @@ test("class cards go to the editor for their venue", async ({ page, isMobile }) 
   await expect(sidebar.getByRole("button", { name: "BSIT 1A", exact: true })).toBeVisible();
   await expect(sidebar.getByRole("button", { name: "Alex Reyes", exact: true })).toBeVisible();
   await expect(sidebar.getByRole("button", { name: "CISC Laboratory 25", exact: true })).toHaveCount(0);
-  await expect(sidebar.getByRole("button")).toHaveCount(6);
+  await expect(sidebar.getByRole("button")).toHaveCount(4);
   await expect(dialog.getByRole("heading", { name: "Custom card" })).toHaveCount(0);
   await sidebar.getByRole("button", { name: "BSIT 1A", exact: true }).click();
   const library = dialog.getByRole("region", { name: "Premade cards" });
@@ -85,8 +86,8 @@ test("class cards go to the editor for their venue", async ({ page, isMobile }) 
   await expect(premade(roomEditor).getByRole("button", { name: /Physical Education/ })).toHaveCount(0);
   await expect(premade(roomEditor).getByRole("button", { name: /Introduction to Computing.*BSCE 2A/ })).toHaveCount(0);
   await expect(premade(roomEditor).getByRole("button", { name: /Interface Design.*BSEE 2A/ })).toBeVisible();
-  const filter = premade(roomEditor).getByRole("combobox", { name: "Filter cards" });
-  await filter.selectOption({ label: "Manually built" });
+  const filter = premade(roomEditor).getByRole("combobox", { name: "Filter cards", exact: true });
+  await filter.selectOption({ label: "Custom Cards" });
   await expect(premade(roomEditor).getByRole("button", { name: /Interface Design.*BSEE 2A/ })).toHaveCount(0);
   await expect(premade(roomEditor).getByRole("button", { name: /Introduction to Computing.*BSIT 1A/ })).toHaveCount(0);
   const roomGrid = roomEditor.getByRole("region", { name: gridName });
@@ -106,6 +107,7 @@ test("class cards go to the editor for their venue", async ({ page, isMobile }) 
 
 test("an exact typed section becomes a catalog selection and stays selected on edit", async ({ page, isMobile }) => {
   test.skip(isMobile);
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   const builderToggle = page.getByRole("button", { name: "Faculty Loading Cards", exact: true });
@@ -126,13 +128,14 @@ test("an exact typed section becomes a catalog selection and stays selected on e
 
   await page.getByRole("button", { name: "Schedule Builder", exact: true }).click();
   const library = premade(page.getByRole("dialog", { name: "Room schedule editor" }));
-  await library.getByRole("combobox", { name: "Filter cards" }).selectOption({ label: "Manually built" });
+  await library.getByRole("combobox", { name: "Filter cards", exact: true }).selectOption({ label: "Custom Cards" });
   await expect(library.getByRole("button", { name: /Introduction to Computing.*Alex Reyes.*BSIT 1B/ })).toHaveCount(0);
 });
 
 
 test("the derived sidebar follows card edits, removal, and academic terms", async ({ page, isMobile }) => {
   test.skip(isMobile);
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   const first = { subject: "Introduction to Computing", instructor: "Sam Flores", section: "BSIT 1B" };
@@ -179,12 +182,11 @@ test("the derived sidebar follows card edits, removal, and academic terms", asyn
   await expect(premade(dialog).getByRole("button", { name: /Partner Workshop/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  const semester = page.getByRole("combobox", { name: "Semester" });
-  await semester.selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await openExternal(page);
   await expect(sidebar.getByRole("button")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await semester.selectOption("1");
+  await chooseAcademicTerm(page, 2026, 1);
   await openExternal(page, "BSIT 1B");
   await externalClass.click();
   await expect(dialog.getByRole("region", { name: "Booking details" })).toHaveCount(0);
@@ -202,6 +204,8 @@ test("the derived sidebar follows card edits, removal, and academic terms", asyn
   await expect(facultyEntry).toHaveCount(0);
   await externalClass.click();
   await expect(premade(dialog).getByRole("button", { name: /Introduction to Computing.*Morgan Cruz/ })).toBeVisible();
+  await dialog.getByRole("button", { name: "Unplace booking", exact: true }).click();
+  await expect(externalClass).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   const loaded = loadedCards(page);
@@ -219,6 +223,7 @@ test("the derived sidebar follows card edits, removal, and academic terms", asyn
 
 test("the room chooser requires three non-CISC fields and placement enforces CISC coverage", async ({ page, isMobile }) => {
   test.skip(isMobile);
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   const dialog = await openExternal(page);
@@ -259,7 +264,8 @@ test("the room chooser requires three non-CISC fields and placement enforces CIS
   await builder.getByRole("button", { name: "Subject", exact: true }).click();
   const catalog = builder.getByRole("region", { name: "Component catalog" });
   const subjectSlot = builder.getByRole("group", { name: "Subject", exact: true });
-  await catalog.getByRole("article", { name: "Introduction to Computing", exact: true }).filter({ hasText: "IT 111" }).dragTo(subjectSlot);
+  await builder.getByRole("searchbox", { name: "Search catalog" }).fill("IT 111");
+  await catalog.getByRole("article", { name: "Introduction to Computing", exact: true }).dragTo(subjectSlot);
   await expect(builder.getByRole("alert")).toHaveText("Choose an active section for this catalog subject.");
   await expect(build).toBeDisabled();
   await builder.getByRole("button", { name: "Remove Introduction to Computing", exact: true }).click();
@@ -316,6 +322,7 @@ test("a CISC subject requires a CISC instructor regardless of entry order", asyn
 
 test("external placements block a new overlap in the room editor", async ({ page, isMobile }) => {
   test.skip(isMobile);
+  await placementScenario(page);
   await page.goto("/explore");
   await page.getByRole("switch", { name: "Editor mode" }).click();
   await buildLoadingCard(page, { subject: "Partner PE", venue: "Tennis Yard" });
@@ -353,9 +360,9 @@ test("external placement rejects instructor, room, and section conflicts across 
   const library = premade(external);
   const grid = external.getByRole("region", { name: gridName });
   const cases = [
-    { title: "Data Structures", resource: "Alex Reyes", day: 0, y: 67, conflict: /Placement blocked.*instructor Alex Reyes.*BSIT 1A.*Introduction to Computing.*CISC Room 3.*Monday 9:00 AM–10:30 AM/i },
-    { title: "Room conflict check", resource: "BSIT 2A", day: 1, y: 265, conflict: /Placement blocked.*venue Science Building.*Room 204.*BS Biology 1A.*Computing for Scientists.*Tuesday 1:00 PM–2:30 PM/i },
-    { title: "Section conflict check", resource: "BSIT 2A", day: 1, y: 133, conflict: /Placement blocked.*section BSIT 2A.*Applied Mathematics.*Avery Santos.*Science Building.*Tuesday 10:00 AM–11:00 AM/i },
+    { title: "Data Structures", resource: "Alex Reyes", day: 0, y: 67, conflict: /Placement blocked.*instructor Alex Reyes.*BSIT 1A.*Introduction to Computing.*CISC Room 3.*Monday 9:00 AM–11:00 AM/i },
+    { title: "Room conflict check", resource: "BSIT 2A", day: 1, y: 265, conflict: /Placement blocked.*venue Science Building.*Room 204.*BSCE 2A.*Computer Fundamentals and Programming.*Tuesday 1:00 PM–4:00 PM/i },
+    { title: "Section conflict check", resource: "BSIT 2A", day: 2, y: 155, conflict: /Placement blocked.*section BSIT 2A.*Data Structures and Algorithms.*Jamie Lim.*CISC Room 2.*Wednesday 10:30 AM–12:30 PM/i },
   ];
   for (const { title, resource, day, y, conflict } of cases) {
     await external.getByRole("complementary", { name: "CISC resources" }).getByRole("button", { name: resource, exact: true }).click();

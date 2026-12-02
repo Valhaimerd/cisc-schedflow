@@ -103,6 +103,8 @@ export function useWorkspaceSchedules(onExpired: () => void, onPublicUnavailable
     checkedAt.clear();
     sessionGeneration.value++;
     editor.clear();
+    published.clear();
+    releases.clear();
   }
 
   function acceptEditor(draft: EditorTerm) {

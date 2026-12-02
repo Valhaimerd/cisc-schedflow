@@ -1,4 +1,4 @@
-import { expect, test } from "./workspace-test";
+import { chooseAcademicTerm, expect, test } from "./workspace-test";
 import { choosePreviewProgram, openExternal } from "./external-card-helpers";
 
 test("Class Schedule starts with placed catalog cards and eligible partner sections", async ({ page, isMobile }) => {
@@ -75,7 +75,7 @@ test("Class Schedule starts with placed catalog cards and eligible partner secti
   await source.selectOption("internal");
   await expect(catalog.getByRole("button", { name: "BSIT 1A", exact: true })).toHaveCSS("background-color", "rgb(247, 249, 245)");
   await expect(catalog.getByRole("button", { name: "BSACCY 2A", exact: true })).toHaveCount(0);
-  await page.getByRole("combobox", { name: "Semester", exact: true }).selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await expect(loaded.getByText("No loaded cards yet.")).toBeVisible();
 });
 
@@ -158,7 +158,7 @@ test("program setup is term-scoped and preserves section identity", async ({ pag
   await choosePreviewProgram(dialog, "BSCE");
   await expect(first).toHaveValue("0");
   await dialog.getByRole("button", { name: "Close Class Builder" }).click();
-  await page.getByRole("combobox", { name: "Semester" }).selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await toggle.click();
   await choosePreviewProgram(dialog, "BSCE");
   await expect(dialog.getByRole("checkbox", { name: "BSCE Second year" })).not.toBeChecked();
@@ -307,7 +307,7 @@ test("Class Builder manages section headcounts and reusable subjects for the sel
   await expect(builder.getByRole("button", { name: "Edit Movement Skills", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await page.getByRole("combobox", { name: "Semester" }).selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await toggle.click();
   await expect(builder.getByRole("spinbutton", { name: "Students in BSIT 1D" })).toHaveCount(0);
   await expect(builder.getByRole("button", { name: "Edit Movement Skills" })).toHaveCount(1);
@@ -349,7 +349,6 @@ test("Class Builder lists documented courses and deletes unused custom subjects 
   const builder = page.getByRole("dialog", { name: "Class Builder", exact: true });
   const search = builder.getByRole("searchbox", { name: "Search subjects" });
   const name = builder.getByRole("textbox", { name: "Subject name" });
-  const semester = page.getByRole("combobox", { name: "Semester" });
   await toggle.click();
   await search.fill("GEC 11");
   await expect(builder.getByRole("button", { name: "Edit Understanding the Self", exact: true })).toBeVisible();
@@ -374,7 +373,7 @@ test("Class Builder lists documented courses and deletes unused custom subjects 
   await expect(studio).toBeVisible();
   await page.keyboard.press("Escape");
 
-  await semester.selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await toggle.click();
   await studio.click();
   await builder.getByRole("button", { name: "Delete", exact: true }).click();
@@ -384,11 +383,11 @@ test("Class Builder lists documented courses and deletes unused custom subjects 
   await expect(builder.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  await semester.selectOption("3");
+  await chooseAcademicTerm(page, 2026, 3);
   await toggle.click();
   await expect(studio).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await semester.selectOption("1");
+  await chooseAcademicTerm(page, 2026, 1);
   await toggle.click();
   await expect(studio).toBeVisible();
 });

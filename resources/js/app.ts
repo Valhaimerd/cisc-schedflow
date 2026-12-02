@@ -1,6 +1,7 @@
 import { createInertiaApp } from "@inertiajs/vue3";
 import { createApp, h, type DefineComponent } from "vue";
 import "../css/globals.css";
+import "./theme";
 
 const pages = import.meta.glob<{ default: DefineComponent }>("./pages/*.vue");
 

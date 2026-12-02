@@ -43,6 +43,34 @@ async function openLiveWorkspace(page: Page, schedule = { cards: [] as PreviewCa
   return { snapshot, expireSession: () => { sessionExpired = true; } };
 }
 
+test("a standard class card starts unassigned and opens its required lab in the editor", async ({ page, isMobile }) => {
+  test.skip(isMobile, "Editor mode requires a wide viewport.");
+  const faculty = { id: "teacher", kind: "faculty" as const, name: "Fixture Instructor", programs: ["BSIT"], focus: "" };
+  const subject = { id: "curriculum:it51", kind: "subject" as const, code: "IT51", name: "Computer Architecture",
+    programs: ["BSIT"], units: 3, minutes: 120, labMinutes: 180, labComponentId: "curriculum:it51a" };
+  const section = { id: "bsit2a", kind: "section" as const, name: "BSIT 2A", programs: ["BSIT"], year: 2,
+    yearLevel: "Second year", students: null, subjectIds: [subject.id] };
+  const card: PreviewCard = { id: "standard-fixture", mode: "schedule", standardTemplate: true, label: subject.code, subject: subject.name,
+    subjectId: subject.id, section: section.name, sectionId: section.id, instructor: "", parts: [120], students: null,
+    requiredLabComponentIds: [subject.labComponentId], components: { faculty: "", subject: subject.id, section: section.id } };
+  const schedule = { cards: [card], entries: [] as ScheduledEntry[], instructors: [faculty.name] };
+  await openLiveWorkspace(page, schedule, { subjects: [subject], references: [subject], sections: [section], faculty: [faculty] });
+  await signIn(page);
+  await page.getByRole("button", { name: "Loaded Faculty Cards", exact: true }).click();
+  const loaded = page.getByRole("region", { name: "Loaded Faculty Cards", exact: true });
+  await loaded.getByRole("button", { name: /Computer Architecture.*BSIT 2A.*Internal.*Needs faculty/ }).click();
+  await loaded.getByRole("button", { name: "Edit", exact: true }).click();
+  const left = page.getByRole("region", { name: "Faculty Loading Cards", exact: true });
+  await expect(left.getByRole("button", { name: "Target Lab 1 instructor" })).toBeVisible();
+  await expect(left.getByRole("button", { name: "Edit", exact: true })).toBeDisabled();
+  await left.getByRole("button", { name: "Faculty", exact: true }).click();
+  const instructor = left.getByRole("region", { name: "Component catalog" }).getByRole("button", { name: faculty.name });
+  await instructor.press("Enter");
+  await left.getByRole("button", { name: "Target Lab 1 instructor" }).click();
+  await instructor.press("Enter");
+  await expect(left.getByRole("button", { name: "Edit", exact: true })).toBeEnabled();
+});
+
 test("class card groups show sweeps during saves and removals", async ({ page, isMobile }) => {
   test.skip(isMobile, "Editor mode requires a wide viewport.");
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -466,7 +494,7 @@ test("the registrar reviews the saved revision before publishing or clearing edi
   expect(writes).toHaveLength(1);
   await review.getByRole("button", { name: "Confirm publish" }).click();
   await expect(review).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "Published revision 5" })).toBeVisible();
+  await expect(page.getByText(/Published revision \d+/)).toHaveCount(0);
   await publish.click();
   await review.getByRole("button", { name: "Clear edits", exact: true }).click();
   await clear.getByRole("button", { name: "Confirm clear edits" }).click();
@@ -480,6 +508,7 @@ test("the registrar reviews the saved revision before publishing or clearing edi
 test("publish review explains server blockers, public removals, and private-only edits", async ({ page, isMobile }) => {
   test.skip(isMobile, "Publishing requires the registrar editor.");
   await page.setViewportSize({ width: 940, height: 768 });
+  await page.emulateMedia({ colorScheme: "dark" });
   await openLiveWorkspace(page);
   const added = { id: "lecture", mode: "schedule", label: "IT51", subject: "Computer Architecture", section: "BSIT 2A",
     roomId: "g1", roomLabel: "CISC Room 3", day: 0, start: 8, end: 10 };
@@ -522,6 +551,8 @@ test("publish review explains server blockers, public removals, and private-only
   await expect(publish).toBeDisabled();
   blockedReview.resolve();
   await expect(dialog.getByText("Publishing blocked", { exact: true })).toBeVisible();
+  await expect(dialog).toHaveCSS("background-color", "rgb(36, 37, 38)");
+  await expect(dialog.getByRole("status").filter({ hasText: "Publishing blocked" })).toHaveCSS("background-color", "rgb(77, 48, 41)");
   await expect(dialog.getByText(blocker, { exact: true })).toBeVisible();
   await expect(publish).toBeDisabled();
   expect(writes).toBe(1);

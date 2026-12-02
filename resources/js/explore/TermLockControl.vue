@@ -40,10 +40,9 @@ async function confirmLock() {
     <WorkspaceNavIcon name="finalize" />
     Term finalized
   </span>
-  <button v-else type="button" class="overlay-toggle term-finalize" aria-haspopup="dialog"
+  <button v-else type="button" class="overlay-toggle workspace-icon-control term-finalize" aria-label="Finalize" aria-haspopup="dialog"
     :disabled="disabled" :data-loading="loading || undefined" @click="openWarning">
-    <WorkspaceNavIcon name="finalize" />
-    Finalize
+    <WorkspaceNavIcon name="finalize" label="Finalize" />
   </button>
   <dialog ref="dialog" class="term-lock-dialog" aria-labelledby="term-lock-heading" aria-describedby="term-lock-warning"
     v-on="backdrop" :aria-busy="finalizing || undefined" @cancel="finalizing && $event.preventDefault()" @keydown.esc.stop>
@@ -53,7 +52,7 @@ async function confirmLock() {
       <p id="term-lock-warning" v-if="closed">This term is already finalized.</p>
       <p id="term-lock-warning" v-else-if="canLockEarly">Finalizing makes this term’s cards and schedules read-only for everyone. Any unplaced cards will remain unplaced. You cannot undo this during the current preview session.</p>
       <p id="term-lock-warning" v-else>Early finalization is available during the term’s final month.</p>
-      <p v-if="labIssues.length && !closed">Required lab time is unplaced. Place every required lab before finalizing.</p>
+      <p v-if="labIssues.length && !closed">Complete the missing lecture or lab placements before finalizing.</p>
       <ul v-if="labIssues.length && !closed" class="term-lab-blockers">
         <li v-for="({ course, section, group, parts }, index) in labIssues" :key="index">
           {{ course }} · {{ section }} · {{ group }}<span v-if="parts.length"> · Unplaced {{ parts.length === 1 ? 'part' : 'parts' }} {{ parts.join(', ') }}</span>
@@ -88,7 +87,7 @@ async function confirmLock() {
 
 .term-finalize:hover,
 .term-locked {
-  background: #eef3e9;
+  background: var(--app-hover);
 }
 
 .term-locked {
@@ -101,12 +100,12 @@ async function confirmLock() {
   border: 1px solid var(--line);
   border-radius: 12px;
   color: var(--ink);
-  background: #fff;
+  background: var(--app-surface);
   pointer-events: auto;
 }
 
 .term-lock-dialog::backdrop {
-  background: #0d241bb0;
+  background: var(--app-backdrop);
   backdrop-filter: blur(5px);
 }
 
@@ -139,13 +138,13 @@ async function confirmLock() {
 }
 
 .term-lock-confirm:enabled {
-  color: #fff;
-  background: var(--ink);
+  color: var(--app-on-action);
+  background: var(--app-action);
 }
 
 .term-lock-confirm:disabled {
-  color: #52665a;
-  background: #f2f5ee;
+  color: var(--app-muted);
+  background: var(--app-inset);
   cursor: default;
 }
 </style>

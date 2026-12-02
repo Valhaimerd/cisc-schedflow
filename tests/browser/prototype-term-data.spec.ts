@@ -54,7 +54,7 @@ test("replacement assessment fixtures use real class pairs and valid conflict-fr
   const source = buildPrototypeClassSchedule(term);
   const classCatalog = classCatalogFor(term, defaultClassSetup(true), classSubjectDefinitions, "schedule");
   const eligible = assessmentCatalogFor(classCatalog, source.cards, source.entries, order);
-  const { cards, entries } = buildPrototypeAssessments(eligible, source.entries, order);
+  const { cards, entries } = buildPrototypeAssessments(eligible, order);
   expect(cards).toHaveLength(8);
   expect(entries).toHaveLength(cards.length);
   expect(findDuplicateCardIds(cards, entries).size).toBe(0);
@@ -65,16 +65,14 @@ test("replacement assessment fixtures use real class pairs and valid conflict-fr
     expect(assessmentPairIssue(eligible, card)).toBe("");
     expect(card.instructor).toBe(pair?.instructor);
     expect(placementShapeIssue(entry, card, order)).toBe("");
-    expect(scheduleConflicts(entry, [...source.entries, ...entries], { term: order, suspensions: [] })).toEqual([]);
+    expect(scheduleConflicts(entry, entries)).toEqual([]);
   }
 });
 
-test("catalog-backed class fixtures have unique, valid placements and no conflicts with existing assessments", ({ isMobile }) => {
+test("catalog-backed class fixtures have unique and valid class placements", ({ isMobile }) => {
   test.skip(isMobile);
   const { term } = prototypeTermData;
   const { cards, entries } = buildPrototypeClassSchedule(term);
-  const context = { term: termOrder(term), suspensions: [] };
-  const allEntries = [...entries, ...prototypeTermData.entries.filter(({ mode }) => mode === "exam")];
   expect(cards).toHaveLength(12);
   expect(entries).toHaveLength(cards.length);
   expect(new Set(cards.map(({ id }) => id)).size).toBe(cards.length);
@@ -91,8 +89,8 @@ test("catalog-backed class fixtures have unique, valid placements and no conflic
     expect(entry).toMatchObject({ subjectId: card.subjectId, sectionId: card.sectionId, instructor: card.instructor });
     if (card.externalVenue) expect(entry).toMatchObject({ source: "partner", roomId: card.externalVenue.id, externalStatus: "confirmed" });
     else expect(entry.source).toBeUndefined();
-    expect(placementShapeIssue(entry, card, context.term)).toBe("");
-    expect(scheduleConflicts(entry, allEntries, context)).toEqual([]);
+    expect(placementShapeIssue(entry, card, termOrder(term))).toBe("");
+    expect(scheduleConflicts(entry, entries)).toEqual([]);
   }
 });
 
@@ -187,29 +185,33 @@ test("the seed check reports invalid references and duplicate or conflicting pla
   expect(issues.join("\n")).toMatch(/duplicate-part.*conflict/i);
 });
 
-test("recurring conflicts respect only the recorded date and covered meetings", ({ isMobile }) => {
+test("each timetable checks its own resource conflicts", ({ isMobile }) => {
   test.skip(isMobile);
   const base = prototypeTermData.entries.find(({ id }) => id === "intro")!;
   const lecture = { ...base, id: "class", day: 2 };
   const practical = { ...base, id: "test-exam", mode: "exam" as const, day: 2, date: "2026-11-25", proctor: lecture.instructor };
-  const context = { term: 2026 * 3 + 1, suspensions: [] };
-  expect(scheduleConflicts(practical, [lecture], context).map(({ resource }) => resource))
+  expect(scheduleConflicts(practical, [lecture])).toEqual([]);
+  expect(scheduleConflicts(lecture, [practical])).toEqual([]);
+  expect(scheduleConflicts(lecture, [{ ...lecture, id: "another-class" }]).map(({ resource }) => resource))
+    .toEqual(expect.arrayContaining(["room", "section", "instructor"]));
+  expect(scheduleConflicts(practical, [{ ...practical, id: "another-exam" }]).map(({ resource }) => resource))
     .toEqual(expect.arrayContaining(["room", "section", "proctor"]));
-  expect(scheduleConflicts(lecture, [practical], context)).not.toEqual([]);
-  const suspended = { ...context, suspensions: [{ date: "2026-11-25", placementIds: [lecture.id] }] };
-  expect(scheduleConflicts(practical, [lecture], suspended)).toEqual([]);
-  expect(scheduleConflicts({ ...practical, date: "2026-12-02" }, [lecture], suspended)).not.toEqual([]);
-  expect(scheduleConflicts(practical, [{ ...lecture, id: "other-class" }], suspended)).not.toEqual([]);
+  expect(scheduleConflicts(practical, [{ ...practical, id: "next-week", date: "2026-12-02" }])).toEqual([]);
 });
 
-test("a required lab remains incomplete until all its saved parts are placed", ({ isMobile }) => {
+test("only started lecture and lab groups require all their parts to be placed", ({ isMobile }) => {
   test.skip(isMobile);
   const lecture = prototypeTermData.cards.find(({ id }) => id === "programming-1a")!;
   const savedLab = prototypeTermData.cards.find(({ lab }) => lab?.lectureId === lecture.id)!;
   const lab = { ...savedLab, componentId: "lab-component", parts: [90, 90] };
   const cards = [{ ...lecture, requiredLabComponentIds: ["lab-component"] }, lab];
   const base = prototypeTermData.entries[0];
+  const lecturePlacement = { ...base, id: "lecture-part-1", cardId: lecture.id, part: 0 };
   const first = { ...base, id: "lab-part-1", cardId: lab.id, part: 0 };
-  expect(requiredLabPlacementIssues(cards, [first])).toEqual([expect.objectContaining({ group: lab.label, parts: [2] })]);
-  expect(requiredLabPlacementIssues(cards, [first, { ...first, id: "lab-part-2", part: 1 }])).toEqual([]);
+  const second = { ...first, id: "lab-part-2", part: 1 };
+  expect(requiredLabPlacementIssues(cards, [])).toEqual([]);
+  expect(requiredLabPlacementIssues(cards, [lecturePlacement])).toEqual([expect.objectContaining({ group: lab.label, parts: [1, 2] })]);
+  expect(requiredLabPlacementIssues(cards, [first, second])).toEqual([expect.objectContaining({ group: "Lecture", parts: [1] })]);
+  expect(requiredLabPlacementIssues(cards, [lecturePlacement, first])).toEqual([expect.objectContaining({ group: lab.label, parts: [2] })]);
+  expect(requiredLabPlacementIssues(cards, [lecturePlacement, first, second])).toEqual([]);
 });

@@ -33,7 +33,7 @@ const emit = defineEmits<{ toggle: []; toggleExternal: [] }>();
   padding: 7px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--app-surface);
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -42,18 +42,18 @@ const emit = defineEmits<{ toggle: []; toggleExternal: [] }>();
 }
 
 .schedule-locks button:hover:enabled {
-  background: #eef3e9;
+  background: var(--app-hover);
 }
 
 .schedule-locks button[aria-pressed="true"] {
-  border-color: #ac8034;
-  background: #fff0c9;
-  color: #493006;
+  border-color: var(--app-warning-line);
+  background: var(--app-warning-surface);
+  color: var(--app-warning);
 }
 
 .schedule-locks button:disabled {
-  color: #607268;
-  background: #f4f6f2;
+  color: var(--app-disabled-text);
+  background: var(--app-disabled);
   cursor: default;
 }
 

@@ -2,6 +2,10 @@
 
 The [frontend implementation plan](superpowers/plans/2026-11-28-class-scheduler-assistant-frontend.md) groups the first Class Schedule release into three frontend phases. The [workspace UI notes](WORKSPACE-UI.md) describe the existing room editor and the new walkthrough controls.
 
+## Stage 3 workspace review · 1 December 2026
+
+Guest and faculty printing and registrar import review now share the center panel. Desktop and phone review led to a single accessible file picker, narrower footer spacing and repeated-reference corrections that retain individual overrides. A class-and-quiz workbook was exercised through two real release revisions on disposable PostgreSQL. The official Development container served a published room timetable. See the [Stage 3 checks, screenshots and open acceptance items](stage3/VERIFICATION.md).
+
 ## Phase 1 — Coverage foundation
 
 - [x] **0 — Design fixtures.** Added cases for section, faculty, venue, and managing-department coverage. The ready BSIT 1A PE meeting uses one identity across views.
@@ -16,6 +20,18 @@ The [frontend implementation plan](superpowers/plans/2026-11-28-class-scheduler-
 The original demo screens were removed after review. The workflow and examples are retained in the [Schedule assistant design](superpowers/specs/2026-11-28-class-scheduler-assistant-design.md).
 
 ## Phase 3 — Public and faculty viewing
+
+Reserved Schedule accepts any valid date in the confirmed semester, including times used by recurring classes. Each timetable checks its own bookings when placing and publishing. [Conflict and publication rules](stage1/FUNCTIONAL-SPEC.md#conflict-and-publication-rules)
+
+**Finalize** now checks lecture and lab groups once any part is placed. The confirmation lists missing lecture and lab time and allows completely unused groups to stay as drafts. Browser checks covered lecture-only and lab-only placements, and the server test verified finalization with unused cards. [Term controls](WORKSPACE-UI.md#map-and-viewing-mode)
+
+Stage 2 adds verified faculty sign-in, a published Faculty timetable, teaching preferences, and assessment requests with registrar review. The six pilot accounts are linked in Supabase Development. Verification covers release visibility by role, independent lab loads, private request handling, and responsive panel layouts. [Stage 2 local workspace](stage2/LOCAL-WORKSPACE.md)
+
+Faculty feedback led to a compact teaching preferences form with typed ranges, floating search menus for sections and subjects, and removable selections. The form clears sections when their year is unchecked and the server validates the eight-section limit. [Teaching preferences](stage2/FUNCTIONAL-SPEC.md#class-schedule--teaching-preferences)
+
+The faculty toolbar now has separate **Faculty Preferences** and **Assessment Request** controls. Faculty can open either from either timetable. The registrar’s Reserved Schedule **Faculty requirements** panel receives the submitted requests. [Faculty preferences and assessment requests](stage2/FUNCTIONAL-SPEC.md#faculty-preferences-and-assessment-requests)
+
+The workspace now has a persistent sun/moon control beside **About SchedFlow**. The map uses translucent floor fills and separate wall masks. Dark mode uses charcoal surfaces and off-white walls. Verified on desktop, tablet, and phone, including both floors, the offline page, and retained room and draft state. The wider browser run reproduced 12 existing failures on the pre-theme commit. [Theme and map verification](superpowers/plans/2026-11-30-workspace-theme-and-map.md#verification)
 
 The registrar’s **Review and publish** dialog now shows release readiness, server blockers, public additions and removals, before-and-after booking comparisons, and unplaced cards that stay private. Desktop and supported tablet review covered validation after a rejected publish, a refreshed stale revision, and the separate clear-edits confirmation. [Registrar review and approval](stage1/LOCAL-WORKSPACE.md#registrar-review-and-approval)
 

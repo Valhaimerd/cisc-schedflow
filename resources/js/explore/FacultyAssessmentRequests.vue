@@ -2,44 +2,44 @@
 import { computed, shallowRef, watch } from "vue";
 import { fulfilledAssessmentRequests, requestSubject, type AssessmentRequest } from "./assessment-requests";
 import { catalog } from "./card-builder-catalog";
+import { placementStatus, type PlacedParts } from "./card-placement";
 import { resolveClassOffering, type ClassCatalog } from "./class-builder";
 import { resourceKey } from "./class-schedule/external-schedule";
 import { duration, type PreviewCard } from "./preview-schedule";
 
 const props = defineProps<{
   term: number; termLabel: string; requests: AssessmentRequest[]; cards: PreviewCard[];
-  classCatalog: ClassCatalog;
+  classCatalog: ClassCatalog; placedParts: PlacedParts;
 }>();
 
-const statuses = { requested: "Requested", built: "Card built" } as const;
-type RequestStatus = keyof typeof statuses;
 const faculty = catalog.faculty.filter((item) => item.kind === "faculty");
 const query = shallowRef("");
-const filter = shallowRef<RequestStatus | "">("");
+const selectedRequestId = shallowRef("");
+const filter = shallowRef<"checked" | "missing" | "">("");
 
 const shownFaculty = computed(() => {
   const name = resourceKey(query.value);
-  const fulfilled = fulfilledAssessmentRequests(props.requests, props.cards);
+  const placed = fulfilledAssessmentRequests(props.requests, props.cards.filter((card) => placementStatus(card, props.placedParts) === "placed"));
   return faculty.filter((person) => resourceKey(person.name).includes(name)).flatMap((person) => {
     const checks = props.requests.filter((request) => request.facultyId === person.id).map((request) => {
-      const status: RequestStatus = fulfilled.has(request.id) ? "built" : "requested";
+      const checked = placed.has(request.id);
       const subject = requestSubject(request, props.classCatalog.references);
       const section = props.classCatalog.sections.find((item) => request.sectionId
         ? item.id === request.sectionId : resourceKey(item.name) === resourceKey(request.section));
       const eligibility = subject && section && resolveClassOffering(props.classCatalog, subject.id, section.id);
-      const blocked = status === "requested" && eligibility && eligibility.status === "unavailable" && eligibility.reason.includes("retired")
+      const blocked = !checked && eligibility && eligibility.status === "unavailable" && eligibility.reason.includes("retired")
         ? eligibility.reason : "";
-      return { request, status, blocked };
+      return { request, checked, blocked };
     });
-    const requests = checks.filter(({ status }) => !filter.value || filter.value === status);
-    const built = checks.filter(({ status }) => status === "built").length;
-    return requests.length ? [{ person, requests, built, total: checks.length }] : [];
+    const requests = checks.filter(({ checked }) => !filter.value || checked === (filter.value === "checked"));
+    return requests.length ? [{ person, requests }] : [];
   });
 });
 
 watch(() => props.term, () => {
   query.value = "";
   filter.value = "";
+  selectedRequestId.value = "";
 });
 </script>
 
@@ -50,32 +50,35 @@ watch(() => props.term, () => {
       <p>Assessment requests · {{ termLabel }}</p>
       <div class="builder-filters">
         <input v-model="query" type="search" aria-label="Search faculty" placeholder="Search faculty" />
-        <select v-model="filter" aria-label="Filter by request status">
-          <option value="">All statuses</option>
-          <option v-for="(label, status) in statuses" :key="status" :value="status">{{ label }}</option>
+        <select v-model="filter" aria-label="Filter by assessment placement">
+          <option value="">All requests</option>
+          <option value="checked">Checked</option>
+          <option value="missing">Missing</option>
         </select>
       </div>
     </header>
 
     <div class="builder-scroll">
       <p v-if="!shownFaculty.length" class="builder-empty">{{ requests.length ? 'No requests match your filters.' : 'No assessment requests yet.' }}</p>
-      <article v-for="{ person, requests: facultyRequests, built, total } in shownFaculty" :key="person.id" class="faculty-requirement-card" :aria-label="person.name">
+      <article v-for="{ person, requests: facultyRequests } in shownFaculty" :key="person.id" class="faculty-requirement-card" :aria-label="person.name">
         <header>
           <div>
             <h3>{{ person.name }}</h3>
             <p>{{ person.programs.join(" · ") }}</p>
           </div>
-          <span class="load-status" :class="{ satisfied: built === total }" aria-live="polite">{{ built }} of {{ total }} built</span>
         </header>
         <ul class="requirements-checklist assessment-checklist" aria-label="Assessment requests">
-          <li v-for="{ request, status, blocked } in facultyRequests" :key="request.id">
-            <span class="check-mark" :class="{ satisfied: status === 'built' }" aria-hidden="true">{{ status === 'built' ? '✓' : '' }}</span>
+          <li v-for="{ request, checked, blocked } in facultyRequests" :key="request.id"
+            class="faculty-requirement-selectable" :data-selected="selectedRequestId === request.id">
+            <button type="button" class="faculty-requirement-select" :aria-label="`Highlight ${request.subject}, ${request.section}, ${person.name}`"
+              :aria-pressed="selectedRequestId === request.id" @click="selectedRequestId = request.id"></button>
+            <span class="check-mark assessment-placement-check" role="checkbox" aria-label="Assessment placed" aria-disabled="true"
+              :aria-checked="checked">{{ checked ? '✓' : '' }}</span>
             <div class="check-metric">
               <span>{{ request.subject }}</span>
               <small>{{ request.type }} · {{ request.section }} · {{ duration(request.minutes) }}</small>
               <small v-if="blocked">{{ blocked }}</small>
             </div>
-            <span class="load-status" :class="status === 'built' ? 'satisfied' : 'lacking'">{{ statuses[status] }}</span>
           </li>
         </ul>
       </article>
@@ -90,7 +93,9 @@ watch(() => props.term, () => {
   overflow-wrap: anywhere;
 }
 
-.assessment-checklist .check-mark:not(.satisfied) {
-  border: 1px solid #bac9b9;
+.assessment-checklist > li {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-inline: 4px;
+  border-radius: 5px;
 }
 </style>

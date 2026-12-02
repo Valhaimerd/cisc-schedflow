@@ -1,4 +1,5 @@
-import { test as base } from "@playwright/test";
+import { test as base, type Page } from "@playwright/test";
+import { academicYearLabel, semesterLabels, type PreviewTerm } from "../../resources/js/explore/academic-terms";
 
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -8,3 +9,18 @@ export const test = base.extend({
 });
 
 export { expect } from "@playwright/test";
+
+export function academicTermPicker(page: Page) {
+  return page.getByRole("button", { name: /^Academic term,/ });
+}
+
+export function academicTermMenu(page: Page) {
+  return page.getByRole("group", { name: "Choose academic term", exact: true });
+}
+
+export async function chooseAcademicTerm(page: Page, year: number, semester: PreviewTerm["semester"]) {
+  const menu = academicTermMenu(page);
+  await academicTermPicker(page).click();
+  await menu.getByRole("button", { name: academicYearLabel(year), exact: true }).click();
+  await menu.getByRole("button", { name: semesterLabels[semester], exact: true }).click();
+}

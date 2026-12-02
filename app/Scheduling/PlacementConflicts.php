@@ -8,36 +8,39 @@ class PlacementConflicts
 {
     public static function dateInTerm(?string $date, object $term, ?int $day = null): bool
     {
-        if ($date === null || ! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)
-            || $date < $term->starts_on || $date > $term->ends_on) {
+        if ($date === null || $date < $term->starts_on || $date > $term->ends_on) {
             return false;
+        }
+        $weekday = self::weekdayForDate($date);
+
+        return $weekday !== null && ($day === null || $weekday === $day);
+    }
+
+    /** Monday is zero, as in the scheduling grid. */
+    public static function weekdayForDate(?string $date): ?int
+    {
+        if ($date === null || ! preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date)) {
+            return null;
         }
         [$year, $month, $dateOfMonth] = array_map(intval(...), explode('-', $date));
         if (! checkdate($month, $dateOfMonth, $year)) {
-            return false;
+            return null;
         }
-        $parsed = CarbonImmutable::parse($date, AcademicHorizon::TIMEZONE);
 
-        return $parsed->toDateString() === $date && ($day === null || $parsed->dayOfWeekIso - 1 === $day);
+        return CarbonImmutable::parse($date, AcademicHorizon::TIMEZONE)->dayOfWeekIso - 1;
     }
 
-    public static function check(array $entries, array $suspensions, array $nonTeachingDates): void
+    public static function check(array $entries): void
     {
         foreach ($entries as $index => $left) {
             for ($i = 0; $i < $index; $i++) {
                 $right = $entries[$i];
-                if ($left['day'] !== $right['day'] || $left['start'] >= $right['end'] || $right['start'] >= $left['end']) {
+                if ($left['mode'] !== $right['mode'] || $left['day'] !== $right['day']
+                    || $left['start'] >= $right['end'] || $right['start'] >= $left['end']) {
                     continue;
                 }
                 if (! empty($left['date']) && ! empty($right['date']) && $left['date'] !== $right['date']) {
                     continue;
-                }
-                if ($left['mode'] !== $right['mode']) {
-                    $dated = $left['mode'] === 'exam' ? $left : $right;
-                    $recurring = $left['mode'] === 'schedule' ? $left : $right;
-                    if (in_array($dated['date'], $nonTeachingDates, true) || in_array($recurring['id'], $suspensions[$dated['date']] ?? [], true)) {
-                        continue;
-                    }
                 }
                 $conflict = self::resource($left, $right);
                 if ($conflict !== null) {

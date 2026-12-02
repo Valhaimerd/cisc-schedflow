@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./workspace-test";
+import { chooseAcademicTerm, expect, test } from "./workspace-test";
 import { buildExamCard, openAssessmentVenue } from "./exam-builder-workflow";
 import { openExternal } from "./external-card-helpers";
 
@@ -32,9 +32,7 @@ test("assessment editors share a week only within the selected academic term", a
   await expect(week).toHaveValue("2026-12-07");
   await close.click();
 
-  const year = page.getByRole("combobox", { name: "Academic year" });
-  const semester = page.getByRole("combobox", { name: "Semester", exact: true });
-  await semester.selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await internal.click();
   await expect(week).toHaveValue("2027-03-08");
   await expect(week).toHaveAttribute("min", "2027-01-01");
@@ -64,16 +62,16 @@ test("assessment editors share a week only within the selected academic term", a
   await openExternal(page);
   await expect(externalWeek).toHaveValue("2027-02-08");
   await closeExternal.click();
-  await year.selectOption("2027");
+  await chooseAcademicTerm(page, 2027, 2);
   await openExternal(page);
   await expect(externalWeek).toHaveValue("2028-03-06");
   await closeExternal.click();
-  await semester.selectOption("1");
+  await chooseAcademicTerm(page, 2027, 1);
   await internal.click();
   await expect(week).toHaveValue("2027-09-27");
   await close.click();
 
-  await year.selectOption("2026");
+  await chooseAcademicTerm(page, 2026, 1);
   await internal.click();
   await expect(week).toHaveValue("2026-12-07");
 });
@@ -81,7 +79,7 @@ test("assessment editors share a week only within the selected academic term", a
 test("the Reserved Schedule viewer shows the grid in a term without assessments", async ({ page }) => {
   await page.goto("/explore");
   await page.getByRole("button", { name: "Reserved Schedule", exact: true }).click();
-  await page.getByRole("combobox", { name: "Academic year" }).selectOption("2025");
+  await chooseAcademicTerm(page, 2025, 1);
   await page.getByRole("button", { name: "Weekly schedule", exact: true }).click();
   const viewer = page.getByRole("complementary", { name: "Weekly schedule" });
   const grid = viewer.getByRole("region", { name: "Monday to Sunday timetable" });
@@ -214,7 +212,7 @@ test("assessment placement stays inside the selected academic term", async ({ pa
   await expect(viewer.getByLabel("Choose a date")).toHaveValue("2026-12-07");
   await expect(viewer.getByRole("button", { name: /Introduction to Computing quiz, Monday 7:00 AM/ })).toHaveCount(1);
 });
-test("a recurring class still blocks a conflicting assessment", async ({ page, isMobile }) => {
+test("an assessment can use the same slot as a recurring class", async ({ page, isMobile }) => {
   test.skip(isMobile);
   await page.goto("/explore");
   await page.getByRole("button", { name: "Reserved Schedule", exact: true }).click();
@@ -229,6 +227,6 @@ test("a recurring class still blocks a conflicting assessment", async ({ page, i
   const monday = grid.locator(".week-column").first();
   const card = editor.getByRole("button", { name: /Introduction to Computing quiz.*BSIT 1A/ });
   await card.dragTo(monday, { targetPosition: { x: 20, y: 92 } });
-  await expect(editor.getByRole("status")).toContainText(/Placement blocked.*Introduction to Computing/i);
-  await expect(grid.getByRole("button", { name: /Introduction to Computing quiz/ })).toHaveCount(0);
+  await expect(grid.getByRole("button", { name: /Introduction to Computing quiz/ })).toBeVisible();
+  await expect(editor.getByRole("status").filter({ hasText: "Placement blocked" })).toHaveCount(0);
 });

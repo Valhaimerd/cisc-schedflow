@@ -6,7 +6,7 @@
 
 .editor-calendar header p {
   margin: 0;
-  color: #52665a;
+  color: var(--app-muted);
   font-size: 12px;
 }
 
@@ -22,7 +22,7 @@
   min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--app-surface);
   color: inherit;
   font: inherit;
 }
@@ -35,17 +35,17 @@
 }
 
 .room-editor button:not(.schedule-block):hover:where(:enabled) {
-  background: #eef3e9;
+  background: var(--app-hover);
 }
 
 .room-editor button:disabled {
-  color: #607268;
-  background: #f4f6f2;
+  color: var(--app-disabled-text);
+  background: var(--app-disabled);
   cursor: default;
 }
 
 .room-editor :is(input, select, h3, h4):focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--app-focus);
   outline-offset: 2px;
 }
 
@@ -87,7 +87,7 @@
   overscroll-behavior: contain;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--app-surface);
 }
 
 .editor-pane h3:not(.editor-timetable-title),
@@ -131,8 +131,8 @@
 }
 
 .room-editor button[aria-pressed="true"]:not(.schedule-block) {
-  border-color: #7fa88b;
-  background: #e8f1e6;
+  border-color: var(--app-positive-line);
+  background: var(--app-selected);
 }
 
 .editor-calendar {
@@ -226,7 +226,7 @@
 }
 
 .room-group h4 {
-  color: #52665a;
+  color: var(--app-muted);
   font-size: 11px;
 }
 
@@ -249,7 +249,7 @@
 
 .editor-details p,
 .room-results p {
-  color: #52665a;
+  color: var(--app-muted);
   font-size: 12px;
 }
 
@@ -267,7 +267,7 @@
 }
 
 .editor-details dt {
-  color: #52665a;
+  color: var(--app-muted);
 }
 
 .editor-details dd {
@@ -299,8 +299,8 @@
   align-items: center;
   gap: 6px;
   padding: 5px 7px;
-  border-inline-start: 2px solid #80aa8e;
-  background: #f2f6ef;
+  border-inline-start: 2px solid var(--app-positive-line);
+  background: var(--app-inset);
   font-size: 11px;
 }
 
@@ -315,7 +315,7 @@
 }
 
 .room-editor .placement-error {
-  color: #8d3027;
+  color: var(--app-danger);
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
@@ -336,7 +336,7 @@
 .editor-overlap {
   display: grid;
   margin-top: 4px;
-  color: #674508;
+  color: var(--app-warning);
 }
 
 @media (pointer: coarse) {

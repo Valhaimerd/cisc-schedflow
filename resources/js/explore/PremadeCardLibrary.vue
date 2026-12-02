@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, shallowRef, useId, watch } from "vue";
 import { cardFilterLabels, cardMatchesFilter, duplicateCardNotice, indexPlacedParts, placementLabel, type CardFilter } from "./card-placement";
-import { assessmentExternalVenue } from "./exam-card-rules";
+import { matchesSection, sameResource } from "./class-schedule/external-schedule";
+import { assessmentExternalVenue, examResourceNames } from "./exam-card-rules";
 import { duration, scheduleRoomName, totalMinutes, type CardSelection, type PreviewCard, type ScheduledEntry, type TimetableMode } from "./preview-schedule";
 
 const props = defineProps<{
@@ -11,7 +12,7 @@ const props = defineProps<{
   placementEnabled: boolean;
   readOnly?: boolean;
   external?: boolean;
-  manualFilter?: boolean;
+  internal?: boolean;
   externalSourceCardIds: ReadonlySet<string>;
   lockedCardIds?: ReadonlySet<string>;
   duplicateCardIds: ReadonlySet<string>;
@@ -23,17 +24,31 @@ const emit = defineEmits<{ saveCard: [card: PreviewCard]; inspect: [trigger?: HT
 const headingId = useId();
 const cardQuery = shallowRef("");
 const cardFilter = shallowRef<CardFilter>("all");
-
-watch(() => props.manualFilter, (enabled) => {
-  if (!enabled && cardFilter.value === "manual") cardFilter.value = "all";
-});
+const sectionFilter = shallowRef("");
+const facultyFilter = shallowRef("");
 
 const library = computed(() => props.cards.filter(({ mode }) => mode === props.mode));
+const filterOptions = computed(() => {
+  const cards = props.internal ? library.value : [];
+  return {
+    sections: examResourceNames(cards.flatMap(({ section, lab }) => [section, lab?.baseSection ?? ""])),
+    faculty: examResourceNames(cards.flatMap(({ instructor, proctor }) => [instructor, proctor ?? ""])),
+  };
+});
+
+watch(filterOptions, ({ sections, faculty }) => {
+  if (!props.internal && cardFilter.value === "manual") cardFilter.value = "all";
+  if (!sections.includes(sectionFilter.value)) sectionFilter.value = "";
+  if (!faculty.includes(facultyFilter.value)) facultyFilter.value = "";
+});
+
 const placedParts = computed(() => indexPlacedParts(props.termEntries));
 const shownCards = computed(() => {
   const query = cardQuery.value.trim().toLowerCase();
   return library.value.filter((card) =>
     cardMatchesFilter(card, placedParts.value, cardFilter.value)
+    && (!sectionFilter.value || matchesSection(card, sectionFilter.value))
+    && (!facultyFilter.value || sameResource(card.instructor, facultyFilter.value) || sameResource(card.proctor ?? "", facultyFilter.value))
     && [card.label, card.subject, card.instructor, card.section, card.externalVenue?.name ?? assessmentExternalVenue(card)?.name ?? (card.roomId ? scheduleRoomName(card.roomId) : "")].some((field) => field.toLowerCase().includes(query)),
   );
 });
@@ -107,10 +122,10 @@ function segmentLabel(card: PreviewCard, index: number) {
   <section class="card-library" :aria-labelledby="headingId">
     <h3 :id="headingId">Premade cards</h3>
     <div class="card-library-filters">
-      <input v-model="cardQuery" type="search" aria-label="Search cards" :placeholder="external || manualFilter ? 'Search' : 'Search cards'" />
+      <input v-model="cardQuery" type="search" aria-label="Search cards" :placeholder="external || internal ? 'Search' : 'Search cards'" />
       <select v-model="cardFilter" aria-label="Filter cards">
         <template v-for="(label, value) in cardFilterLabels" :key="value">
-          <option v-if="value !== 'manual' || manualFilter" :value="value">{{ label }}</option>
+          <option v-if="value !== 'manual' || internal" :value="value">{{ label }}</option>
         </template>
       </select>
     </div>
@@ -156,6 +171,16 @@ function segmentLabel(card: PreviewCard, index: number) {
           <span v-if="cardLocked(card)" class="card-placement-label">Locked</span>
         </div>
       </div>
+    </div>
+    <div v-if="internal" class="card-library-filters card-library-resource-filters" role="group" aria-label="Premade card filters">
+      <select v-model="sectionFilter" aria-label="Filter cards by section" :disabled="!filterOptions.sections.length">
+        <option value="">Section</option>
+        <option v-for="name in filterOptions.sections" :key="name">{{ name }}</option>
+      </select>
+      <select v-model="facultyFilter" aria-label="Filter cards by faculty" :disabled="!filterOptions.faculty.length">
+        <option value="">Faculty</option>
+        <option v-for="name in filterOptions.faculty" :key="name">{{ name }}</option>
+      </select>
     </div>
   </section>
 </template>

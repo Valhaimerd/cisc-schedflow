@@ -97,7 +97,7 @@ function closeDialog() {
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: #f2f5ee;
+  background: var(--app-inset);
   color: var(--ink);
   font: inherit;
   box-shadow: 0 24px 65px #071d1760;
@@ -125,18 +125,18 @@ function closeDialog() {
   padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--app-surface);
   font-size: 13px;
   box-shadow: 0 4px 16px #071d1720;
   pointer-events: none;
 }
 
 .save-issue {
-  color: #9d3025;
+  color: var(--app-danger);
 }
 
 .schedule-editor-dialog::backdrop {
-  background: #0d241bb0;
+  background: var(--app-backdrop);
   backdrop-filter: blur(5px);
 }
 </style>

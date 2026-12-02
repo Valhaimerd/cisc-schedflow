@@ -127,6 +127,33 @@ Codes that differ only in spacing appear once. Existing codes and subject names 
 | PE 34 | Physical Activities Towards Health and Fitness (PATH-FIT 4) | BSIT | 2nd year | 2 |
 | STAT22 | Elementary Statistics and Probability | BSIT | 2nd year | 3 |
 
+## Semester evidence and planning defaults
+
+Use this map as evidence for standard Class Schedule cards. The main catalog retains its codes, credits, and year-level records. **Observed** means CMU records list that course and BSIT year in that semester. An exam listing supports a term pairing. Weekly meeting times, venues, instructor assignments, and mandatory offerings for future cohorts require their own records. **Archive** means the [supplied BSIT semester transcription](../archive/pre-map-baseline/SUBJECT-CATALOG.md) gives the placement and it still needs school confirmation. [Standard-card rules](../stage1/FUNCTIONAL-SPEC.md#standard-class-cards) · [Active default offerings](../../config/scheduling-standard.php)
+
+| BSIT year | Semester | CISC-owned courses observed | External courses observed | Additional archive defaults to confirm |
+| --- | --- | --- | --- | --- |
+| 1 | First | `ITCC 41`, `ITCC43` | `GEC 11`, `GEC 14`, `GEC 18` | `GEC 15`, `PE 31`, NSTP I alternatives |
+| 1 | Second | `ITCC42`, `ITCC44` | `GEC 12`, `GEC 13`, `GEC 19`, `PE 32` | `GEC 16`, `GEE 16` |
+| 2 | First | `ITCC45`, `ITCC47`, `IT51`, `IT53`, `IT55` | `GEC 17`, `GEE 11`, `PE33` | — |
+| 2 | Second | `ITCC46`, `ITCC48`, `IT 52`, `IT 54`, `IT 56` | `GEE 15`, `PE 34`, `STAT22` | — |
+| 3 | First | `IT 57`, `IT 59`, `IT 61`, `IT 63`, `IT 95` | — | — |
+| 3 | Second | `IT 58`, `IT 60`, `IT 62` | — | `IT99`, `IT100.1` |
+| 4 | First | `IT 65`, `IT 69`, `IT 71`, `IT 73` | — | `IT67`, `IT 100.2` |
+| 4 | Second | — | — | `IT 98` |
+
+The main matches are from December 2024, March 2026, and September–October 2026. The `BSIT 2023` registration record independently supports the second-year first-semester list and its documented lab codes. `PE 32` has earlier second-semester BSIT evidence from March 2023. Linked labs follow the parent’s approved semester and section. A dash means the reviewed sources add no entries in that cell. [AY 2024–2025 first-semester CISC finals](https://drive.google.com/file/d/1T9jC7XKOD39K0N7Y_HhebHyqYAJ1chPz/view) · [AY 2025–2026 second-semester CISC midterms](https://drive.google.com/file/d/1dkIATZs51Lmm7ERCqtzeSvkfafNzWMlc/view) · [AY 2026–2027 first-semester CISC midterms](https://drive.google.com/file/d/13uTR7r5CrkYZAmTQf7c4gyOtjvvlZPkg/view) · [March 2023 CISC midterms](https://www.cmu.edu.ph/wp-content/uploads/2023/03/Information-Sciences-and-Computing.pdf)
+
+| Course or track | Additional evidence | Proposed planning treatment |
+| --- | --- | --- |
+| `GEC 18` | First-year BSIT in First Semester in AY 2024–2025 and AY 2026–2027, and in Second Semester in AY 2022–2023. | First Semester remains the default. Keep Second Semester available for an applicable cohort. |
+| `ITCC42`, `ITCC44` | The archived curriculum and March 2026 midterms put them in First Year, Second Semester. The September 2026 First Semester PDF also lists them with a year-only `BSIT 1` label. | Keep the Second Semester defaults. Allow First Semester as a planning alternative when the cohort or section fits. Check the year-only exam scope before adding First Semester cards for every section. |
+| Data Networking | `ITDN 81` and `ITDN 83` observed in Year 3, First Semester. `ITDN 82` and `ITDN 84` observed in Year 3, Second Semester. `ITDN 85` observed in Year 4, First Semester. | Offer the matching track courses when the term’s section track is confirmed. |
+| Information Management | `ITIM 81` and `ITIM 83` observed in Year 3, First Semester. `ITIM 82` and `ITIM 84` observed in Year 3, Second Semester. `ITIM 85` observed in Year 4, First Semester. | Offer the matching track courses when the term’s section track is confirmed. |
+| Software Development | `ITSD 81` and `ITSD 83` observed in Year 3, First Semester. `ITSD 84` observed in Year 3, Second Semester. `ITSD 85` observed in Year 4, First Semester. `ITSD 82` observed in Year 3, Second Semester and Year 4, First Semester. | Keep the observed year and semester combinations together. Resolve the applicable `ITSD 82` pairing with the section’s track and cohort. |
+
+Keep the track codes and provisional elective slots in the catalog. Generate cards for the approved track courses and section mappings. Confirm whether `IT99`, `IT100.1`, `IT 100.2`, and `IT 98` need recurring meetings before creating their standard cards. Keep `add101`, generic IT Elective placeholders, and NSTP II outside the standard-card set. For NSTP I, confirm the first-year groups and use the assigned CWTS or ROTC component once per group. Midyear needs an explicit offering for that term. [May 2023 CISC finals](https://www.cmu.edu.ph/wp-content/uploads/2023/05/INFORMATION-SCIENCES-AND-COMPUTING-CMU-Registrar.pdf) · [NSTP component evidence](#nstp-components)
+
 ## Year-level evidence
 
 - **General Education.** CMU's first-semester schedules list `GEC 11`, `GEC 14`, and `GEC 18` for first-year BSIT and `GEC 17` for second-year BSIT. The March 2026 schedule lists `GEC 12`, `GEC 13`, and `GEC 19` for first-year BSIT in the second semester. CMU also listed `GEC 18` for first-year BSIT in the second semester of AY 2022–2023. These records support the year levels and show that semester offerings can vary. [December 2024 finals](https://drive.google.com/file/d/1T9jC7XKOD39K0N7Y_HhebHyqYAJ1chPz/preview) · [March 2026 midterms](https://drive.google.com/file/d/1dkIATZs51Lmm7ERCqtzeSvkfafNzWMlc/preview) · [September–October 2026 midterms](https://drive.google.com/file/d/13uTR7r5CrkYZAmTQf7c4gyOtjvvlZPkg/preview) · [May 2023 finals](https://www.cmu.edu.ph/wp-content/uploads/2023/05/INFORMATION-SCIENCES-AND-COMPUTING-CMU-Registrar.pdf)

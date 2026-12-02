@@ -7,7 +7,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: #f2f5ee;
+  background: var(--app-inset);
   color: var(--ink);
   font: inherit;
   box-shadow: 0 24px 65px #071d1760;
@@ -21,7 +21,7 @@
 
 .class-builder-dialog::backdrop,
 .class-program-dialog::backdrop {
-  background: #0d241bb0;
+  background: var(--app-backdrop);
   backdrop-filter: blur(5px);
 }
 
@@ -33,7 +33,7 @@
 
 .class-setup-hint,
 .class-subject-meta {
-  color: #52665a;
+  color: var(--app-muted);
   font-size: 12px;
 }
 
@@ -43,24 +43,24 @@
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 6px 9px;
-  background: #fff;
+  background: var(--app-surface);
   color: inherit;
   font: inherit;
 }
 
 :is(.class-setup-pane, .class-program-form) button { cursor: pointer; font-weight: 750; }
 :is(.class-setup-pane, .class-program-form) button:disabled { cursor: default; opacity: .65; }
-:is(.class-setup-pane, .class-program-form) button:hover:enabled { background: #eef3e9; }
-:is(.class-setup-pane, .class-program-form) button.class-setup-primary:enabled { background: var(--ink); color: #fff; }
-:is(.class-setup-pane, .class-program-form) button.class-setup-primary:hover:enabled { background: #21543f; }
-:is(.class-setup-pane, .class-program-form) :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+:is(.class-setup-pane, .class-program-form) button:hover:enabled { background: var(--app-hover); }
+:is(.class-setup-pane, .class-program-form) button.class-setup-primary:enabled { background: var(--app-action); color: var(--app-on-action); }
+:is(.class-setup-pane, .class-program-form) button.class-setup-primary:hover:enabled { background: var(--app-action-hover); }
+:is(.class-setup-pane, .class-program-form) :focus-visible { outline: 2px solid var(--app-focus); outline-offset: 2px; }
 
 .class-builder-dialog .class-builder-lock {
   margin-inline-end: 44px;
   padding: 6px 10px;
   border-radius: 7px;
-  background: #f6ecd1;
-  color: #684617;
+  background: var(--app-warning-surface);
+  color: var(--app-warning);
 }
 
 .class-builder-layout {
@@ -78,7 +78,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--app-surface);
 }
 
 .class-setup-header,
@@ -135,7 +135,7 @@
   padding: 4px 8px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #f7f9f5;
+  background: var(--app-soft);
 }
 
 .class-year-row {
@@ -150,14 +150,14 @@
 .class-year-actions { display: flex; gap: 4px; }
 .class-builder-dialog .class-year-actions button { width: 36px; min-height: 36px; padding: 0; font-size: 17px; }
 .class-other-program-controls { display: flex; flex: none; flex-wrap: wrap; align-items: flex-start; gap: 6px; padding: 6px 12px 0; }
-.class-other-program-controls .class-program-picker { flex: 1 1 120px; }
+.class-other-program-controls .searchable-picker { flex: 1 1 120px; }
 
 .class-program-dialog {
   width: min(430px, calc(100% - 32px));
   padding: 18px;
   border: 1px solid var(--line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--app-surface);
   color: var(--ink);
   font: inherit;
 }
@@ -203,7 +203,7 @@
   padding: 5px 8px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: #fff;
+  background: var(--app-surface);
 }
 
 .class-headcounts label span {
@@ -212,7 +212,7 @@
   white-space: nowrap;
 }
 .class-headcounts label:has(input:disabled) { opacity: .65; }
-.class-headcounts label:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 1px; }
+.class-headcounts label:has(input:focus-visible) { outline: 2px solid var(--app-focus); outline-offset: 1px; }
 .class-builder-dialog .class-headcounts input {
   width: 0;
   min-width: 100%;
@@ -224,8 +224,8 @@
   line-height: 1.25;
 }
 .class-setup-field input { width: 100%; }
-.class-setup-field small { color: #52665a; }
-.class-setup-field input:read-only { background: #f4f6f2; }
+.class-setup-field small { color: var(--app-muted); }
+.class-setup-field input:read-only { background: var(--app-disabled); }
 .class-setup-field select { width: 100%; text-overflow: ellipsis; }
 
 .class-subject-form { flex: none; padding: 12px; }
@@ -261,11 +261,11 @@
   padding: 6px 9px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: #fff;
+  background: var(--app-surface);
 }
 
 .class-lab-check input { margin: 0; accent-color: var(--ink); }
-.class-lab-check:has(input:disabled) { background: #f4f6f2; }
+.class-lab-check:has(input:disabled) { background: var(--app-disabled); }
 .class-subject-tools .class-subject-actions { margin-inline-start: auto; }
 .class-subject-duration { font-size: 13px; font-weight: 800; }
 .class-scope-options { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -282,11 +282,11 @@
 }
 
 .class-scope-options input { accent-color: var(--ink); }
-.class-scope-options label:has(input:checked) { border-color: #85a48c; background: #e8f1e6; }
+.class-scope-options label:has(input:checked) { border-color: var(--app-positive-line); background: var(--app-selected); }
 .class-subject-actions { display: flex; justify-content: end; gap: 6px; }
-.class-setup-error { color: #923e32; font-size: 12px; }
+.class-setup-error { color: var(--app-danger); font-size: 12px; }
 
-.class-setup-pane button.class-subject-delete { color: #923e32; }
+.class-setup-pane button.class-subject-delete { color: var(--app-danger); }
 
 .class-subject-library {
   display: flex;
@@ -314,7 +314,7 @@
   padding: 9px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #fff;
+  background: var(--app-surface);
   text-align: start;
   overflow-wrap: anywhere;
 }
@@ -322,7 +322,7 @@
 .class-subject-row strong { font-size: 14px; }
 .class-setup-pane button.class-subject-row[data-owner=external] { border-color: var(--source-blue-line); background: var(--source-blue-surface); color: var(--source-blue-ink); }
 .class-subject-row[data-owner=external] .class-subject-meta { color: var(--source-blue-text); }
-.class-setup-pane .class-subject-row[data-owner=cisc] { background: #f4f7f1; }
+.class-setup-pane .class-subject-row[data-owner=cisc] { background: var(--app-soft); }
 .class-setup-pane .class-subject-row:hover { border-color: currentColor; }
 .class-subject-row[aria-current="true"] { box-shadow: inset 3px 0 currentColor; }
 .class-external-label { font-size: 11px; font-weight: 750; }

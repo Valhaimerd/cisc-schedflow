@@ -5,7 +5,7 @@ import { duplicateCardNotice } from "./card-placement";
 import type { CatalogOrigin } from "./card-builder-catalog";
 import { revealWorkspaceContent } from "./workspace-motion";
 
-const props = defineProps<{ items: readonly Item[]; category: string; open: boolean; locked: boolean; empty: string }>();
+const props = defineProps<{ items: readonly Item[]; category: string; open: boolean; locked: boolean; empty: string; showHint?: boolean }>();
 const emit = defineEmits<{ add: [item: Item]; dragstart: [event: DragEvent, item: Item]; dragend: [] }>();
 const hintId = useId();
 const results = useTemplateRef<HTMLElement>("results");
@@ -28,7 +28,7 @@ function add(item: Item, close: () => void) {
 <template>
   <section ref="results" class="builder-scroll catalog-results" aria-label="Component catalog">
     <p v-if="!items.length" class="builder-empty">{{ empty }}</p>
-    <p v-else :id="hintId" class="catalog-hint">
+    <p v-else-if="showHint" :id="hintId" class="catalog-hint">
       <span class="catalog-mouse-hint">Hover for details. Double-click or press Enter to add.</span>
       <span class="catalog-touch-hint">Tap for details. Tap the same card again to add.</span>
     </p>
@@ -41,7 +41,7 @@ function add(item: Item, close: () => void) {
         <button type="button" class="catalog-card-trigger" :aria-label="item.name"
           :aria-pressed="item.added" :aria-disabled="locked || item.duplicate"
           :aria-description="item.duplicate ? duplicateCardNotice : undefined"
-          v-bind="trigger(details(item), hintId)"
+          v-bind="trigger(details(item), showHint ? hintId : undefined)"
           @pointerup="($event.pointerType === 'touch' || $event.pointerType === 'pen') && (preview?.id === item.id
             ? add(item, close) : queue(details(item), $event.currentTarget as HTMLElement))"
           @click="$event.detail === 0 && add(item, close)"

@@ -42,19 +42,25 @@ class PublishTerm
             $candidate = $this->candidate($term, $draft);
             abort_if($candidate['blockers'] !== [], 422, $candidate['blockers'][0] ?? 'Review the release blockers.');
             $id = (string) Str::uuid();
+            $faculty = FacultyAccess::enabled() ? ['faculty_meetings' => json_encode((object) FacultyRelease::meetings(
+                $draft, $candidate['entries'], DB::table('scheduling.term_faculty')->where(['term_id' => $term->id, 'active' => true])->get(['id', 'name'])
+            ), JSON_THROW_ON_ERROR)] : [];
             DB::table('scheduling.releases')->insert([
                 'id' => $id, 'term_id' => $term->id, 'working_revision' => $revision, 'published_by' => $registrarId,
                 'published_at' => now(), 'entries' => json_encode($candidate['entries'], JSON_THROW_ON_ERROR),
-                'draft_checkpoint' => json_encode($this->scheduleState($draft), JSON_THROW_ON_ERROR),
-            ]);
+                'draft_checkpoint' => json_encode($this->scheduleState($draft) + ['calendar' => [
+                    'startsOn' => $term->starts_on, 'endsOn' => $term->ends_on,
+                    'nonTeachingDates' => DB::table('scheduling.term_non_teaching_dates')->where('term_id', $term->id)->orderBy('date')->pluck('date')->all(),
+                ]], JSON_THROW_ON_ERROR),
+            ] + $faculty);
 
             return ['termId' => $term->id, 'revision' => $revision, 'releaseId' => $id, 'created' => true];
         });
     }
 
-    public static function latestRelease(string $termId): ?object
+    public static function latestRelease(string $termId, array $columns = ['*']): ?object
     {
-        return DB::table('scheduling.releases')->where('term_id', $termId)->orderByDesc('working_revision')->first();
+        return DB::table('scheduling.releases')->where('term_id', $termId)->orderByDesc('working_revision')->first($columns);
     }
 
     private function draft(object $term): array
@@ -66,7 +72,10 @@ class PublishTerm
 
     private function scheduleState(array $draft): array
     {
-        return Arr::only($draft, ['cards', 'entries', 'suspensions']) + ['cards' => [], 'entries' => [], 'suspensions' => []];
+        return [
+            'cards' => array_values(array_filter($draft['cards'] ?? [], fn ($card) => empty($card['standardTemplate']))),
+            'entries' => $draft['entries'] ?? [], 'suspensions' => $draft['suspensions'] ?? [],
+        ];
     }
 
     private function comparableSchedule(array $draft): array
@@ -124,23 +133,9 @@ class PublishTerm
             $public[] = self::publicMeeting($entry);
         }
 
-        $packages = [];
-        foreach ($cards as $card) {
-            if ($card['mode'] === 'schedule') {
-                $packages[$card['lab']['lectureId'] ?? $card['id']][] = $card;
-            }
-        }
-        $unplaced = count(array_diff_key($cards, $placed));
-        foreach ($packages as $lectureId => $group) {
-            if (! array_intersect(array_column($group, 'id'), array_keys($placed))) {
-                continue;
-            }
-            $lecture = $cards[$lectureId] ?? null;
-            if (! $lecture || array_diff($lecture['requiredLabComponentIds'] ?? [], array_column($group, 'componentId'))
-                || array_filter($group, fn (array $card) => count($placed[$card['id']] ?? []) !== count($card['parts']))) {
-                $name = $lecture['subject'] ?? $group[0]['subject'];
-                $blockers[] = 'Place all parts of '.$name.' for '.($lecture['section'] ?? $group[0]['section']).', including any required labs.';
-            }
+        $unplaced = count(array_filter(array_diff_key($cards, $placed), fn ($card) => empty($card['standardTemplate'])));
+        foreach (DraftRules::incompleteClassPackages($cards, $placed) as $card) {
+            $blockers[] = 'Place all parts of '.$card['subject'].' for '.$card['section'].', including any required labs.';
         }
 
         $people = DB::table('scheduling.term_faculty')->where(['term_id' => $term->id, 'active' => true])->get(['name', 'cisc']);
@@ -158,9 +153,8 @@ class PublishTerm
             }
         }
 
-        $nonTeachingDates = DB::table('scheduling.term_non_teaching_dates')->where('term_id', $term->id)->pluck('date')->all();
         try {
-            PlacementConflicts::check($validEntries, array_column($draft['suspensions'] ?? [], 'placementIds', 'date'), $nonTeachingDates);
+            PlacementConflicts::check($validEntries);
         } catch (HttpException $error) {
             if ($error->getStatusCode() !== 422) {
                 throw $error;

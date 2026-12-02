@@ -2,6 +2,8 @@
 
 The interactive workspace overlays stable room IDs on the [ground-floor](ground-floor.png) and [second-floor](second-floor.png) reference images. These are illustrative references. Verify room boundaries, capacities and door locations against the department's approved building records. See [workspace architecture](../../docs/ARCHITECTURE.md#map-motion-and-offline-behavior).
 
+The [ground-floor](ground-floor-walls.png) and [second-floor](second-floor-walls.png) wall masks use the same 1,536 × 1,024 coordinates as the reference images. Each mask has white pixels with alpha equal to the source alpha multiplied by an inverse Rec. 709 luminance ramp. The ramp is opaque at luma 0.12 or below and clear at 0.55 or above. The SVG tints the walls through the mask. The original image provides a faint interior wash.
+
 ## Historical annotations
 
 - Green check: schedulable classroom or laboratory.

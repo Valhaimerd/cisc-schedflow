@@ -1,4 +1,4 @@
-import { expect, test } from "./workspace-test";
+import { chooseAcademicTerm, expect, test } from "./workspace-test";
 import { buildExamCard, openAssessmentVenue, openExternalAssessment } from "./exam-builder-workflow";
 import { openExternal } from "./external-card-helpers";
 
@@ -43,7 +43,7 @@ test("assemble a partner subject in a CISC room and choose a CISC proctor", asyn
   await builder.getByRole("button", { name: "Save assessment card" }).click();
   const plans = page.getByRole("region", { name: "Built Assessment Card" });
   const exam = plans.getByRole("button", { name: /Business Logic removal exam/ });
-  await expect(exam).toContainText("Jamie Lim");
+  await expect(exam).toHaveAccessibleName(/Proctor.*Jamie Lim/);
   await expect(exam).toContainText("1h 30m");
   const editor = await openAssessmentVenue(page, "CISC Room 1");
   const grid = editor.getByRole("region", { name: "Monday to Sunday timetable" });
@@ -74,7 +74,7 @@ test("a typed off-site venue routes a partner assessment to External Schedule", 
   await save.click();
   const plan = page.getByRole("region", { name: "Built Assessment Card" });
   const exam = plan.getByRole("button", { name: /Business Logic quiz/ });
-  await expect(exam).toContainText("Taylor Aquino");
+  await expect(exam).toHaveAccessibleName(/Proctor.*Taylor Aquino/);
   const editor = await openExternalAssessment(page, "BSACCY 1A");
   const grid = editor.getByRole("region", { name: "Monday to Sunday timetable" });
   await editor.getByRole("button", { name: /Business Logic quiz.*BSACCY 1A/ }).dragTo(grid.locator(".week-column").first(), { targetPosition: { x: 20, y: 1 } });
@@ -236,7 +236,7 @@ test("Reserved Schedule replaces legacy data with assessments for placed class p
   await list.getByRole("button", { name: "BSIT 1A", exact: true }).press("Enter");
   await builder.getByRole("button", { name: "Subject", exact: true }).click();
   await expect(list.getByRole("button")).toHaveText([/Introduction to Computing/, /PATH-Fit I/]);
-  await page.getByRole("combobox", { name: "Semester", exact: true }).selectOption("2");
+  await chooseAcademicTerm(page, 2026, 2);
   await expect(list.getByText(/Place a class with an active instructor/)).toBeVisible();
   await expect(built.locator(".built-card")).toHaveCount(0);
 });

@@ -7,7 +7,7 @@
 .faculty-requirement-card header p,
 .requirements-checklist small,
 .faculty-preferences dt {
-  color: #52665a;
+  color: var(--app-muted);
   font-size: 12px;
 }
 
@@ -15,7 +15,7 @@
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: #f7f9f5;
+  background: var(--app-soft);
 }
 
 .faculty-requirement-card + .faculty-requirement-card {
@@ -33,10 +33,79 @@
   font-size: 15px;
 }
 
+.faculty-requirement-selectable {
+  position: relative;
+}
+
+.faculty-requirement-selectable[data-selected="true"] {
+  border-color: var(--app-positive-line);
+  background: var(--app-selected);
+}
+
+.builder-panel .faculty-requirement-selectable > .faculty-requirement-select {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+
+.builder-panel .faculty-requirement-selectable > .faculty-requirement-select:hover:enabled {
+  background: transparent;
+}
+
+.faculty-requirement-select:focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: 2px;
+}
+
+.faculty-requirement-selectable .builder-actions button {
+  position: relative;
+  z-index: 2;
+}
+
+@media (hover: hover) {
+  .faculty-requirement-selectable[data-selected="false"]:has(> .faculty-requirement-select:hover) {
+    border-color: var(--app-positive-line);
+  }
+}
+
+.faculty-requirement-card.faculty-requirement-selectable h3 {
+  font-size: 17px;
+  font-weight: 750;
+}
+
+.faculty-requirement-selectable :is(.faculty-preferences dt, .requirements-checklist small),
+.requirements-checklist .faculty-requirement-selectable small {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.faculty-requirement-selectable .faculty-preferences dd {
+  font-size: 14px;
+  font-weight: 750;
+}
+
 .load-status,
 .check-mark {
   border-radius: 5px;
   font-weight: 800;
+}
+
+.assessment-placement-check {
+  flex: none;
+  border: 1px solid var(--app-line);
+  background: var(--app-surface);
+}
+
+.assessment-placement-check[aria-checked="true"] {
+  border-color: var(--app-positive-line);
+  background: var(--app-positive-surface);
+  color: var(--app-positive);
 }
 
 .load-status {
@@ -52,18 +121,18 @@
 }
 
 .satisfied {
-  background: #e1efe2;
-  color: #1b5338;
+  background: var(--app-positive-surface);
+  color: var(--app-positive);
 }
 
 .lacking {
-  background: #faedcd;
-  color: #68460b;
+  background: var(--app-warning-surface);
+  color: var(--app-warning);
 }
 
 .exceeding {
-  background: #f9e5e0;
-  color: #8d3027;
+  background: var(--app-danger-surface);
+  color: var(--app-danger);
 }
 
 .requirements-checklist {
@@ -106,4 +175,75 @@
 .faculty-preferences dd {
   font-size: 12px;
   font-weight: 700;
+}
+
+.faculty-teaching-card {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(128px, 1fr);
+  gap: 12px;
+}
+
+.faculty-teaching-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.faculty-teaching-details .faculty-preferences,
+.faculty-teaching-details > p {
+  margin-top: 6px;
+}
+
+.faculty-teaching-details .faculty-preferences {
+  gap: 6px 14px;
+}
+
+.faculty-teaching-details > p,
+.faculty-teaching-targets dt {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.faculty-preferred-subjects {
+  flex-basis: 100%;
+}
+
+.faculty-teaching-targets {
+  display: grid;
+  align-content: start;
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 12px;
+}
+
+.faculty-teaching-targets section + section {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+
+.faculty-teaching-targets h4 {
+  margin: 0 0 3px;
+  font-size: 15px;
+}
+
+.faculty-teaching-targets dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+
+.faculty-teaching-targets dt {
+  color: var(--app-muted);
+}
+
+.faculty-teaching-targets dd {
+  display: grid;
+  grid-template-columns: auto 22px;
+  align-items: center;
+  gap: 6px;
+  text-align: end;
+  font-size: 15px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
 }

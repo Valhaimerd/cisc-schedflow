@@ -26,11 +26,13 @@ export type PreviewEntry = {
   externalSubject?: true;
   label: string;
   instructor: string;
+  instructorId?: string;
   section: string;
   lab?: LabGroup;
   assessmentType?: AssessmentType;
   date?: string;
   proctor?: string;
+  proctorId?: string;
   students: number | null;
   day: number;
   start: number;
@@ -51,6 +53,7 @@ export type PreviewCard = Pick<PreviewEntry, "id" | "mode" | "subject" | "subjec
   roomId?: string;
   externalVenue?: { id: string; name: string };
   typedSubject?: boolean;
+  standardTemplate?: true;
   requiredLabComponentIds?: readonly string[];
 };
 
@@ -106,7 +109,11 @@ export function assessmentDate(entry: Pick<PreviewEntry, "date" | "day">) {
 }
 
 export function assessmentDateLabel(entry: Pick<PreviewEntry, "date" | "day">) {
-  return examDateFormat.format(new Date(assessmentDate(entry)));
+  return assessmentDateRangeLabel(assessmentDate(entry));
+}
+
+export function assessmentDateRangeLabel(start: string, end?: string | null) {
+  return end ? examDateFormat.formatRange(new Date(start), new Date(end)) : examDateFormat.format(new Date(start));
 }
 
 export const partnerRooms = [{ id: "science-204", name: "Science Building · Room 204" }];

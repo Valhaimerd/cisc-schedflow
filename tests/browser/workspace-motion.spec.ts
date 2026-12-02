@@ -81,7 +81,7 @@ test("workspace motion follows timetable switches, scroll input, and dialog dism
   await expect(programPicker).toHaveValue("BSCM · Computing Management");
   await expect(builder.getByRole("checkbox", { name: "BSCM First year" })).toBeVisible();
   await programPicker.click();
-  const programMenu = builder.locator(".class-program-menu");
+  const programMenu = builder.getByRole("listbox").locator("..");
   await expect.poll(() => programMenu.evaluate((el) => el.getAnimations().length), {
     intervals: [16, 25, 40],
   }).toBeGreaterThan(0);

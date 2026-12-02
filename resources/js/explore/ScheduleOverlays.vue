@@ -5,6 +5,7 @@ import type { TermDateBounds } from "./academic-terms";
 import { adjacentExamWeek, dateWithinTerm } from "./assessment-weeks";
 import ScheduleWeekGrid from "./ScheduleWeekGrid.vue";
 import WorkspacePanelStatus from "./WorkspacePanelStatus.vue";
+import type { TransferSelection } from "./transfer-files";
 import { offMapVenues, venueGroups, venueName } from "./class-schedule/fixtures";
 import { isMappedRoom } from "./class-schedule/external-resources";
 import { studentCount } from "./card-builder-catalog";
@@ -30,6 +31,7 @@ const props = defineProps<{
   refreshing?: boolean;
   blocked?: boolean;
   unpublished?: boolean;
+  facultyId?: string;
 }>();
 const emit = defineEmits<{ selectVenue: [id: string | null]; close: []; retry: [] }>();
 
@@ -38,7 +40,8 @@ const weekRangeFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "long", ti
 const selectedDay = shallowRef("");
 const preferredExamDays = new Map<string, string>();
 const activeId = shallowRef<string | null>(null);
-const scope = shallowRef<"venue" | "section">("venue");
+const scope = shallowRef<"venue" | "section" | "faculty">("venue");
+const facultyChoice = shallowRef("");
 const section = shallowRef("BSIT 1A");
 const weekPanel = useTemplateRef<HTMLElement>("weekPanel");
 const detailsPanel = useTemplateRef<HTMLElement>("detailsPanel");
@@ -47,6 +50,18 @@ let activeBlock: HTMLButtonElement | undefined;
 
 const isClassSchedule = computed(() => props.mode === "schedule");
 const scheduleEntries = computed(() => props.termEntries.filter(({ mode }) => mode === props.mode));
+const facultyOptions = computed(() => {
+  const people = new Map<string, string>();
+  for (const entry of props.termEntries) {
+    if (entry.instructorId && entry.instructor) people.set(entry.instructorId, entry.instructor);
+    if (entry.proctorId && entry.proctor) people.set(entry.proctorId, entry.proctor);
+  }
+  return [...people].filter(([id]) => id !== props.facultyId).sort((a, b) => a[1].localeCompare(b[1]));
+});
+const activeFaculty = computed({
+  get: () => facultyOptions.value.some(([id]) => id === facultyChoice.value) ? facultyChoice.value : "",
+  set: (id: string) => { facultyChoice.value = id; },
+});
 const externalVenues = computed(() => [...new Map(scheduleEntries.value.filter(({ roomId }) => !isMappedRoom(roomId))
   .map((entry) => [entry.roomId, { id: entry.roomId, name: entryVenue(entry) }])).values()].sort((a, b) => a.name.localeCompare(b.name)));
 const selectedVenue = computed(() => props.floorRooms.find(({ id }) => id === props.roomId)
@@ -62,6 +77,10 @@ const activeSection = computed({
 const scopedEntries = computed(() => {
   const entries = scheduleEntries.value;
   if (scope.value === "section") return entries.filter((entry) => matchesSection(entry, activeSection.value));
+  if (scope.value === "faculty") {
+    const id = activeFaculty.value || props.facultyId;
+    return entries.filter((entry) => !!id && (entry.instructorId === id || entry.proctorId === id));
+  }
   return selectedVenue.value ? entries.filter(({ roomId }) => roomId === selectedVenue.value?.id) : [];
 });
 const defaultExamDay = computed(() => {
@@ -72,6 +91,7 @@ const defaultExamDay = computed(() => {
 });
 const contextLabel = computed(() => {
   if (scope.value === "section") return activeSection.value || "Section timetable";
+  if (scope.value === "faculty") return facultyOptions.value.find(([id]) => id === activeFaculty.value)?.[1] ?? "My schedule";
   return selectedVenue.value?.name ?? props.floorLabel;
 });
 const weekStart = computed(() => !isClassSchedule.value && selectedDay.value ? mondayOf(selectedDay.value) : null);
@@ -120,7 +140,12 @@ onUnmounted(() => {
   window.removeEventListener("scroll", positionOnScroll, true);
 });
 
-watch([isClassSchedule, () => props.termLabel, scope, () => props.roomId, activeSection], () => {
+watch(() => props.facultyId, () => {
+  facultyChoice.value = "";
+  if (scope.value === "faculty") scope.value = "venue";
+}, { flush: "sync" });
+
+watch([isClassSchedule, () => props.termLabel, scope, () => props.roomId, activeSection, activeFaculty], () => {
   if (!isClassSchedule.value) selectedDay.value = preferredExamDays.get(props.termLabel) ?? defaultExamDay.value;
 }, { immediate: true });
 
@@ -154,7 +179,13 @@ function showRoomSchedule() {
   scope.value = "venue";
 }
 
-defineExpose({ showRoomSchedule });
+const transferSelection = computed<TransferSelection>(() => ({
+  scope: scope.value,
+  key: scope.value === "section" ? activeSection.value
+    : scope.value === "faculty" ? activeFaculty.value || props.facultyId || "" : selectedVenue.value?.id ?? "",
+  week: weekStart.value ?? props.suggestedExamWeek,
+}));
+defineExpose({ showRoomSchedule, transferSelection });
 
 async function openDetails(entry: PreviewEntry, event: MouseEvent) {
   if (entry.id === activeId.value) return closeDetails(true);
@@ -257,6 +288,7 @@ function selectVenue(event: Event) {
             <div class="viewing-options" role="group" aria-label="Timetable view">
               <button type="button" :aria-pressed="scope === 'venue'" @click="scope = 'venue'">Room / Venue</button>
               <button type="button" :aria-pressed="scope === 'section'" @click="scope = 'section'">Section</button>
+              <button v-if="facultyId" type="button" :aria-pressed="scope === 'faculty'" @click="scope = 'faculty'">Faculty</button>
             </div>
             <select v-if="scope === 'venue'" aria-label="Find a venue" :value="selectedVenue?.id ?? ''" @change="selectVenue">
               <option value="" disabled>Choose a room</option>
@@ -270,6 +302,10 @@ function selectVenue(event: Event) {
             <select v-else-if="scope === 'section'" v-model="activeSection" aria-label="Find a section" :disabled="!sectionOptions.length">
               <option v-if="!sectionOptions.length" value="">No sections for this term</option>
               <option v-for="option in sectionOptions" :key="option">{{ option }}</option>
+            </select>
+            <select v-else-if="facultyId" v-model="activeFaculty" aria-label="Find a faculty member">
+              <option value="">My schedule</option>
+              <option v-for="[id, name] in facultyOptions" :key="id" :value="id">{{ name }}</option>
             </select>
           </div>
           <div v-if="!isClassSchedule" class="week-date-row">

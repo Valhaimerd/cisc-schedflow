@@ -144,10 +144,12 @@ async function removeSelected() {
       :locked-card-ids="lockedCardIds" :duplicate-card-ids="duplicateCardIds" :saving="!!activeSave" :removing="!!removing"
       :save-card="saveAssessment" @saved="saved" @close="emit('close', 'left')" />
 
-    <Transition name="workspace-panel">
-    <FacultyAssessmentRequests v-show="centerOpen" :inert="!centerOpen" :term="term" :term-label="termLabel" :requests="requests" :cards="eligibleAssessments" :class-catalog="classCatalog"
-      @keydown.esc.stop="emit('close', 'center')" />
-    </Transition>
+    <slot name="requirements">
+      <Transition name="workspace-panel">
+        <FacultyAssessmentRequests v-show="centerOpen" :inert="!centerOpen" :term="term" :term-label="termLabel" :requests="requests" :cards="eligibleAssessments" :class-catalog="classCatalog" :placed-parts="placedParts"
+          @keydown.esc.stop="emit('close', 'center')" />
+      </Transition>
+    </slot>
 
     <Transition name="workspace-panel">
     <section v-show="rightOpen" :inert="!rightOpen" id="editor-right-panel" class="editor-map-panel right builder-panel" aria-labelledby="exam-plan-heading" @keydown.esc.stop="emit('close', 'right')">

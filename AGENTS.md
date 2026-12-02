@@ -2,14 +2,13 @@
 
 Laravel 13 and PHP 8.4+ serve the welcome page and public building map. Both pages use Vue 3, Inertia 3, TypeScript and Vite. The map uses checked-in floor plans and room geometry. Supabase is retained as the database foundation. Use Composer for PHP and npm for frontend dependencies. Check the manifests and lockfiles for versions. Deploy to a PHP-capable host with `public/` as its document root. See the [README](README.md) for setup and deployment and the [documentation index](docs/README.md) for project references.
 
-## Active class scheduler instructions
+## Scheduling workspace
 
-- Start with [CISC scheduling coverage](docs/CLASS-SCHEDULE-COVERAGE.md), [viewing and access](docs/CLASS-SCHEDULE-VIEWING.md), the [external faculty loading plan](docs/superpowers/plans/2026-11-28-external-faculty-loading.md), and the [delivery tracker](docs/TASKS.md).
-- Keep the map as the workspace. Include classes connected to a CISC section, faculty member, venue, or managing department. Use BSIT 1A PE at the off-map Tennis Yard to review the section, faculty, and venue views.
-- Keep Room / Venue and Section open to guests. Keep Faculty in Schedule Builder. The guest weekly overlay uses the same term placements as the editor.
-- Phones are viewing-only in portrait and landscape for Class Schedule and Reserved Schedule. Design all registrar editing workflows, including External Schedule and the card builders, for desktops and supported wide-screen tablets. See [workspace UI notes](docs/WORKSPACE-UI.md#editor-preview) for the viewport rules.
-- Keep the frontend preview in Vue, TypeScript, fictional seed data, and transient UI state. Class Schedule and Reserved Schedule use the shared First-semester AY 2026–2027 fixture, scoped by term. Off-map class cards and bookings supply the CISC section and faculty entries in External Schedule. Internal cards go to the room editor. Keep the [planned Schedule assistant](docs/superpowers/specs/2026-11-28-class-scheduler-assistant-design.md) in the documentation.
-- Defer production scheduling, file processing, AI calls, backend communication, persistence, and Supabase. The [production plan](docs/superpowers/plans/2026-11-28-class-scheduler-implementation.md) is a deferred reference. Record reviewed screens and design feedback in the delivery tracker.
+- Start with the [Stage 1 functional spec](docs/stage1/FUNCTIONAL-SPEC.md), [Stage 1 local setup](docs/stage1/LOCAL-WORKSPACE.md), and [workspace UI notes](docs/WORKSPACE-UI.md). For faculty preferences and assessment requests, also read the [Stage 2 documentation](docs/stage2/README.md). Use the [delivery tracker](docs/TASKS.md) for historical decisions and current checkpoints.
+- Keep the map as the workspace. Include classes connected to a CISC section, faculty member, venue, or managing department. Internal cards go to the CISC room editor. Off-map cards appear under the applicable section and faculty in External. [CISC scheduling coverage](docs/CLASS-SCHEDULE-COVERAGE.md)
+- Keep Room / Venue and Section open to guests, with Faculty available to authorized users in the applicable views. Live guests read the published timetable. The registrar edits a private, term-scoped draft and publishes changes explicitly. Phones remain viewing-only for Class Schedule and Reserved Schedule in both orientations. Registrar editing targets desktops and supported wide tablets. [Viewing and access](docs/CLASS-SCHEDULE-VIEWING.md)
+- With `SCHEDFLOW_SCHEDULING_ENABLED=true`, the existing Vue workspace uses Laravel and PostgreSQL for saved scheduling. `SCHEDFLOW_FACULTY_ENABLED` controls the faculty workspace within live scheduling. With live scheduling disabled, use the shared First-semester AY 2026–2027 preview fixture. Keep its data fictional. Use its BSIT 1A PE class at the Tennis Yard to check off-map views. [Faculty setup](docs/stage2/LOCAL-WORKSPACE.md)
+- Keep the [Schedule assistant design](docs/superpowers/specs/2026-11-28-class-scheduler-assistant-design.md) as a planning reference. Record reviewed screens and meaningful design feedback in the delivery tracker.
 
 ## Working defaults
 
@@ -21,12 +20,13 @@ Laravel 13 and PHP 8.4+ serve the welcome page and public building map. Both pag
 
 At the start of each task, match the requested work to the triggers below. Open the matching installed skill instructions when a trigger applies, even when the user describes the work without naming a skill. Use skills the user names within the scope of the request. Recheck the triggers if the scope changes.
 
-Start with the primary workflow and apply every triggered specialist that adds a distinct check or deliverable. Read its instructions and any required references before the relevant work. Carry its checks through implementation and verification. Reuse the findings where skills overlap. Use one copy of a skill and one interactive browser workflow. When a skill is unavailable, follow the project guidance and consult its official reference where available.
+Use the primary workflow and each specialist that adds a distinct check or deliverable. Read the relevant references and apply their checks when you reach that part of the work. Reuse findings where skills overlap. Use one copy of a skill and one interactive browser workflow. If an installed skill is unavailable, use the official reference and carry out the checks it supports. Keep the project's role, platform, and workflow requirements in force when applying generic guidance.
 
 ## Project skills
 
 | When to use | Skill | What it helps with |
 | --- | --- | --- |
+| Find, verify, or add an agent skill when the user asks | `find-skills`, then `skill-installer` if adding a skill | Check existing project and user skills first. Verify the upstream source and use repository scope for SchedFlow-specific installs. |
 | A version-specific API, configuration, migration, or library behavior needs checking | `find-docs` | Uses Context7 to verify Laravel, PHP, Inertia, Vite, Supabase, and other dependency APIs. Start with the installed versions in the manifests and lockfiles and use official docs for gaps. |
 | A browser-facing route, authorization rule, request, response, error, or Supabase RPC changes | `api-contract-keeper` | Reviews caller-visible contracts and compatibility, including serialization, validation, authentication, and error responses. |
 | A refactor changes dependencies, responsibilities, coupling, or module boundaries | `architecture-guardian` | Traces dependencies and identifies structural changes across controllers, services, client code, or the database. |
@@ -35,8 +35,10 @@ Start with the primary workflow and apply every triggered specialist that adds a
 | Substantially redesign the public welcome page | `design-taste-frontend` | Guides landing-page structure, typography, visual assets, and browser review. |
 | Build cinematic scroll storytelling or high-fidelity motion on the welcome page | `premium-web-ui` | Researches reference sites and develops original motion and interaction principles. Choose one primary design skill for each design task. |
 | Implement or review a meaningful user-facing interaction | `ui-quality-loop` | Checks responsive layouts, keyboard and touch interactions, accessibility, and relevant loading, empty, and error states. |
-| Explore a live site or exercise an interactive flow in a browser | `agent-browser`, with `playwright` as the CLI fallback | Navigates and inspects pages and exercises user flows. Use the repository's Playwright suite for regression coverage. |
+| Audit a form, picker, modal, navigation, or other workflow for usability or accessibility | [`web-design-guidelines`](.agents/skills/web-design-guidelines/SKILL.md) | Reviews implementation for labels, focus, errors, safe interactions, and gesture alternatives. Pair it with `ui-quality-loop` when reviewing a rendered flow. Use the [Vercel guidelines](https://vercel.com/design/guidelines) if the repository skill is unavailable. |
+| Explore a live site or exercise an interactive flow in a browser | `agent-browser` or `playwright` | Use `agent-browser` when its CLI is available and `playwright` as the fallback. Use the repository's Playwright suite for repeatable regression coverage. |
 | Update project documentation or change documented behavior, setup, configuration, or contracts | `living-docs` | Checks the implementation and source records, updates the relevant references, and labels planned behavior and historical results. |
+| Document a completed, repeatable deployment or recovery procedure | `runbook-capture` | Records verified steps and recovery paths. Use `living-docs` for ordinary documentation updates. |
 | Inspect a proposal or curriculum PDF or verify a rendered report | `pdf:pdf` | Extracts text, checks tables against rendered pages, and verifies PDF layout. |
 | Assess broad readiness or verify a release | `quality-gate` | Runs the relevant repository formatting, lint, analysis, type, test, build, and runtime checks and reports results. |
 | Configure Codex behavior or diagnose skill discovery or instruction precedence | `openai-docs` | Verifies Codex configuration and behavior against the relevant official documentation. |
@@ -48,12 +50,19 @@ For version-sensitive visits, props, and forms, use the [Inertia 3 documentation
 - For a new screen or a substantial visual redesign, read and apply the primary design skill before editing. Use `frontend-design` for workspace UI and choose the relevant welcome-page skill from the table above when working on the welcome page. Pair it with `vue-best-practices` for implementation and `ui-quality-loop` for the rendered review.
 - Inspect the current UI, SchedFlow assets, and shared controls. Choose a visual direction for the screen’s purpose and audience, then carry it through layout, typography, spacing, contrast, and interaction states. When the user says a design feels generic, revisit the composition and hierarchy as well as its styling.
 - Use a connected Figma MCP for supplied Figma work, if available. Use the repository’s browser workflow to review implemented UI, and use ImageGen when the design needs original raster artwork. Favor the existing SchedFlow brand and assets where they fit.
-- Inspect rendered screenshots at the relevant desktop, tablet, and phone sizes. Exercise keyboard focus, close or cancel behavior, and applicable loading and error states. Correct visible issues before reporting completion.
+- Inspect the rendered UI on the viewports that support the affected workflow. Exercise keyboard focus, close or cancel behavior, and applicable loading and error states. Correct visible issues before reporting completion.
+
+### Form usability and task efficiency
+
+- Walk through one representative task from entry to saved result before redesigning a form. Use `ui-quality-loop` for browser checks and `web-design-guidelines` for the code review. For repeated tasks, compare the same workflow before and after with the same fixture and viewport. Record unnecessary actions, panel switches, repeated entry, and avoidable waits. A useful registrar task is assigning instructors to a prebuilt lecture and its required lab.
+- Reuse known data and documented defaults. Put the frequent action and required choices where the user is already working. Use specific labels and keep optional choices available when they matter. Reuse the shared [`SearchablePicker`](resources/js/explore/SearchablePicker.vue) for long lists where it fits. Verify visible labels, keyboard operation, focus order, selection, and recovery from an empty result. [W3C form guidance](https://www.w3.org/WAI/tutorials/forms/) · [W3C combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/)
+- Make it clear what blocks an action. When validation fails, explain the fix near the field, keep the draft, and move focus to the error when appropriate. Verify the successful save, the rejected save and retry, and keyboard completion. Exercise pointer or touch on the devices supported by that workflow. [Validation and error recovery](https://design-system.service.gov.uk/patterns/validation/)
+- Report the task checked, the difference in steps if measured, and any still-unverified states. Use the repository's existing browser tests as evidence of functionality and a walkthrough as evidence of interaction cost.
 
 ### Workspace responsiveness workflow
 
-- For repeated requests, slow panels, or misleading loading states, apply `superpowers:systematic-debugging`, `architecture-guardian`, and the browser workflow. Trace what initiates each request, capture a baseline with delayed responses, and decide where data and request ownership belong. Use `superpowers:writing-plans` for changes across layers and `api-contract-keeper` when endpoints or error contracts change.
-- For panel loading, validation, and motion, apply `frontend-design`, `vue-best-practices`, and `ui-quality-loop`. Design and exercise cold, ready, empty, refreshing, error, and saving states as applicable. Use the motion skills below when their triggers apply. Profile animation or rendering jank in the browser and verify reduced motion, focus restoration, and desktop, tablet, and phone layouts.
+- For repeated requests, slow panels, or misleading loading states, start with `superpowers:systematic-debugging` and browser diagnostics. Trace what initiates each request and capture a baseline with delayed responses. Use `architecture-guardian` if ownership or module boundaries need to change, `superpowers:writing-plans` for complex cross-layer changes, and `api-contract-keeper` when endpoints or error contracts change.
+- For panel loading and validation, use `vue-best-practices` and `ui-quality-loop`. Add `frontend-design` for substantial changes to the layout or flow. Exercise cold, ready, empty, refreshing, error, and saving states as applicable. Use the motion skills below for animation work and profile jank in the browser.
 - Use `superpowers:test-driven-development` for specific regressions. Compare before and after request counts, test slow and out-of-order responses, and verify session and term isolation before claiming an improvement. Record the measured results and any coverage limits in the delivery tracker.
 
 ### Motion skills
@@ -78,7 +87,6 @@ Use an installed copy when available. The links provide upstream references for 
 | Add Laravel coverage for endpoint behavior, authorization, or failure paths | Designs PHPUnit feature tests using the repository's existing fakes and test setup. | Laravel Boost [`testing-best-practices`](https://github.com/laravel/boost/blob/main/.ai/laravel/skill/testing-best-practices/SKILL.blade.php) |
 | Change or review Supabase Auth, RLS, grants, or exposed data | Reviews auth sessions, policies, grants, and data exposed through views or RPCs. | Supabase [`supabase`](https://github.com/supabase/agent-skills/blob/main/skills/supabase/SKILL.md) |
 | Change PostgreSQL schema, indexes, constraints, queries, or locking | Evaluates plans and database behavior and guides relevant SQL policy and constraint tests. | Supabase [`supabase-postgres-best-practices`](https://github.com/supabase/agent-skills/blob/main/skills/supabase-postgres-best-practices/SKILL.md) |
-| Audit keyboard, focus, touch, or gesture access on the map | Checks keyboard access, focus behavior, touch targets, and gesture alternatives. | Vercel Labs [`web-design-guidelines`](https://github.com/vercel-labs/agent-skills/blob/main/skills/web-design-guidelines/SKILL.md) |
 | The user requests a motion critique | Reviews timing, interruption, and reduced-motion behavior. | Emil Kowalski [`review-animations`](https://github.com/emilkowalski/skills/blob/main/skills/review-animations/SKILL.md) |
 | Investigate browser errors, failed requests, computed styles, or rendering performance | Uses Chrome DevTools MCP diagnostics when available. | Chrome DevTools [`chrome-devtools`](https://github.com/ChromeDevTools/chrome-devtools-mcp/blob/main/skills/chrome-devtools/SKILL.md) |
 
@@ -103,6 +111,7 @@ Use an installed copy when available. The links provide upstream references for 
 ### Examples
 
 - A registrar drag-and-drop change uses `vue-best-practices` and `ui-quality-loop`. Verify the affected interaction on supported editing viewports.
+- A faculty assignment form review uses `web-design-guidelines` and `ui-quality-loop`. Walk through assigning a lecture and required lab, then repeat with the keyboard and with a rejected save.
 - A failed scheduling regression starts with `superpowers:systematic-debugging`. Add the specialist for the layer where the failure occurs.
 - A curriculum update uses `pdf:pdf` when the evidence is a PDF and `living-docs` when changing the catalog.
 

@@ -27,7 +27,7 @@ const choices = [
   padding: 3px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #fff;
+  background: var(--app-surface);
 }
 
 .scope-switch button {
@@ -44,16 +44,16 @@ const choices = [
 }
 
 .scope-switch button:hover {
-  background: #e8f1e6;
+  background: var(--app-selected);
 }
 
 .scope-switch button[aria-pressed="true"] {
-  background: var(--ink);
-  color: #fff;
+  background: var(--app-action);
+  color: var(--app-on-action);
 }
 
 .scope-switch button:focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--app-focus);
   outline-offset: 2px;
 }
 

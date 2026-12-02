@@ -3,6 +3,8 @@ import { reusableCurriculum } from "./class-builder";
 import { resourceKey, sameResource } from "./class-schedule/external-schedule";
 import { totalMinutes, type PreviewCard } from "./preview-schedule";
 
+export const facultyLoadLabels = { lacking: "Underloaded", exceeding: "Overloaded", satisfied: "Loaded" } as const;
+
 export type FacultyLoadTarget = {
   facultyId: string;
   subjects: readonly [minimum: number, maximum: number];

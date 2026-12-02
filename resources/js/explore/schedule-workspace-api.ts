@@ -12,13 +12,16 @@ export type LiveTerm = PreviewTerm & {
   canFinalize: boolean;
 };
 
-export type LiveTerms = { current: PreviewTerm; terms: LiveTerm[]; registrar: boolean };
+export type FacultySession = { id: string };
+export type StaffSession = { registrar: boolean; faculty?: FacultySession | null; csrfToken: string };
+export type LiveTerms = { current: PreviewTerm; terms: LiveTerm[]; registrar: boolean; faculty?: FacultySession | null; planningTerms?: LiveTerm[]; facultyEnabled?: boolean };
 
 export type PublishedSchedule = { termId: string; releaseId: string | null; entries: PreviewEntry[] };
 
 export type ScheduleVersions = {
   termId: string;
   registrar: boolean;
+  faculty?: FacultySession | null;
   publicAvailable: boolean;
   releaseId: string | null;
   editor?: { revision: number; term: LiveTerm };

@@ -18,7 +18,8 @@ const props = defineProps<{
 
 const cardDuration = computed(() => duration(totalMinutes(props.card)));
 const placement = computed(() => placementLabel(props.card, props.placedParts));
-const status = computed(() => props.pending === "remove" ? "Removing…" : props.pending ? "Saving…" : placement.value);
+const status = computed(() => props.pending === "remove" ? "Removing…" : props.pending ? "Saving…"
+  : props.card.standardTemplate ? "Needs faculty" : placement.value);
 const accessibleName = computed(() => [
   props.code, cardDuration.value, props.card.subject, props.person, props.card.section, props.venue, status.value,
 ].filter(Boolean).join(" "));

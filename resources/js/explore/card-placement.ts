@@ -8,25 +8,35 @@ export const duplicateCardNotice = "This card already exists";
 export type RequiredLabPlacementIssue = { course: string; section: string; group: string; parts: number[] };
 
 export function requiredLabPlacementIssues(cards: readonly PreviewCard[], entries: readonly ScheduledEntry[]): RequiredLabPlacementIssue[] {
-  const placed = new Map<string, Set<number>>();
-  for (const entry of entries) {
-    if (entry.mode !== "schedule") continue;
-    const parts = placed.get(entry.cardId) ?? new Set<number>();
-    parts.add(entry.part);
-    placed.set(entry.cardId, parts);
+  const placed = indexPlacedParts(entries.filter(({ mode }) => mode === "schedule"));
+  const groups = new Map<string, PreviewCard[]>();
+  for (const card of cards) {
+    if (card.mode !== "schedule") continue;
+    const lectureId = card.lab?.lectureId ?? card.id;
+    const group = groups.get(lectureId) ?? [];
+    group.push(card);
+    groups.set(lectureId, group);
   }
+
   const issues: RequiredLabPlacementIssue[] = [];
-  for (const lecture of cards) {
-    if (lecture.lab || lecture.mode !== "schedule") continue;
-    const labs = cards.filter(({ lab, mode }) => mode === "schedule" && lab?.lectureId === lecture.id);
-    for (const component of lecture.requiredLabComponentIds ?? []) {
-      if (!labs.some(({ componentId }) => componentId === component)) {
-        issues.push({ course: lecture.subject, section: lecture.section, group: "Required lab group", parts: [] });
-      }
+  for (const [lectureId, group] of groups) {
+    if (!group.some(({ id }) => placed.has(id))) continue;
+    const lecture = group.find(({ id }) => id === lectureId);
+    const labs = group.filter(({ lab }) => lab);
+    if (!labs.length && !lecture?.requiredLabComponentIds?.length) continue;
+    const course = lecture?.subject ?? group[0].subject;
+    if (!lecture) {
+      const section = group[0].lab?.baseSection ?? group[0].section;
+      issues.push({ course, section, group: "Lecture card missing", parts: [] });
     }
-    for (const lab of labs) {
-      const parts = lab.parts.flatMap((_, index) => placed.get(lab.id)?.has(index) ? [] : [index + 1]);
-      if (parts.length) issues.push({ course: lecture.subject, section: lab.section, group: lab.label, parts });
+    if (lecture?.requiredLabComponentIds?.some((component) => !labs.some(({ componentId }) => componentId === component))) {
+      issues.push({ course, section: lecture.section, group: "Required lab group missing", parts: [] });
+    }
+    for (const card of group) {
+      const parts = card.parts.flatMap((_, index) => placed.get(card.id)?.has(index) ? [] : [index + 1]);
+      if (parts.length) {
+        issues.push({ course, section: card.section, group: card.lab ? card.label : "Lecture", parts });
+      }
     }
   }
   return issues;
@@ -95,7 +105,7 @@ export const cardFilterLabels = {
   unplaced: "Unplaced",
   partial: "Partly placed",
   placed: "Placed",
-  manual: "Manually built",
+  manual: "Custom Cards",
 } as const;
 
 export const builtCardFilterLabels = {

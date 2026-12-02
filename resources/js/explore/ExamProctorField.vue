@@ -45,7 +45,7 @@ async function changeProctor(event: Event) {
   padding: 5px 8px;
   border: 1px solid var(--line);
   border-radius: 7px;
-  background: #fff;
+  background: var(--app-surface);
   color: inherit;
   font: inherit;
 }

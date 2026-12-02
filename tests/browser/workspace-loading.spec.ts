@@ -1,4 +1,4 @@
-import { expect, test } from "./workspace-test";
+import { academicTermMenu, academicTermPicker, chooseAcademicTerm, expect, test } from "./workspace-test";
 import type { Page } from "@playwright/test";
 
 const term = { id: "active", year: 2026, semester: 1, startsOn: "2026-08-01", endsOn: "2026-12-31", confirmed: true, closed: false, canFinalize: false };
@@ -48,16 +48,16 @@ test("cold navigation is visibly disabled and warm timetable switches reuse one 
     await route.fulfill({ json: { termId: term.id, releaseId: "first", entries: entries("first") } });
   });
   await page.goto("/explore");
-  const year = page.getByLabel("Academic year");
+  const picker = academicTermPicker(page);
   const weekly = page.getByRole("button", { name: "Weekly schedule" });
   const classes = page.getByRole("button", { name: "Class Schedule", exact: true });
   const exams = page.getByRole("button", { name: "Reserved Schedule", exact: true });
-  await expect(year).toBeDisabled();
-  await expect(year).toHaveCSS("filter", "blur(0.75px)");
+  await expect(picker).toBeDisabled();
+  await expect(picker).toHaveCSS("filter", "blur(0.75px)");
   await expect(weekly).toBeDisabled();
   await expect(page.getByRole("link", { name: "About SchedFlow" })).toBeEnabled();
   terms.release();
-  await expect(year).toBeEnabled();
+  await expect(picker).toBeEnabled();
   await expect(classes).toBeDisabled();
   await expect(exams).toBeDisabled();
   await page.getByRole("button", { name: "CISC Room 3", exact: true }).click();
@@ -88,13 +88,18 @@ test("a late term response warms its cache without replacing the selected term",
   await page.goto("/explore");
   await expect.poll(() => reads).toEqual([term.id]);
   await page.getByRole("button", { name: "CISC Room 3", exact: true }).click();
-  await page.getByLabel("Academic year").selectOption("2025");
+  await academicTermPicker(page).click();
+  const menu = academicTermMenu(page);
+  await menu.getByRole("button", { name: "2025–2026", exact: true }).click();
+  await expect(menu.getByRole("button", { name: "First semester", exact: true })).toBeVisible();
+  expect(reads).toEqual([term.id]);
+  await menu.getByRole("button", { name: "First semester", exact: true }).click();
   await expect(page.getByRole("button", { name: /Class previous/ })).toBeVisible();
   const response = page.waitForResponse("**/schedules/terms/active/weekly?*");
   pending.release();
   await response;
   await expect(page.getByRole("button", { name: /Class previous/ })).toBeVisible();
-  await page.getByLabel("Academic year").selectOption("2026");
+  await chooseAcademicTerm(page, 2026, 1);
   await expect(page.getByRole("button", { name: /Class active/ })).toBeVisible();
   expect(reads).toEqual([term.id, previous.id]);
 });

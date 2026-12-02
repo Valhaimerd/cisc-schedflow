@@ -12,7 +12,7 @@ import ExamProctorField from "./ExamProctorField.vue";
 import { studentCount } from "./card-builder-catalog";
 import { assessmentExternalVenue, examProctorAllowed, examProctorNames, examResourceNames, isCiscExamVenue } from "./exam-card-rules";
 import { isMappedRoom } from "./class-schedule/external-resources";
-import { blockStates, bookingDetails, describeConflict, describePlacementConflicts, entryVenue, matchesSection, sameResource, scheduleConflicts, type ScheduleConflictContext } from "./class-schedule/external-schedule";
+import { blockStates, bookingDetails, describeConflict, describePlacementConflicts, entryVenue, matchesSection, sameResource, scheduleConflicts } from "./class-schedule/external-schedule";
 import { clickedScheduleBackground, useScheduleMove, type PlacementIssue } from "./use-schedule-move";
 import { placementShapeIssue, roomEntryForCard } from "./schedule-placement";
 import {
@@ -40,7 +40,7 @@ const props = defineProps<{
   termClosed: boolean;
   examWeek: string;
   examDateBounds: TermDateBounds;
-  conflictContext: ScheduleConflictContext;
+  calendar?: TermDateBounds & { confirmed: boolean };
   assessmentEligibilityIssue: (card: PreviewCard) => string;
   saveProctor: (term: number, entry: ScheduledEntry, card: PreviewCard) => string | Promise<string>;
   updateEntries: (entries: ScheduledEntry[]) => string;
@@ -117,7 +117,7 @@ const movingAcrossRooms = computed(() => isRoomView.value
 // Keep the native drag source mounted until the drag ends.
 const retainedDrag = computed(() => movingAcrossRooms.value && movingDragMinutes.value ? moving.value : undefined);
 const gridEntries = computed(() => retainedDrag.value ? [...viewEntries.value, retainedDrag.value] : viewEntries.value);
-const modeCards = computed(() => props.cards.filter(({ mode }) => mode === props.mode));
+const modeCards = computed(() => props.cards.filter(({ mode, standardTemplate }) => mode === props.mode && !standardTemplate));
 const libraryCards = computed(() => {
   if (!isRoomView.value) {
     const matchingBookings = new Set(modeEntries.value.filter(matchesTimetable).map(({ cardId }) => cardId));
@@ -423,7 +423,7 @@ function makePlacement(cardSelection: CardSelection, slot: ScheduleSlot): Schedu
 
 function placementProblem(entry: ScheduledEntry, entries: readonly ScheduledEntry[] = props.termEntries): PlacementIssue | undefined {
   const card = modeCards.value.find(({ id }) => id === entry.cardId);
-  const problem = placementShapeIssue(entry, card, props.term, props.conflictContext.calendar);
+  const problem = placementShapeIssue(entry, card, props.term, props.calendar);
   if (problem) return { message: problem };
   if (card?.externalVenue && card.externalVenue.id !== entry.roomId) return { message: `Place this card at ${card.externalVenue.name}.` };
   if (card?.roomId && card.roomId !== entry.roomId) return { message: `Place this card in ${scheduleRoomName(card.roomId)}.` };
@@ -440,7 +440,7 @@ function placementProblem(entry: ScheduledEntry, entries: readonly ScheduledEntr
     return { message: `This card or piece already has a placement. ${bookingDetails(existing)}.` };
   }
 
-  const conflicts = scheduleConflicts(entry, entries, props.conflictContext);
+  const conflicts = scheduleConflicts(entry, entries);
   if (conflicts.length) {
     return { message: describePlacementConflicts(conflicts), section: conflicts.find(({ resource }) => resource === "section")?.entry.section };
   }
@@ -455,7 +455,7 @@ async function assignProctor(entry: ScheduledEntry, value: string) {
   const proctor = proctors.value.find((name) => sameResource(name, value)) ?? value;
   const card = modeCards.value.find(({ id }) => id === entry.cardId);
   const updated = { ...entry, proctor };
-  const conflict = scheduleConflicts(updated, props.termEntries, props.conflictContext).find(({ resource, label }) => resource === "proctor" && sameResource(label, proctor));
+  const conflict = scheduleConflicts(updated, props.termEntries).find(({ resource, label }) => resource === "proctor" && sameResource(label, proctor));
   proctorError.value = conflict ? `Proctor already assigned. ${describeConflict(conflict)}.` : "";
   if (conflict) return;
   if (card) {
@@ -559,7 +559,7 @@ defineExpose({ locatePlacement });
           :term-entries="termEntries"
           :placement-enabled="canPlaceInView"
           :read-only="!isRoomView"
-          :manual-filter="isRoomView"
+          :internal="isRoomView"
           :external-source-card-ids="externalSourceCardIds"
           :locked-card-ids="lockedCardIds"
           :duplicate-card-ids="duplicateCardIds"

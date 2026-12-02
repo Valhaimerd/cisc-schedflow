@@ -1,14 +1,11 @@
 import { rooms } from "../../../../lib/rooms";
-import { isDateInTerm } from "../academic-terms";
-import { assessmentDate, assessmentDateLabel, dayOfWeek, scheduleEnd, timeRange, weekDays, type PreviewCard, type PreviewEntry, type ScheduledEntry, type ScheduleSlot } from "../preview-schedule";
+import { assessmentDate, assessmentDateLabel, scheduleEnd, timeRange, weekDays, type PreviewCard, type PreviewEntry, type ScheduledEntry, type ScheduleSlot } from "../preview-schedule";
 import { venueName } from "./fixtures";
 
 export type ScheduleBlockState = "Confirmed external" | "Confirmed conflict";
 type Resource = "room" | "instructor" | "section" | "proctor";
-type Conflict = { entry: PreviewEntry; resource: Resource; label: string; date?: string };
+type Conflict = { entry: PreviewEntry; resource: Resource; label: string };
 export type ClassSuspension = { date: string; placementIds: readonly string[] };
-export type ScheduleConflictContext = { term: number; suspensions: readonly ClassSuspension[];
-  calendar?: { startsOn: string; endsOn: string; confirmed: boolean }; nonTeachingDates?: readonly string[] };
 const resourceNames: Record<Resource, string> = { room: "venue", instructor: "instructor", section: "section", proctor: "proctor" };
 const resourceList = new Intl.ListFormat("en", { type: "conjunction" });
 
@@ -24,9 +21,9 @@ export function externalEntryForCard(card: PreviewCard, part: number, { day, sta
   };
 }
 
-export function externalPlacementIssue(entry: ScheduledEntry, timetable: readonly ScheduledEntry[], context?: ScheduleConflictContext) {
+export function externalPlacementIssue(entry: ScheduledEntry, timetable: readonly ScheduledEntry[]) {
   if (entry.end > scheduleEnd) return "This card would run past 7:00 PM. Choose an earlier start.";
-  const conflicts = scheduleConflicts(entry, timetable, context);
+  const conflicts = scheduleConflicts(entry, timetable);
   const duplicate = conflicts.find(({ entry: other }) => other.source === "partner" && entry.start === other.start && entry.end === other.end
     && entry.roomId === other.roomId && resourceKey(entry.instructor) === resourceKey(other.instructor)
     && resourceKey(entry.section) === resourceKey(other.section) && sameResource(entry.subject, other.subject));
@@ -34,7 +31,7 @@ export function externalPlacementIssue(entry: ScheduledEntry, timetable: readonl
   return describePlacementConflicts(conflicts);
 }
 
-export function updateExternalPlacements(cards: readonly PreviewCard[], previousIds: ReadonlySet<string>, entries: ScheduledEntry[], context?: ScheduleConflictContext) {
+export function updateExternalPlacements(cards: readonly PreviewCard[], previousIds: ReadonlySet<string>, entries: ScheduledEntry[]) {
   const group = entries.filter(({ cardId }) => previousIds.has(cardId));
   if (!group.length) return { entries, issue: "" };
   const updates = new Map<string, ScheduledEntry>();
@@ -55,7 +52,7 @@ export function updateExternalPlacements(cards: readonly PreviewCard[], previous
     const updated = updates.get(entry.id)!;
     const allocationChanged = entry.end !== updated.end || entry.roomId !== updated.roomId
       || resourceKey(entry.instructor) !== resourceKey(updated.instructor) || resourceKey(entry.section) !== resourceKey(updated.section);
-    const issue = allocationChanged ? externalPlacementIssue(updated, proposed, context) : "";
+    const issue = allocationChanged ? externalPlacementIssue(updated, proposed) : "";
     if (issue) return { entries, issue: `${updated.subject} · ${updated.section}. ${issue}` };
   }
   return { entries: proposed, issue: "" };
@@ -83,28 +80,20 @@ function sectionsOverlap(entry: PreviewEntry, other: PreviewEntry) {
   return matchesSection(entry, other.section) || matchesSection(other, entry.section);
 }
 
-export function scheduleConflicts(entry: PreviewEntry, timetable: readonly PreviewEntry[], context?: ScheduleConflictContext): Conflict[] {
+export function scheduleConflicts(entry: PreviewEntry, timetable: readonly PreviewEntry[]): Conflict[] {
   const conflicts: Conflict[] = [];
   for (const other of timetable) {
-    if (entry.id === other.id || entry.day !== other.day || entry.start >= other.end || other.start >= entry.end) continue;
-    let date: string | undefined;
-    if (entry.mode !== other.mode) {
-      if (!context) continue;
-      const assessment = entry.mode === "exam" ? entry : other;
-      const meeting = entry.mode === "schedule" ? entry : other;
-      date = assessment.date;
-      if (!date || !isDateInTerm(date, context.term, context.calendar) || dayOfWeek(date) !== meeting.day || context.nonTeachingDates?.includes(date)
-        || context.suspensions.some((item) => item.date === date && item.placementIds.includes(meeting.id))) continue;
-    } else if (entry.mode === "exam" && assessmentDate(entry) !== assessmentDate(other)) continue;
-    if (sameResource(entry.roomId, other.roomId)) conflicts.push({ entry: other, resource: "room", label: entryVenue(entry), date });
-    if (sameResource(entry.instructor, other.instructor)) conflicts.push({ entry: other, resource: "instructor", label: entry.instructor, date });
-    if (sectionsOverlap(entry, other)) conflicts.push({ entry: other, resource: "section", label: entry.section, date });
-    if (entry.mode === "exam" || other.mode === "exam") {
+    if (entry.id === other.id || entry.mode !== other.mode || entry.day !== other.day || entry.start >= other.end || other.start >= entry.end) continue;
+    if (entry.mode === "exam" && assessmentDate(entry) !== assessmentDate(other)) continue;
+    if (sameResource(entry.roomId, other.roomId)) conflicts.push({ entry: other, resource: "room", label: entryVenue(entry) });
+    if (sameResource(entry.instructor, other.instructor)) conflicts.push({ entry: other, resource: "instructor", label: entry.instructor });
+    if (sectionsOverlap(entry, other)) conflicts.push({ entry: other, resource: "section", label: entry.section });
+    if (entry.mode === "exam") {
       const proctor = entry.proctor ?? "";
       if (sameResource(proctor, other.proctor ?? "") || sameResource(proctor, other.instructor)) {
-        conflicts.push({ entry: other, resource: "proctor", label: proctor, date });
+        conflicts.push({ entry: other, resource: "proctor", label: proctor });
       } else if (sameResource(entry.instructor, other.proctor ?? "")) {
-        conflicts.push({ entry: other, resource: "proctor", label: entry.instructor, date });
+        conflicts.push({ entry: other, resource: "proctor", label: entry.instructor });
       }
     }
   }
@@ -123,17 +112,16 @@ export function describeConflict({ entry, label }: Conflict) {
 
 export function describePlacementConflicts(conflicts: readonly Conflict[]) {
   if (!conflicts.length) return "";
-  const byBooking = new Map<PreviewEntry, { reasons: string[]; date?: string }>();
-  for (const { entry, resource, label, date } of conflicts) {
-    const { reasons } = byBooking.get(entry) ?? { reasons: [] };
+  const byBooking = new Map<PreviewEntry, string[]>();
+  for (const { entry, resource, label } of conflicts) {
+    const reasons = byBooking.get(entry) ?? [];
     reasons.push(`${resourceNames[resource]} ${label}`);
-    byBooking.set(entry, { reasons, date });
+    byBooking.set(entry, reasons);
   }
-  const messages = Array.from(byBooking, ([entry, { reasons, date }]) => {
+  const messages = Array.from(byBooking, ([entry, reasons]) => {
     const names = resourceList.format(reasons);
     const resources = names[0].toUpperCase() + names.slice(1);
-    const details = date && entry.mode === "schedule" ? bookingDetails({ ...entry, mode: "exam", date }) : bookingDetails(entry);
-    return `${resources} ${reasons.length === 1 ? "is" : "are"} already booked. ${details}.`;
+    return `${resources} ${reasons.length === 1 ? "is" : "are"} already booked. ${bookingDetails(entry)}.`;
   });
   return `Placement blocked. ${messages.join("\n")} Choose an available time or resolve the conflicting booking.`;
 }

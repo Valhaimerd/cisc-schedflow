@@ -1,0 +1,51 @@
+:root {
+  color-scheme: light dark;
+  --app-canvas: light-dark(#f1f6ef, #151617);
+  --app-surface: light-dark(#fff, #242526);
+  --app-raised: light-dark(#e8f0e7, #2c2f2d);
+  --app-text: light-dark(#103f2e, #ecefed);
+  --app-muted: light-dark(#52665a, #b7beba);
+  --app-line: light-dark(#b7cbbe, #575d59);
+  --app-grid-line: light-dark(#e8ede4, #414644);
+  --app-focus: light-dark(#285dad, #b5d4ff);
+  --app-soft: light-dark(#f7f9f5, #292c2a);
+  --app-inset: light-dark(#f2f6ef, #1d1f20);
+  --app-hover: light-dark(#eef3e9, #343836);
+  --app-selected: light-dark(#e8f1e6, #383f3a);
+  --app-disabled: light-dark(#f4f6f2, #262827);
+  --app-disabled-text: light-dark(#607268, #a3aaa6);
+  --app-action: light-dark(#103f2e, #b6cdbd);
+  --app-action-hover: light-dark(#21543f, #ccded2);
+  --app-on-action: light-dark(#fff, #1b211d);
+  --app-backdrop: light-dark(#0d241bb0, #0c0d0ee0);
+  --app-danger: light-dark(#8d3027, #ffb8ab);
+  --app-danger-surface: light-dark(#fae4de, #52312f);
+  --app-danger-line: light-dark(#aa554a, #db8678);
+  --app-danger-action: light-dark(#843226, #ffb8ab);
+  --app-on-danger-action: light-dark(#fff, #471b17);
+  --app-warning: light-dark(#684617, #ffe1a4);
+  --app-warning-surface: light-dark(#fff2ce, #483c21);
+  --app-warning-line: light-dark(#ac8034, #ccaa66);
+  --app-positive: light-dark(#1b5338, #c2ebcd);
+  --app-positive-surface: light-dark(#e1efe2, #303f35);
+  --app-positive-line: light-dark(#52906a, #8ec2a1);
+  --app-blue-ink: light-dark(#193d69, #d4e6ff);
+  --app-blue-text: light-dark(#405e80, #bcd6fa);
+  --app-blue-surface: light-dark(#e7effb, #213e53);
+  --app-blue-hover: light-dark(#dce9f9, #2b4c64);
+  --app-blue-selected: light-dark(#d4e3f7, #315671);
+  --app-blue-placed: light-dark(#e5edf7, #29485f);
+  --app-blue-line: light-dark(#a5bee0, #7397ba);
+  --app-blue-accent: light-dark(#456fa6, #9bc2ee);
+  --app-map-dot: light-dark(#76968145, #c9c9c948);
+  --map-wall: light-dark(#294c3d, #d9dddb);
+  --map-room-fill: light-dark(#35774c24, #b2c4b81b);
+  --map-room-hover: light-dark(#35774c38, #b9cbbf2c);
+  --map-room-stroke: light-dark(#4e795f, #919c95);
+  --map-room-selected-stroke: light-dark(#8a5a10, #f3c64e);
+  --map-room-selected-fill: #f3c64e42;
+  accent-color: var(--app-action);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

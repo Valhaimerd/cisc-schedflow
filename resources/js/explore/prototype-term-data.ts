@@ -172,7 +172,7 @@ export function prototypeDataIssues({ term, cards, entries }: PrototypeTermData)
     const problem = placementShapeIssue(entry, byId.get(entry.cardId), termOrder(term));
     if (problem) issues.push(`${entry.id}: ${problem}`);
     if (entry.mode === "exam" && (!entry.date || !Number.isFinite(Date.parse(entry.date)))) continue;
-    const conflicts = scheduleConflicts(entry, checked, { term: termOrder(term), suspensions: [] });
+    const conflicts = scheduleConflicts(entry, checked);
     if (conflicts.length) issues.push(`${entry.id}: Conflict with ${describeConflict(conflicts[0])}.`);
     checked.push(entry);
   }
