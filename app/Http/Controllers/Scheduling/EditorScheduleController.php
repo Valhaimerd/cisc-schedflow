@@ -118,10 +118,7 @@ class EditorScheduleController
                 break;
         }
 
-        DB::table('scheduling.drafts')->updateOrInsert(['term_id' => $row->id], [
-            'state' => json_encode($state, JSON_THROW_ON_ERROR), 'updated_at' => now(),
-            'updated_by' => $registrarId,
-        ]);
+        $this->setup->save($row->id, $state, $registrarId);
 
         return $this->snapshot($row, $state);
     }
