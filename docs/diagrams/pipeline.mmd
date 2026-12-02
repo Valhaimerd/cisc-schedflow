@@ -1,0 +1,8 @@
+flowchart TB
+  A[Feature branch] --> B[Pull request]
+  B --> C[Backend checks]
+  B --> D[Frontend checks]
+  C --> E[Merge verified revision]
+  D --> E
+  E --> F[Deploy gated commit]
+  F --> G[Verify health and version]

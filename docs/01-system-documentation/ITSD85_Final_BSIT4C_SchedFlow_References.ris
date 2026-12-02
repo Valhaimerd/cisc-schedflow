@@ -1,0 +1,172 @@
+TY  - RPRT
+ID  - schedflow-1
+TI  - ITSD 85 Final Project Requirements and Guidelines
+AU  - College of Information Sciences and Computing, Central Mindanao University
+PY  - 2026
+ER  -
+
+TY  - RPRT
+ID  - schedflow-2
+TI  - Scheduling workspace functional specifications
+AU  - CISC SchedFlow Team
+PY  - 2026
+N1  - docs/stage1/FUNCTIONAL-SPEC.md
+ER  -
+
+TY  - RPRT
+ID  - schedflow-3
+TI  - Stage 4 release verification
+AU  - CISC SchedFlow Team
+PY  - 2026
+N1  - docs/stage4/RELEASE-VERIFICATION.md
+ER  -
+
+TY  - JOUR
+ID  - schedflow-4
+TI  - Real-world university course timetabling at the International Timetabling Competition 2019
+AU  - Müller, Tomáš
+AU  - Rudová, Hana
+AU  - Müllerová, Zuzana
+PY  - 2025
+UR  - https://doi.org/10.1007/s10951-023-00801-w
+DO  - 10.1007/s10951-023-00801-w
+JO  - Journal of Scheduling
+VL  - 28
+SP  - 247
+EP  - 267
+ER  -
+
+TY  - JOUR
+ID  - schedflow-5
+TI  - A mixed-integer programming approach for solving university course timetabling problems
+AU  - Rappos, Efstratios
+AU  - Thiémard, Eric
+AU  - Robert, Stephan
+AU  - Hêche, Jean-François
+PY  - 2022
+UR  - https://doi.org/10.1007/s10951-021-00715-5
+DO  - 10.1007/s10951-021-00715-5
+JO  - Journal of Scheduling
+VL  - 25
+SP  - 391
+EP  - 404
+ER  -
+
+TY  - ELEC
+ID  - schedflow-6
+TI  - University Timetabling
+AU  - UniTime
+UR  - https://www.unitime.org/
+ER  -
+
+TY  - ELEC
+ID  - schedflow-7
+TI  - FET: Free timetabling software
+AU  - Lalescu, Liviu
+UR  - https://lalescu.ro/liviu/fet/
+ER  -
+
+TY  - ELEC
+ID  - schedflow-8
+TI  - Academic Operations Platform
+AU  - TimeEdit
+UR  - https://timeedit.com/
+ER  -
+
+TY  - RPRT
+ID  - schedflow-9
+TI  - Web Content Accessibility Guidelines (WCAG) 2.2
+AU  - World Wide Web Consortium
+PY  - 2024
+UR  - https://www.w3.org/TR/WCAG22/
+ER  -
+
+TY  - STAND
+ID  - schedflow-10
+TI  - Systems and software engineering — Systems and software Quality Requirements and Evaluation (SQuaRE) — Product quality model
+AU  - ISO/IEC
+PY  - 2023
+UR  - https://www.iso.org/standard/78176.html
+ER  -
+
+TY  - RPRT
+ID  - schedflow-11
+TI  - Course deployment, CI and recovery
+AU  - CISC SchedFlow Team
+PY  - 2026
+N1  - docs/01-system-documentation/COURSE-DEPLOYMENT.md
+ER  -
+
+TY  - STAND
+ID  - schedflow-12
+TI  - OpenAPI Specification, version 3.0.3
+AU  - OpenAPI Initiative
+PY  - 2020
+UR  - https://spec.openapis.org/oas/v3.0.3.html
+ER  -
+
+TY  - STAND
+ID  - schedflow-13
+TI  - HTTP semantics, RFC 9110
+AU  - Fielding, Roy
+AU  - Nottingham, Mark
+AU  - Reschke, Julian
+PY  - 2022
+UR  - https://www.rfc-editor.org/rfc/rfc9110
+DO  - 10.17487/RFC9110
+ER  -
+
+TY  - RPRT
+ID  - schedflow-14
+TI  - Tuki language evaluation
+AU  - CISC SchedFlow Team
+PY  - 2026
+N1  - docs/evaluation/tuki-method.md
+ER  -
+
+TY  - ELEC
+ID  - schedflow-15
+TI  - Release notes, Laravel 13.x
+AU  - Laravel
+PY  - 2026
+UR  - https://laravel.com/docs/13.x/releases
+ER  -
+
+TY  - ELEC
+ID  - schedflow-16
+TI  - Explicit locking, PostgreSQL 17 documentation
+AU  - PostgreSQL Global Development Group
+PY  - 2024
+UR  - https://www.postgresql.org/docs/17/explicit-locking.html
+ER  -
+
+TY  - RPRT
+ID  - schedflow-17
+TI  - Human evaluation packet
+AU  - CISC SchedFlow Team
+PY  - 2026
+N1  - docs/evaluation/README.md
+ER  -
+
+TY  - CHAP
+ID  - schedflow-18
+TI  - SUS: A quick and dirty usability scale
+AU  - Brooke, John
+PY  - 1996
+T2  - Usability Evaluation in Industry
+PB  - Taylor & Francis
+SP  - 189
+EP  - 194
+A2  - Jordan, P. W.
+A2  - Thomas, B.
+A2  - Weerdmeester, B. A.
+A2  - McClelland, I. L.
+ER  -
+
+TY  - RPRT
+ID  - schedflow-19
+TI  - Stage 1 code and database audit
+AU  - CISC SchedFlow Team
+PY  - 2026
+N1  - docs/stage1/CODE-AND-DATABASE-AUDIT.md
+ER  -

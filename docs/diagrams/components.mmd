@@ -1,0 +1,9 @@
+flowchart LR
+  U[Vue browser] --> A[Laravel API]
+  A --> D[(Database)]
+  A --> I[Identity]
+  A -->|guide only| G[Gemini]
+  A -->|enqueue| J[Job queue]
+  J --> W[Worker]
+  W --> D
+  W --> F[Private files]

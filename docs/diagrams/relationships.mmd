@@ -1,0 +1,9 @@
+%%{init: {"themeCSS": ".edgeLabel text,.edgeLabel tspan{fill:#111!important}.edgeLabel rect.background{fill:#fff!important;opacity:1!important}"}}%%
+erDiagram
+  direction LR
+  TERMS ||--o| DRAFTS : owns
+  TERMS ||--o{ RELEASES : publishes
+  TERMS ||--o{ TERM_FACULTY : rosters
+  TERM_FACULTY ||--o| FACULTY_PREFERENCES : supplies
+  TERMS ||--o{ TUKI_CHATS : scopes
+  TUKI_CHATS ||--o{ TUKI_MESSAGES : records
