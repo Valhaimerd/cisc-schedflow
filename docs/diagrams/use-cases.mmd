@@ -1,0 +1,11 @@
+flowchart LR
+ G[Guest] --> R([Read released timetable])
+ F[Faculty] --> R
+ F --> S([Submit own request])
+ A[Registrar] --> D([Edit term draft])
+ A --> V([Review Tuki proposal])
+ A --> P([Publish reviewed revision])
+ R --> X([Print weekly schedule])
+ S --> D
+ V --> D
+ D --> P

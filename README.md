@@ -1,120 +1,80 @@
 # CISC SchedFlow
 
-CISC SchedFlow serves a public, interactive map of the two-floor CISC building at Central Mindanao University. The [system plan](docs/PRODUCT.md) explains how the workspace supports weekly class schedules and dated assessments.
+An interactive map and scheduling workspace for the College of Information Sciences and Computing at Central Mindanao University. [Live workspace](https://cisc-schedflow.vercel.app/explore) · [API docs on the course stack](http://127.0.0.1:8185/api/docs) · [API specification](docs/03-api/openapi.yaml)
 
-- **Live URL** · [SchedFlow workspace](https://cisc-schedflow.vercel.app/explore)
-- **Website routes** · [Architecture](docs/ARCHITECTURE.md#website-routes)
-- **Team** · SchedFlow, BSIT 4C
-- **Adviser/Instructor** · MR. BUNTOD, RINANTE
+**Team SchedFlow · BSIT 4C** — Emmanuel B. Magdaraog, backend developer, and Baby Lyn A. Oinal, frontend developer. Subject instructor: Mr. Rinante M. Buntod.
 
-| Team member | Project role |
+## Features (by role)
+
+| Role | What you can do |
 | --- | --- |
-| Magdaraog, Emmanuel B. | Backend Developer |
-| Oinal, Baby Lyn A. | Frontend Developer |
-
-## Map baseline
-
-Explore both floors, highlight rooms, pan, zoom, and fit the building in view. The floor plans are illustrative. See the [delivery backlog](docs/TASKS.md).
+| Student or guest | Select a room on either floor or search by venue or section. Read published classes and dated assessments on desktop or phone. |
+| Faculty | Sign in to see your own published teaching timetable, submit teaching preferences and request assessments for eligible assigned classes. |
+| Registrar | Build class cards, place bookings, review conflicts and faculty submissions, then publish a private term draft. Ask Tuki for scheduling help or stage supported timetable files for review. |
 
 ## Architecture
 
-Laravel serves the welcome page and building map through Inertia. Both pages use Vue 3 and TypeScript, built with Vite. Supabase provides the database foundation. [Architecture](docs/ARCHITECTURE.md)
+![A browser connects to Laravel. Laravel reads and writes PostgreSQL, verifies staff identity, and hands private intake jobs to a worker.](docs/diagrams/components.svg)
+
+The workspace separates editable drafts from published releases. Laravel authorizes changes and keeps live schedules and source files on the application side. The optional Gemini integration uses approved non-sensitive inputs. [System architecture](docs/ARCHITECTURE.md) · [Tuki](docs/stage4/README.md)
+
+## Tech stack
+
+Laravel 13, PHP 8.4+, Vue 3, Inertia 3, TypeScript and Vite. PostgreSQL stores scheduling data. Supabase Auth verifies hosted staff credentials. The local course stack includes PostgreSQL, fictional staff identities and a private intake worker. [Composer manifest](composer.json) · [Frontend manifest](package.json)
 
 ## Run locally
 
-### Docker preview
+With Git and Docker Desktop running:
 
-With Docker Desktop running, start the app from the repository root:
-
-```powershell
-docker compose up --build --detach --wait
+```sh
+git clone https://github.com/Valhaimerd/cisc-schedflow.git
+cd cisc-schedflow
+docker compose -f compose.course.yaml up -d --build --wait
 ```
 
-Open the [building map](http://127.0.0.1:8080/) or [welcome page](http://127.0.0.1:8080/welcome). The preview uses built assets and listens only on this computer. Run `docker compose stop` to stop it. Set `SCHEDFLOW_PORT` before starting if you need a different port.
+Open the [course workspace](http://127.0.0.1:8185/explore). Stop it with `docker compose -f compose.course.yaml stop`. For a map-only preview use `docker compose up --build --detach --wait` and open [port 8080](http://127.0.0.1:8080/).
 
-The container generates a temporary application key when none is set. The local preview can open the building map without Supabase credentials.
-
-### Local PHP and Node.js
-
-Install PHP 8.4+, Composer 2, Node.js 24, and npm. PHP requires Laravel's standard extensions, including cURL, OpenSSL, mbstring, XML, and fileinfo.
-
-From the repository root in PowerShell, install the dependencies:
-
-```powershell
-composer install
-npm ci
-```
-
-For first-time setup when `.env` is absent:
-
-```powershell
-Copy-Item .env.example .env
-php artisan key:generate
-```
-
-Keep the existing `.env` and application key when restarting. Start Laravel and Vite:
-
-```powershell
-composer run dev
-```
-
-Open the [building map](http://localhost:8000/) or [welcome page](http://localhost:8000/welcome). Ctrl+C stops both processes. If you need a separate Laravel port, run `php artisan serve --port=8001` and `npm run dev` in separate terminals, then open port 8001. Port 5173 serves Vite assets.
-
-### Supabase foundation
-
-The map renders from checked-in floor plans and room definitions and runs without a Supabase connection. The repository keeps its [Supabase configuration](supabase/config.toml), with reset seeding disabled, and [SQL migration history](supabase/migrations/). The cleanup migration has been rehearsed on isolated PostgreSQL. Review the hosted cleanup against the [revised scheduling scope](docs/PRODUCT.md) before confirming the target, affected data, and backup. See the [database cleanup plan](docs/superpowers/plans/2026-11-27-map-only-workspace.md#4-clean-up-the-retired-supabase-setup).
+For PHP development, run `composer install` and `npm ci`. On first setup, copy `.env.example` to `.env` (`Copy-Item .env.example .env` in PowerShell), run `php artisan key:generate`, then `composer run dev`. [Local scheduling configuration](docs/stage1/LOCAL-WORKSPACE.md)
 
 ## Test
 
-With dependencies installed and a local application key configured:
-
-```powershell
+```sh
 npm run lint
 npm test
 composer test
 npm run build
-```
-
-Build assets and stop Vite before running browser tests. Install Chromium once:
-
-```powershell
 npx playwright install chromium
 npm run test:browser
 ```
 
-Playwright starts its own Laravel preview on port 8100 and tests desktop and mobile layouts. Linux CI hosts that need browser system libraries can use `npx playwright install --with-deps chromium`. See [verification status](docs/DEVELOPMENT-STATUS.md#verification).
+Stop Vite before browser tests. Playwright starts its own Laravel server on 8100. Set `SCHEDFLOW_BROWSER_PORT` to use a different free port. [Verification records and submission checks](docs/COURSE-SUBMISSION.md)
 
 ## Deployment
 
-Use a PHP 8.4+ host with HTTPS and the document root set to `public/`. Build the release assets and install production PHP packages:
+The public workspace runs on Vercel with PostgreSQL and Supabase Auth. The Vercel guide covers its on-demand Tuki worker. The coursework Compose stack runs the frontend, API, database and worker together and includes a reproducible backup/restore exercise. GitHub Actions defines frontend and backend checks. [Vercel deployment guide](docs/stage3/VERCEL.md) · [Course deployment and recovery](docs/01-system-documentation/COURSE-DEPLOYMENT.md) · [Public verification status](docs/COURSE-SUBMISSION.md)
 
-```sh
-composer install --no-dev --optimize-autoloader --no-interaction
-npm ci
-npm run build
-```
+## Demo accounts
 
-Set `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, the HTTPS `APP_URL`, and a stable `APP_KEY`. Keep `storage/` and `bootstrap/cache/` writable. Persist file sessions and cache across restarts, or configure shared storage when running multiple instances.
+These fictional credentials belong to the local course stack at `127.0.0.1:8185`.
 
-For the Vercel container setup, use the [three-role deployment guide](docs/stage3/VERCEL.md).
-
-The live Vercel container serves the workspace. Use the [production deployment guide](docs/stage3/VERCEL.md) for its database, runtime settings, role checks and on-demand Tuki worker. The local Docker app and worker also support private file intake and whole-semester planning.
-
-## Documentation and D1–D4 PDFs
-
-Start with the [documentation index](docs/README.md).
-
-| Deliverable | Official title | Approved PDF |
+| Role | Username | Password |
 | --- | --- | --- |
-| D1 | Pending confirmation | Pending |
-| D2 | Pending confirmation | Pending |
-| D3 | Pending confirmation | Pending |
-| D4 | Pending confirmation | Pending |
+| Guest | Open the map | No account needed |
+| Registrar | `registrar1@cisc.schedflow` | `Course-Registrar-85` |
+| Faculty | `faculty1@cisc.schedflow` | `Course-Faculty-85` |
+
+## Documentation
+
+| Deliverable | Document |
+| --- | --- |
+| D1 | [System documentation (PDF)](docs/01-system-documentation/ITSD85_Final_BSIT4C_SchedFlow_SystemDocumentation.pdf) |
+| D2 | [Illustrated user manual (PDF)](docs/02-user-manual/ITSD85_Final_BSIT4C_SchedFlow_UserManual.pdf) |
+| D3 | [API reference (PDF)](docs/03-api/ITSD85_Final_BSIT4C_SchedFlow_APIReference.pdf) · [OpenAPI YAML](docs/03-api/openapi.yaml) |
+| D4 | [Research paper (PDF)](docs/04-paper/ITSD85_Final_BSIT4C_SchedFlow_Paper.pdf) |
+| Defense | [Slides (PDF)](docs/presentation/ITSD85_Final_BSIT4C_SchedFlow_Slides.pdf) · [Panel scoresheet for printing](docs/presentation/Panel-Scoresheet-For-Printing.pdf) · [Evaluation materials](docs/evaluation/README.md) |
+
+[Documentation index](docs/README.md)
 
 ## License and credits
 
-The [PHP manifest](composer.json) declares MIT. A standalone project license and copyright attribution remain pending confirmation.
-
-- Team SchedFlow and adviser MR. BUNTOD, RINANTE.
-- Manrope by the Manrope Project Authors, distributed under the [SIL Open Font License](public/fonts/Manrope-OFL.txt).
-- The floor-plan source attribution and permission remain to be confirmed. See the [floor-plan reference](public/floor-plans/README.md).
+The PHP manifest declares MIT. The team still needs to confirm a standalone project license and the floor-plan source permissions. [Floor-plan credits](public/floor-plans/README.md) · [Manrope font license](public/fonts/Manrope-OFL.txt) · [Swagger UI distribution](public/vendor/)

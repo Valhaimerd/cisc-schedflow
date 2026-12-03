@@ -1,0 +1,8 @@
+flowchart LR
+ U[Request] --> M[Resolve and validate]
+ M -->|uncertain| C[Ask for clarification]
+ M -->|read| R[Answer with scope]
+ M -->|eligible change| V[Pending proposal]
+ V -->|accept| D[Private draft]
+ V -->|decline| E[Discard candidate]
+ D -->|publish| P[Public release]

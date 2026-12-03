@@ -1,0 +1,13 @@
+sequenceDiagram
+ participant U as Browser
+ participant L as Laravel
+ participant A as Identity service
+ participant D as Scheduling DB
+ U->>L: Session login with CSRF
+ L->>A: Password grant
+ A-->>L: Verified user or refusal
+ L->>D: Resolve permitted role
+ L-->>U: Regenerated session, role and CSRF
+ U->>L: Request authorized schedule
+ L->>D: Read permitted scope
+ L-->>U: Published or private view

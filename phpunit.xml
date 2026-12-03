@@ -30,6 +30,7 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <env name="SCHEDFLOW_REQUEST_LOG_LEVEL" value="critical"/>
         <env name="SCHEDFLOW_STANDARD_CARDS" value="false"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

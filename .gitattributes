@@ -1,2 +1,3 @@
 docker/start.sh text eol=lf
+docker/course/*.sh text eol=lf
 *.pdf binary

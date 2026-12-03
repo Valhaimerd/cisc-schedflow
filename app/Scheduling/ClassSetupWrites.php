@@ -9,6 +9,13 @@ class ClassSetupWrites
 {
     public function __construct(private ClassCatalog $catalog, private StandardClassCards $standard) {}
 
+    public function save(string $term, array $state, string $owner): void
+    {
+        DB::table('scheduling.drafts')->updateOrInsert(['term_id' => $term], [
+            'state' => json_encode($state, JSON_THROW_ON_ERROR), 'updated_at' => now(), 'updated_by' => $owner,
+        ]);
+    }
+
     public function state(object $row, bool $includeStandardCards = false): array
     {
         $saved = DB::table('scheduling.drafts')->where('term_id', $row->id)->value('state');

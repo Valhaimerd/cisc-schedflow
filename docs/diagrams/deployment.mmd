@@ -1,0 +1,14 @@
+flowchart LR
+  subgraph Hosted[Public web]
+    V[Vercel] --> L[Laravel]
+    L --> A[Supabase Auth]
+    L --> S[(PostgreSQL)]
+  end
+  subgraph Course[Local course services]
+    P[Proxy] --> F[Frontend]
+    P --> B[API]
+    B --> D[(Database)]
+    B --> O[Private files]
+    W[Worker] --> D
+    W --> O
+  end

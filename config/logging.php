@@ -51,6 +51,12 @@ return [
     */
 
     'channels' => [
+        'requests' => [
+            'driver' => 'monolog',
+            'handler' => StreamHandler::class,
+            'handler_with' => ['stream' => 'php://stderr'],
+            'level' => env('SCHEDFLOW_REQUEST_LOG_LEVEL', 'info'),
+        ],
 
         'stack' => [
             'driver' => 'stack',

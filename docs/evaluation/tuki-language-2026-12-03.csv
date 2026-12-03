@@ -1,0 +1,22 @@
+suite,case,language,fictional_request,expected,result,assertions,whole_test_seconds
+instructor regression,instructor-1,en,Could you put Bea Demo in charge of this lecture?,edit,pass,8,0.783951
+instructor regression,instructor-2,fil,Ipahawak mo kay Bea Demo ang napiling klase.,edit,pass,8,0.421042
+instructor regression,instructor-3,mix,"Si Bea na ang magtuturo dito, same room and time.",edit,pass,8,0.137291
+instructor regression,instructor-4,en,"Actually, Bea is taking over the lecture. Same room and time.",edit,pass,8,0.145252
+instructor regression,instructor-5,en,Would Bea work here?,read,pass,6,0.116270
+instructor regression,instructor-6,fil,Huwag palitan ang guro. Si Bea ba ang nagtuturo dito?,read,pass,6,0.108498
+instructor regression,instructor-7,mix,Check lang if Bea can teach this lecture.,read,pass,6,0.121376
+instructor regression,instructor-8,en,Assign Bea Demo if Ari agrees.,clarify,pass,6,0.119926
+instructor regression,instructor-9,mix,Si Bea na ang magtuturo dito. Ilipat din sa Monday.,clarify,pass,6,0.118629
+held-out wording,hold-read,en,Is the current room available Tuesday at 9:30 AM for this class?,feasibility,pass,15,0.077865
+held-out wording,hold-read,fil,Bakante kaya ang silid sa Martes nang 9:30 AM para sa klaseng ito?,feasibility,pass,15,0.057543
+held-out wording,hold-read,mix,Free kaya ang room nito on Tuesday at 9:30 AM?,feasibility,pass,15,0.067929
+held-out wording,hold-negate,en,Check Tuesday at 9:30 AM; don't move the lecture.,feasibility,pass,17,0.069619
+held-out wording,hold-negate,fil,Patingin lang kung bakante sa Martes nang 9:30 AM; huwag ilipat ang lektura.,feasibility,pass,17,0.065165
+held-out wording,hold-negate,mix,Check lang kung available Tuesday 9:30 AM; wag galawin yung lecture.,feasibility,pass,17,0.078802
+held-out wording,hold-protected,en,Please move the IT 59 lecture to Tuesday.,clarify,pass,12,0.074788
+held-out wording,hold-protected,fil,Pakilipat naman ng IT 59 sa Martes.,clarify,pass,12,0.058312
+held-out wording,hold-protected,mix,"Sa Tuesday na yung IT 59, paki-move.",clarify,pass,12,0.065011
+held-out wording,hold-date,en,Please reschedule the quiz for tomorrow at 1 PM.,move,pass,14,0.053981
+held-out wording,hold-date,fil,Pakilipat bukas ng ala-una ng hapon ang pagsusulit.,move,pass,14,0.060172
+held-out wording,hold-date,mix,"Bukas na lang yung quiz at 1 PM, paki-move.",move,pass,14,0.043779

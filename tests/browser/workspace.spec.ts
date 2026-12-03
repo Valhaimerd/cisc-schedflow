@@ -1183,7 +1183,7 @@ test("the map opens by default, About opens Welcome, and the map works with the 
   await roomStep.click();
   await expect(roomStep).toHaveAttribute("aria-current", "step");
   await expect(page.locator("#demo-title")).toHaveText("Select a room");
-  await page.getByRole("link", { name: "Explore CISC Schedflow" }).click();
+  await page.getByRole("banner").getByRole("link", { name: "Explore CISC Schedflow", exact: true }).click();
   await expect(page).toHaveURL(/\/explore$/);
   await expect(page).toHaveTitle("Building explorer - CISC SchedFlow");
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
